@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The fast local gate: syntax of every Pages Function, script and shell file. CI's workflow and secret
-# scans run on the pull request. `scripts/gate --changed` checks only files changed against origin/main.
+# The fast local gate: syntax of every Pages Function, page module, script and shell file, then the tests.
+# CI's workflow and secret scans run on the pull request. `scripts/gate --changed` checks only files changed against origin/main.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,9 +15,10 @@ fi
 status=0
 while IFS= read -r f; do
   case "$f" in
-    functions/*.js | lib/*.js) node --input-type=module --check < "$f" || status=1 ;;
-    scripts/*.py) python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" || status=1 ;;
+    functions/*.js | lib/*.js | site/tools/*.js | tests/*.js) node --input-type=module --check < "$f" || status=1 ;;
+    scripts/*.py | scripts/tools-data/*.py) python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" || status=1 ;;
     scripts/*.sh | scripts/gate) bash -n "$f" || status=1 ;;
   esac
 done <<< "$files"
+node --test tests/*.test.js || status=1
 exit "$status"

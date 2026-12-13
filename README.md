@@ -1,8 +1,14 @@
 # wow.cjber.dev
 
-The one-page site listing every World of Warcraft: Forever addon by Cillian Berragan, served at https://wow.cjber.dev.
+The site for the World of Warcraft: Forever addons by Cillian Berragan, served at https://wow.cjber.dev, with free web tools at https://wow.cjber.dev/tools/: a route planner, a profession calculator and gathering maps.
 
 Cloudflare Pages (project `wow-cjber-dev`) deploys `site/` from `main` as is: static HTML, CSS and images, with no build step. Pages Functions in `functions/` add the live download counts.
+
+The tools read committed data in `site/tools/data/`, generated from the addons by `scripts/tools-data/`. Its sources and licence are in [its README](site/tools/data/README.md).
+
+![The route planner showing a journey from Thunder Bluff to Light's Hope Chapel](docs/screenshots/route.webp)
+![The profession calculator planning Engineering from 1 to 300](docs/screenshots/professions.webp)
+![The gathering map of possible herb and ore spawn points](docs/screenshots/gathering.webp)
 
 Screenshots under `site/img/` are copies of each addon's `docs/screenshots/<name>.png`. After an addon's screenshots change, run `scripts/sync-screenshots.sh` (needs `gh` and ImageMagick) to replace the stale ones and their `<img>` sizes; `--check` exits 1 while any copy is stale, and the weekly Screenshots workflow runs it.
 
