@@ -1,7 +1,6 @@
 // Profession calculator page: loads professions.json and one profession file, then renders the plan.
 
 import { el, formatMoney, loadData, money, slot } from "../lib/data.js";
-import { PROFESSION_GLYPHS, itemGlyph } from "../lib/items.js";
 import { parseCopper, planProfession, skillRange } from "../lib/profession.js";
 
 const PRICE_PREFIX = "wow-tools-price-";
@@ -47,6 +46,7 @@ const state = {
 };
 
 let professions = [];
+let icons;
 const professionCache = new Map();
 let loadToken = 0;
 let rendered = Promise.resolve();
@@ -59,7 +59,7 @@ async function init() {
   readQuery();
   let index;
   try {
-    index = await loadData("professions.json");
+    [index, icons] = await Promise.all([loadData("professions.json"), loadData("icons.json")]);
   } catch {
     renderError("The profession data could not be loaded. Reload the page to try again.");
     return;
@@ -72,7 +72,7 @@ async function init() {
         "label",
         null,
         el("input", { type: "radio", name: "p", value: slug, checked: slug === state.slug }),
-        slot(PROFESSION_GLYPHS[slug], "small"),
+        slot(icons.professions[slug], "small"),
         name,
       ),
     ),
@@ -143,7 +143,7 @@ async function refresh() {
   writeQuery();
   const entry = professions.find((profession) => profession.slug === state.slug);
   elements.title.textContent = `${entry.name}, ${state.from} to ${state.to}`;
-  elements.titleSlot.replaceChildren(slot(PROFESSION_GLYPHS[entry.slug], "large"));
+  elements.titleSlot.replaceChildren(slot(icons.professions[entry.slug], "large"));
 
   const token = ++loadToken;
   elements.result.setAttribute("aria-busy", "true");
@@ -245,7 +245,7 @@ function render(plan, entry, data) {
     main.push(skillBar(groups));
     const rows = groups.map(({ recipe, from, to, crafts, cost }) => [
       cell("Skill", "skill-span is-full", el("b", { text: from }), " to ", el("b", { text: to })),
-      cell("Craft", "is-full", item(data, recipe.output?.[0], recipe.name)),
+      cell("Craft", "is-full", product(data, recipe)),
       cell("Times", "number", formatCount(crafts)),
       cell("Materials", "is-full is-last", materials(data, recipe, crafts)),
       cell("Recipe", "", KIND_LABELS[recipe.learn.kind]),
@@ -263,7 +263,7 @@ function render(plan, entry, data) {
 
   if (plan.intermediate.length > 0) {
     const rows = plan.intermediate.map((part) => [
-      cell("Part", "is-full", item(data, part.recipe.output?.[0], part.recipe.name)),
+      cell("Part", "is-full", product(data, part.recipe)),
       cell("Materials", "", materials(data, part.recipe, part.crafts)),
       cell("Times", "number", formatCount(part.crafts)),
     ]);
@@ -439,15 +439,22 @@ function skillBar(groups) {
   );
 }
 
-// An item's icon and name; a recipe that makes no item, such as an enchant, shows the profession's icon.
-function item(data, id, name, note) {
-  const entry = data.items[String(id)];
+function named(icon, quality, name, note) {
   return el(
     "span",
     { class: "item is-strong" },
-    slot(entry ? itemGlyph(entry.class) : PROFESSION_GLYPHS[state.slug]),
-    el("span", { class: "quality-" + (entry?.quality ?? 1) }, name, note ? el("small", { text: note }) : null),
+    slot(icon, null, quality),
+    el("span", { class: "quality-" + quality }, name, note ? el("small", { text: note }) : null),
   );
+}
+
+function item(data, id, name, note) {
+  return named(icons.items[id], data.items[id].quality ?? 1, name, note);
+}
+
+// What a recipe makes; one that makes no item, such as an enchant, shows its spell's icon.
+function product(data, recipe) {
+  return recipe.output ? item(data, recipe.output[0], recipe.name) : named(icons.spells[recipe.id], 1, recipe.name);
 }
 
 function materials(data, recipe, crafts) {
@@ -458,7 +465,7 @@ function materials(data, recipe, crafts) {
       el(
         "li",
         { tabindex: "0" },
-        slot(itemGlyph(data.items[String(id)].class), "small"),
+        slot(icons.items[id], "small", data.items[id].quality),
         formatCount(Math.ceil(crafts - 1e-9) * count),
         el("span", { class: "tip", text: " " + itemName(data, id) }),
       ),

@@ -75,9 +75,12 @@ export function glyph(name) {
   return svg;
 }
 
-// A framed item icon; its colour follows the drawing. size is "small", "large" or nothing.
-export function slot(name, size) {
-  return el("span", { class: ["slot", "is-" + name, size].filter(Boolean).join(" ") }, glyph(name));
+// A framed game icon, by its file ID in icons.json. size is "small", "large" or nothing; a quality colours the
+// frame as a bag does.
+export function slot(icon, size, quality) {
+  const src = new URL(`../icons/${icon}.webp`, import.meta.url).href;
+  const classes = ["slot", size, quality > 1 && "quality-" + quality].filter(Boolean).join(" ");
+  return el("img", { class: classes, src, alt: "", loading: "lazy" });
 }
 
 // The same text as formatMoney, with each unit in its coin's colour.

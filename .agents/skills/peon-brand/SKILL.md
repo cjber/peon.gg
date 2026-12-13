@@ -20,7 +20,8 @@ as a prop from the game, where the theme gets in the way of the answer.
 - **Journey.** A gold line with a numbered pin where each step starts and a solid gold pin at the
   end. Step numbers in the list match the pins.
 - **Slot.** An item, profession or node appears as a framed icon beside its name, the way a bag shows
-  it. `lib/items.js` picks the drawing from the game's own item class.
+  it. The icon is the game's own, fetched by `scripts/tools-data/icons.py`, and an item of uncommon
+  quality or better has its colour on the frame.
 - **Name.** "peon.gg" in Grenze, gold with ".gg" in the text colour. The icon is its p.
 - **Colour.** Named in `:root` in `tools.css`. Gold is for headings, links, the current choice and
   one main button. Every other colour is one a player already reads: skill-up colours, item quality,
@@ -41,18 +42,19 @@ Each line is what to do, then the generated default it replaces.
    blocks.
 4. Show the tool working, with real data, in the first screen. Replaces a centred headline with two
    buttons.
-5. Keep surfaces flat. Shade belongs to the map, the slot and the skill bar. Replaces glows, blur and
+5. Keep surfaces flat. Shade belongs to the map and the skill bar. Replaces glows, blur and
    gradient text.
 6. Set labels in sentence case. Replaces spaced capitals and a short label above a heading.
-7. Draw a new icon as one flat shape in `glyphs.svg`, and only when something uses it. Replaces icon
-   sets and emoji.
+7. Show the game's own icon for anything the game gives one. A way to travel has none, so it is
+   drawn as one flat shape in `glyphs.svg`. Replaces icon sets and emoji.
 8. Number only what happens in order.
 9. Keep still. State changes are immediate; the map moves only when dragged or given a new route.
 10. Use native inputs, with a visible label and the browser's own behaviour.
 11. Leave out parchment, scrolls, wax seals, bevels and blackletter: an old-map version of this site
     was built and rejected as too far.
-12. Pictures are captures of the site or drawings of its data. Nothing is made by an image model,
-    and no Blizzard art, logo or character appears.
+12. Other pictures are captures of the site or drawings of its data, and nothing is made by an image
+    model. Blizzard's art stays inside the tools, as icons beside the things they stand for. The name,
+    favicon and share image are our own, so the site never passes for an official one.
 
 ## Words
 

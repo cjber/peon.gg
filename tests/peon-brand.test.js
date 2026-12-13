@@ -5,7 +5,6 @@ import test from "node:test";
 
 import { formatMoney } from "../peon/lib/data.js";
 import { nodeKind, nodesInZone } from "../peon/lib/gathering.js";
-import { PROFESSION_GLYPHS, itemGlyph } from "../peon/lib/items.js";
 import { planProfession } from "../peon/lib/profession.js";
 
 const root = new URL("../peon/", import.meta.url);
@@ -29,16 +28,38 @@ test("the stylesheet uses the two brand faces and files that exist", () => {
   }
 });
 
-test("every icon a page, item or journey asks for is drawn, and no other", () => {
+test("every way to travel is drawn, and nothing else", () => {
   const drawn = [...read("glyphs.svg").matchAll(/<symbol id="([^"]+)"/g)].map((match) => match[1]);
-  const used = new Set(Object.values(PROFESSION_GLYPHS));
-  for (const page of PAGES) for (const [, name] of read(page).matchAll(/glyphs\.svg#([a-z]+)"/g)) used.add(name);
-  for (const file of fs.readdirSync(new URL("data/", root)).filter((name) => name.startsWith("profession-"))) {
-    for (const item of Object.values(JSON.parse(read(`data/${file}`)).items)) used.add(itemGlyph(item.class));
+  assert.deepEqual(drawn.sort(), ["boat", "flight", "lift", "portal", "tram", "walk", "zeppelin"]);
+});
+
+test("every item, recipe, profession and node has its icon, and no other icon is kept", () => {
+  const icons = JSON.parse(read("data/icons.json"));
+  const { professions } = JSON.parse(read("data/professions.json"));
+  const recipes = professions.map(({ slug }) => JSON.parse(read(`data/profession-${slug}.json`)));
+  const wanted = {
+    professions: professions.map(({ slug }) => slug),
+    nodes: JSON.parse(read("data/gathering.json")).nodes.map(({ id }) => String(id)),
+    items: recipes.flatMap((data) => Object.keys(data.items)),
+    spells: recipes.flatMap((data) => data.recipes.filter(({ output }) => !output).map(({ id }) => String(id))),
+  };
+  for (const [group, ids] of Object.entries(wanted)) {
+    assert.deepEqual(Object.keys(icons[group]).sort(), [...new Set(ids)].sort(), group);
   }
-  // The gathering map's two kinds, then every way a journey can go.
-  for (const name of ["leaf", "pick", "walk", "flight", "boat", "zeppelin", "portal", "tram", "lift"]) used.add(name);
-  assert.deepEqual([...used].sort(), drawn.sort());
+  const named = new Set(Object.values(icons).flatMap((group) => Object.values(group)).map((id) => `${id}.webp`));
+  assert.deepEqual(fs.readdirSync(new URL("icons/", root)).sort(), [...named].sort());
+});
+
+test("the home page's icons are the ones the tools show", () => {
+  const icons = JSON.parse(read("data/icons.json"));
+  const html = read("index.html");
+  const professionIcons = [...html.matchAll(/p=([a-z-]+)"><img class="slot" src="icons\/(\d+)\.webp"/g)];
+  assert.equal(professionIcons.length, Object.keys(icons.professions).length);
+  for (const [, slug, icon] of professionIcons) assert.equal(Number(icon), icons.professions[slug], slug);
+  const { nodes } = JSON.parse(read("data/gathering.json"));
+  const nodeIcons = [...html.matchAll(/class="slot small" src="icons\/(\d+)\.webp"[^>]*>([^<]+)</g)];
+  assert.equal(nodeIcons.length, homeTable("gather-zones").length * 2);
+  for (const [, icon, name] of nodeIcons) assert.equal(Number(icon), icons.nodes[nodes.find((node) => node.name === name).id], name);
 });
 
 test("no page loads a third-party file or styles itself inline", () => {

@@ -4,7 +4,7 @@ The site for the World of Warcraft: Forever addons by Cillian Berragan, served a
 
 Cloudflare Pages (project `wow-cjber-dev`) deploys `site/` from `main` as is: static HTML, CSS and images, with no build step. Pages Functions in `functions/` add the live download counts. A second project, `peon`, deploys `peon/` the same way, without functions.
 
-The tools read committed data in `peon/data/`, generated from the addons by `scripts/tools-data/`. Its sources and licence are in [its README](peon/data/README.md).
+The tools read committed data in `peon/data/`, generated from the addons by `scripts/tools-data/`. The icons in `peon/icons/` are the game's own and belong to Blizzard Entertainment, outside this repository's MIT licence. Sources and licences are in [the data's README](peon/data/README.md).
 
 ![The home page with a route form over a map of the Barrens, profession costs and gathering zones](docs/screenshots/home.webp)
 ![The route planner showing a journey from Thunder Bluff to Undercity](docs/screenshots/route.webp)

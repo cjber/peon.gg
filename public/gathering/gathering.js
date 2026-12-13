@@ -59,6 +59,7 @@ const state = {
 
 let maps = null;
 let gathering = null;
+let icons = null;
 let mapView = null;
 let shownZone = null;
 let nodesById = null;
@@ -118,7 +119,7 @@ function renderLegend(entries, colours) {
       { class: "node-row", dataset: { nodeRow: id } },
       checkbox,
       swatch,
-      slot(kind === "herb" ? "leaf" : "pick", "small"),
+      slot(icons.nodes[id], "small"),
       el("span", { class: "node-name", text: entry.node.name }),
       el("span", { class: "node-number" }, el("span", { class: "visually-hidden", text: locked ? "needs skill " : "skill " }), el("span", { class: locked ? "error" : null, text: entry.node.skill })),
       el("span", { class: "node-number" }, formatCount(entry.count), el("span", { class: "visually-hidden", text: entry.count === 1 ? " place" : " places" })),
@@ -306,7 +307,7 @@ function bindControls() {
 
 async function start() {
   try {
-    [maps, gathering] = await Promise.all([loadData("maps.json"), loadData("gathering.json")]);
+    [maps, gathering, icons] = await Promise.all([loadData("maps.json"), loadData("gathering.json"), loadData("icons.json")]);
   } catch (error) {
     elements.loading.hidden = true;
     elements.error.hidden = false;

@@ -40,19 +40,6 @@
   --silver-coin: #c3cad3;
   --copper-coin: #d18a56;
 
-  --leaf: #7fbf63;
-  --pick: #c9a27a;
-  --bottle: #6fc5b0;
-  --pot: #e0a24e;
-  --spool: #b79ae0;
-  --hide: #c08a55;
-  --star: #8cb4ff;
-  --gear: #d6b656;
-  --cross: #d9756b;
-  --metal: #a9b4c4;
-  --water: #64b5e0;
-  --plain: #b3ab9a;
-
   --title: "Grenze", Georgia, serif;
   --head: 58px;
 }
@@ -169,34 +156,17 @@ button, select, label:has(input) { cursor: pointer; }
 /* Icons and money */
 
 .slot {
-  --tint: var(--plain);
-  display: inline-grid;
-  place-items: center;
+  display: block;
   flex: none;
   width: 34px;
   height: 34px;
+  border: 1px solid var(--edge);
   border-radius: 4px;
-  color: var(--tint);
-  border: 1px solid color-mix(in srgb, var(--tint) 60%, var(--black));
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tint) 34%, var(--field)), color-mix(in srgb, var(--tint) 10%, var(--field)));
-  box-shadow: inset 0 0 0 1px var(--shade);
+  background: var(--field);
 }
-.slot svg { width: 22px; height: 22px; }
 .slot.small { width: 24px; height: 24px; }
-.slot.small svg { width: 16px; height: 16px; }
 .slot.large { width: 52px; height: 52px; }
-.slot.large svg { width: 34px; height: 34px; }
-.slot.is-leaf { --tint: var(--leaf); }
-.slot.is-pick { --tint: var(--pick); }
-.slot.is-bottle { --tint: var(--bottle); }
-.slot.is-pot { --tint: var(--pot); }
-.slot.is-spool { --tint: var(--spool); }
-.slot.is-hide { --tint: var(--hide); }
-.slot.is-star { --tint: var(--star); }
-.slot.is-gear { --tint: var(--gear); }
-.slot.is-cross { --tint: var(--cross); }
-.slot.is-anvil, .slot.is-ingot, .slot.is-sword, .slot.is-shield { --tint: var(--metal); }
-.slot.is-drop { --tint: var(--water); }
+.slot[class*="quality-"] { border-color: currentColor; }
 
 .money { white-space: nowrap; font-weight: 500; }
 .money span { margin-left: 1px; font-size: 0.82em; }
@@ -408,7 +378,7 @@ th:last-child, td:last-child { padding-right: 16px; }
 }
 .hero-box h1 { font-size: 34px; }
 .hero-note { position: absolute; right: 16px; bottom: 12px; padding: 4px 10px; border-radius: 4px; background: var(--box); font-size: 15px; }
-.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 340px; gap: 18px; align-items: start; padding: 20px 28px 0; }
+.home-grid { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(0, 1.5fr) 260px; gap: 18px; align-items: start; padding: 20px 28px 0; }
 .addons li { display: grid; gap: 2px; padding: 12px 16px; border-bottom: 1px solid var(--row); }
 .addons li:last-child { border-bottom: 0; }
 .addons a { font-size: 18px; font-weight: 700; }
@@ -517,7 +487,7 @@ th:last-child, td:last-child { padding-right: 16px; }
 }
 
 @media (max-width: 1240px) {
-  .home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .home-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
   .home-grid > :last-child { grid-column: 1 / -1; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .tool { grid-template-columns: 350px minmax(0, 1fr); }
@@ -558,9 +528,10 @@ th:last-child, td:last-child { padding-right: 16px; }
   .tool.is-planned .form { display: none; }
   .tool.is-planned #change { display: block; }
 
-  .home-grid { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 0; }
-  .home-grid :is(th, td) { padding-inline: 5px; }
+  .home-grid { padding: 16px 16px 0; }
+  .home-grid :is(th, td) { padding-inline: 4px; }
   .home-grid :is(th, td):first-child { padding-left: 14px; }
+  .home-grid .slot.small { display: none; }
   .home-grid :is(th, td):last-child { padding-right: 14px; }
   .zones, .notes { padding: 28px 16px 0; }
   .page { padding: 16px 16px 0; }
