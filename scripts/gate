@@ -15,7 +15,7 @@ fi
 status=0
 while IFS= read -r f; do
   case "$f" in
-    functions/*.js | lib/*.js | site/tools/*.js | tests/*.js) node --input-type=module --check < "$f" || status=1 ;;
+    functions/*.js | lib/*.js | peon/*.js | tests/*.js) node --input-type=module --check < "$f" || status=1 ;;
     scripts/*.py | scripts/tools-data/*.py) python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" || status=1 ;;
     scripts/*.sh | scripts/gate) bash -n "$f" || status=1 ;;
   esac

@@ -1,11 +1,16 @@
 -- Export profession recipe, fee and price facts for the tools site from SkillUp Forever's bundled data.
--- Usage: luajit scripts/tools-data/professions.lua <dir holding the addon checkouts> <ItemSparse.csv> <SpellCooldowns.csv> <out dir> [SkillLineAbility.csv]
+-- Usage: luajit scripts/tools-data/professions.lua <dir holding the addon checkouts> <ItemSparse.csv> <SpellCooldowns.csv> <Item.csv> <out dir> [SkillLineAbility.csv]
 -- The addon's directory is <dir>/skillup-forever; its Data/*.lua are loaded the way the addon loads them,
 -- as chunks called with (name, ns). ItemSparse is the pinned build's client table,
 -- https://wago.tools/db2/ItemSparse/csv?build=1.60.1.71346 : Display_lang names every reagent and output,
 -- and SellPrice is what a vendor pays for it. A SellPrice of 0 stays null; a missing row stays null. The
 -- addon's own ItemSellPrices covers crafted outputs only, so the client table is the only source for reagent
--- sell values. Vendor buy prices still come from Data/Vendor.lua.
+-- sell values. Vendor buy prices still come from Data/Vendor.lua. OverallQualityID is the quality that colours
+-- the item's name in game.
+--
+-- Item is the pinned build's table, https://wago.tools/db2/Item/csv?build=1.60.1.71346 : its class and
+-- subclass say what an item is (7,9 a herb, 2,x a weapon), which picks the item's icon. An item without a row
+-- exports null for class and quality.
 --
 -- SpellCooldowns is the pinned build's table,
 -- https://wago.tools/db2/SpellCooldowns/csv?build=1.60.1.71346, or the nearest 1.60.1 build that has it.
@@ -24,8 +29,8 @@
 -- NumSkillUps 0 or 1, so skillUps stays 1; the addon reads the live count from C_TradeSkillUI.GetRecipeInfo()
 -- (Core/Live.lua) and carries 1 as its bundled default. The pinned table is read for that value anyway, so a
 -- later build that grants more exports it.
-local addonRoot, itemArg, cooldownArg, outDir, abilityArg = arg[1], arg[2], arg[3], arg[4], arg[5]
-assert(addonRoot and itemArg and cooldownArg and outDir, "usage: professions.lua <dir holding the addon checkouts> <ItemSparse.csv> <SpellCooldowns.csv> <out dir> [SkillLineAbility.csv]")
+local addonRoot, itemArg, cooldownArg, classArg, outDir, abilityArg = arg[1], arg[2], arg[3], arg[4], arg[5], arg[6]
+assert(addonRoot and itemArg and cooldownArg and classArg and outDir, "usage: professions.lua <dir holding the addon checkouts> <ItemSparse.csv> <SpellCooldowns.csv> <Item.csv> <out dir> [SkillLineAbility.csv]")
 addonRoot = addonRoot:gsub("/+$", "")
 outDir = outDir:gsub("/+$", "")
 local dataDir = addonRoot .. "/skillup-forever/Data"
@@ -82,7 +87,7 @@ if not abilityFile then
 end
 assert(
 	abilityFile and exists(abilityFile),
-	"missing SkillLineAbility-" .. pinned .. ".csv; run the addon's tools/gen_thresholds.py or pass the cached table as the fifth argument"
+	"missing SkillLineAbility-" .. pinned .. ".csv; run the addon's tools/gen_thresholds.py or pass the cached table as the sixth argument"
 )
 
 local function csvFields(line)
@@ -130,18 +135,36 @@ local itemColumns = columns(itemFile)
 local itemIdColumn = assert(itemColumns.ID, "ItemSparse has no ID column")
 local itemNameColumn = assert(itemColumns.Display_lang, "ItemSparse has no Display_lang column")
 local itemSellColumn = assert(itemColumns.SellPrice, "ItemSparse has no SellPrice column")
+local itemQualityColumn = assert(itemColumns.OverallQualityID, "ItemSparse has no OverallQualityID column")
 local itemNames = {}
 local itemSellPrices = {}
+local itemQualities = {}
 for line in io.lines(itemFile) do
 	local fields = csvFields((line:gsub("\r$", "")))
 	local id = tonumber(fields[itemIdColumn])
 	if id then
 		itemNames[id] = fields[itemNameColumn]
 		itemSellPrices[id] = tonumber(fields[itemSellColumn])
+		itemQualities[id] = tonumber(fields[itemQualityColumn])
 	end
 end
 
-local abilityColumns = columns(abilityFile)local spellColumn = assert(abilityColumns.Spell, "SkillLineAbility has no Spell column")
+assert(exists(classArg), "missing " .. classArg .. "; download https://wago.tools/db2/Item/csv?build=" .. pinned)
+local classColumns = columns(classArg)
+local classIdColumn = assert(classColumns.ID, "Item has no ID column")
+local classColumn = assert(classColumns.ClassID, "Item has no ClassID column")
+local subclassColumn = assert(classColumns.SubclassID, "Item has no SubclassID column")
+local itemClasses = {}
+for line in io.lines(classArg) do
+	local fields = csvFields((line:gsub("\r$", "")))
+	local id = tonumber(fields[classIdColumn])
+	if id then
+		itemClasses[id] = { tonumber(fields[classColumn]), tonumber(fields[subclassColumn]) }
+	end
+end
+
+local abilityColumns = columns(abilityFile)
+local spellColumn = assert(abilityColumns.Spell, "SkillLineAbility has no Spell column")
 local lineColumn = assert(abilityColumns.SkillLine, "SkillLineAbility has no SkillLine column")
 local acquireColumn = assert(abilityColumns.AcquireMethod, "SkillLineAbility has no AcquireMethod column")
 local pointsColumn = assert(abilityColumns.NumSkillUps, "SkillLineAbility has no NumSkillUps column")
@@ -503,6 +526,19 @@ for _, profession in ipairs(professions) do
 		optionalNumber(ns.VendorPrices[itemID])
 		put(',"sell":')
 		optionalNumber(itemSellPrice(itemID))
+		put(',"class":')
+		local class = itemClasses[itemID]
+		if class then
+			put("[")
+			number(class[1])
+			put(",")
+			number(class[2])
+			put("]")
+		else
+			put("null")
+		end
+		put(',"quality":')
+		optionalNumber(itemQualities[itemID])
 		put("}")
 	end
 	put("}}\n")

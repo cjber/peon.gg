@@ -1,6 +1,6 @@
 -- Extract the fixed travel network for the website's route planner: the places a journey changes transport at
 -- (boat and zeppelin docks, flight masters, portal ends), the directed rides between them and the walking
--- costs between places on one map, as site/tools/data/travel.json.
+-- costs between places on one map, as peon/data/travel.json.
 -- Usage: luajit scripts/tools-data/travel.lua <addons dir> <out dir>
 -- <addons dir> is a shortest-path-forever checkout and is read only. Semantics follow Routing/Planner.lua: a
 -- ride runs from a stop's departure to the next stop's arrival, every flight is a directed taxi path, and a

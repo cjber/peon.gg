@@ -1,366 +1,240 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy", "pillow", "scipy"]
+# ///
 """Draw the tools' continent maps from the shortest-path-forever walking map.
 
-    python3 scripts/tools-data/map.py --addon DIR [--out DIR] [--preview DIR] [--scratch DIR] [--only 0,1,2991]
+    uv run scripts/tools-data/map.py --addon DIR [--out DIR] [--only 0,1,2991]
 
 scripts/tools-data/map.lua extracts one map's walkable ground, heights, painted roads and zone squares from
-the addon checkout (read only). This file turns those rasters into an antique parchment atlas: hillshade from
-the stored heights, calm blue-grey water, dark relief on steep ground, stippled bare rock where the walking map
-has no ground, thin warm roads and faint dashed zone borders. It writes site/tools/data/map-<map>.webp and
-site/tools/data/maps.json. Pillow writes the WebP when it is installed (numpy is not needed); otherwise the
-rasters go to ImageMagick from a PPM.
+the addon checkout (read only). This file colours each zone's ground, shades it from the stored heights, darkens
+the rock nobody can walk on, and draws the roads, the coast and the zone borders. It writes
+peon/data/map-<map>.webp and, on a run of every map, peon/data/maps.json.
 """
 
 import argparse
-import array
 import json
-import math
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-LIMIT = 900 * 1024  # contract ceiling for one map image
-QUALITIES = (82, 76, 70, 66, 62, 58, 54, 50, 46)
+import numpy as np
+from PIL import Image
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+
+LIMIT = 900 * 1024  # bytes a map image may take
+QUALITY = 88
 MAPS = (0, 1, 2991)
-LAND = (1, 3)  # ground and steep ground
+OPEN, WATER, STEEP = 1, 2, 3  # cell values; 0 is blocked ground
 
-# Palette: warm parchment land, blue-grey water, warm ink lines, chosen to stay readable under coloured markers.
-PARCHMENT = (207, 191, 158)
-MOUNTAIN = (152, 134, 106)
-ROCK = (164, 148, 125)
-STIPPLE = 0.8  # ink of a rock stipple dot
-SEA = (175, 189, 190)
-LAKE = (192, 203, 201)
-ROAD = (168, 118, 52)
-BORDER = (122, 98, 66)
-COAST = (80, 63, 41)
-LIGHT_X, LIGHT_Y, LIGHT_Z = -0.5, 0.5, 0.7071  # a low sun from the north-west
-FLAT = LIGHT_Z
+# The ground colour of each zone as the game shows it. A zone missing here takes its neighbours' colour.
+TINTS = {
+    "Durotar": (166, 88, 52),
+    "Mulgore": (112, 132, 62),
+    "The Barrens": (172, 136, 74),
+    "Teldrassil": (82, 84, 124),
+    "Darkshore": (70, 92, 104),
+    "Ashenvale": (84, 104, 82),
+    "Thousand Needles": (178, 112, 66),
+    "Stonetalon Mountains": (120, 116, 78),
+    "Desolace": (126, 116, 104),
+    "Feralas": (66, 112, 60),
+    "Dustwallow Marsh": (74, 90, 66),
+    "Tanaris": (196, 162, 100),
+    "Azshara": (158, 104, 60),
+    "Felwood": (92, 106, 52),
+    "Un'Goro Crater": (70, 118, 56),
+    "Moonglade": (70, 104, 104),
+    "Silithus": (166, 130, 76),
+    "Winterspring": (186, 200, 212),
+    "Thunder Bluff": (124, 128, 70),
+    "Darnassus": (84, 84, 124),
+    "Orgrimmar": (162, 84, 50),
+    "Alterac Mountains": (164, 174, 184),
+    "Arathi Highlands": (132, 128, 74),
+    "Badlands": (164, 104, 62),
+    "Blasted Lands": (156, 70, 48),
+    "Tirisfal Glades": (84, 94, 74),
+    "Silverpine Forest": (72, 90, 86),
+    "Western Plaguelands": (136, 112, 66),
+    "Eastern Plaguelands": (134, 92, 62),
+    "Hillsbrad Foothills": (104, 126, 66),
+    "The Hinterlands": (88, 116, 66),
+    "Dun Morogh": (190, 202, 214),
+    "Searing Gorge": (96, 78, 70),
+    "Burning Steppes": (104, 66, 54),
+    "Elwynn Forest": (96, 132, 60),
+    "Deadwind Pass": (92, 90, 98),
+    "Duskwood": (70, 80, 76),
+    "Loch Modan": (120, 124, 74),
+    "Redridge Mountains": (164, 100, 62),
+    "Stranglethorn Vale": (64, 118, 58),
+    "Swamp of Sorrows": (82, 96, 62),
+    "Westfall": (184, 148, 76),
+    "Wetlands": (88, 116, 74),
+    "Stormwind City": (130, 130, 128),
+    "Ironforge": (180, 190, 200),
+    "Riverglades": (112, 126, 70),
+    "Zephras Isle": (96, 122, 74),
+    "Undercity": (84, 94, 74),
+}
+DEEP, SHALLOW, COAST = (15, 27, 38), (44, 86, 100), (10, 16, 22)
+SHADOW, ROAD, BORDER = (16, 17, 22), (206, 182, 138), (236, 220, 180)
 
 
-def parse_args(argv=None):
+def parse_args():
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--addon", type=Path, required=True, help="shortest-path-forever checkout to read")
-    parser.add_argument("--out", type=Path, default=root / "site" / "tools" / "data")
-    parser.add_argument("--preview", type=Path, help="directory for a downscaled preview PNG of each map")
-    parser.add_argument("--scratch", type=Path, help="directory for the extracted rasters, default the system temp")
-    parser.add_argument("--only", default=",".join(str(m) for m in MAPS), help="comma separated map ids")
-    return parser.parse_args(argv)
+    parser.add_argument("--out", type=Path, default=root / "peon" / "data")
+    parser.add_argument("--only", default=",".join(map(str, MAPS)), help="comma separated map ids")
+    return parser.parse_args()
 
 
-def scratch_dir(base):
-    base.mkdir(parents=True, exist_ok=True)
-    return Path(tempfile.mkdtemp(prefix="wow-maps-", dir=base))
+def mix(colour, other, amount):
+    return colour + (np.asarray(other, float) - colour) * amount
 
 
-def extract(lua, addon, dump, maps):
-    for map_id in maps:
-        share = dump / str(map_id)
-        share.mkdir()
-        subprocess.run(
-            ["luajit", str(lua), str(map_id), str(share), str(addon)],
-            cwd=addon,
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
-    return dump
+def zone_raster(meta, squares):
+    """The zone id of every pixel, its 64 yard squares rounded off so a border does not climb in steps."""
+    height, width, res = meta["height"], meta["width"], meta["res"]
+    rows, cols = squares.shape
+    if not squares.size:
+        return np.zeros((height, width), int)
+    north = np.floor((meta["xMax"] - (np.arange(height) + 0.5) * res) / 64).astype(int)
+    west = np.floor((meta["yMax"] - (np.arange(width) + 0.5) * res) / 64).astype(int)
+    row, col = meta["zoneI0"] + rows - 1 - north, meta["zoneJ0"] + cols - 1 - west
+    inside = ((row >= 0) & (row < rows))[:, None] & ((col >= 0) & (col < cols))[None]
+    raw = np.where(inside, squares[np.clip(row, 0, rows - 1)[:, None], np.clip(col, 0, cols - 1)[None]], 0)
+    best, zones = np.zeros(raw.shape, np.float32), np.zeros(raw.shape, int)
+    for zone in np.unique(raw):
+        share = gaussian_filter((raw == zone).astype(np.float32), 48 / res)
+        zones = np.where(share > best, zone, zones)
+        best = np.maximum(best, share)
+    return zones
 
 
-def load_raster(share, meta):
-    width, height = meta["width"], meta["height"]
-    count = width * height
-    cells = (share / "cells.bin").read_bytes()
-    roads = (share / "roads.bin").read_bytes()
-    heights = array.array("h")
-    heights.frombytes((share / "heights.bin").read_bytes())
-    zones = array.array("H")
-    zones.frombytes((share / "zones.bin").read_bytes())
-    if sys.byteorder != "little":
-        heights.byteswap()
-        zones.byteswap()
-    for name, raster, expected in (
-        ("cells", cells, count),
-        ("roads", roads, count),
-        ("heights", heights, count),
-        ("zones", zones, meta["zoneRows"] * meta["zoneCols"]),
-    ):
-        if len(raster) != expected:
-            raise SystemExit(f"{share}: {name} has {len(raster)} entries, expected {expected}")
-    return cells, heights, roads, zones
+def ground_colour(meta, zones):
+    """Each zone's tint, spread into the squares no zone claims and blended over each border."""
+    if not meta["zones"]:  # an instance is one place, tinted by its own name
+        return np.broadcast_to(np.array(TINTS[meta["name"]], float), (*zones.shape, 3))
+    tint = np.zeros((*zones.shape, 3))
+    known = np.zeros(zones.shape, bool)
+    for zone in meta["zones"]:
+        if zone["name"] in TINTS:
+            at = zones == zone["id"]
+            tint[at] = TINTS[zone["name"]]
+            known |= at
+    nearest = distance_transform_edt(~known, return_distances=False, return_indices=True)
+    tint = tint[tuple(nearest)]
+    return np.stack([gaussian_filter(tint[..., channel], 15) for channel in range(3)], -1)
 
 
-def open_water(cells, width, height):
-    """Mark every pixel open to the image edge through non-land: sea, not an enclosed mountain basin or lake."""
-    sea = bytearray(width * height)
-    stack = []
+def slope_light(heights, solid, res):
+    """Light from a low north-west sun on each slope, measured against solid ground only."""
+    weight = gaussian_filter(solid.astype(float), 2) + 1e-3
+    smooth = np.where(solid, gaussian_filter(np.where(solid, heights, 0).astype(float), 2) / weight, np.nan)
 
-    def enter(at):
-        if not sea[at] and cells[at] not in LAND:
-            sea[at] = 1
-            stack.append(at)
+    def rise(axis):
+        ahead, behind = np.roll(smooth, -1, axis), np.roll(smooth, 1, axis)
+        ahead, behind = np.where(np.isnan(ahead), smooth, ahead), np.where(np.isnan(behind), smooth, behind)
+        return np.nan_to_num((ahead - behind) / (2 * res))
 
-    for c in range(width):
-        enter(c)
-        enter((height - 1) * width + c)
-    for r in range(height):
-        enter(r * width)
-        enter(r * width + width - 1)
-    while stack:
-        at = stack.pop()
-        for other in neighbours(at, width, len(cells)):
-            enter(other)
-    return sea
+    east, north = rise(1), -rise(0)
+    return (0.7071 + 0.5 * east - 0.5 * north) / np.sqrt(east**2 + north**2 + 1) - 0.7071
 
 
-def neighbours(at, width, count):
-    c = at % width
-    return tuple(
-        other
-        for other in (
-            at - 1 if c else None,
-            at + 1 if c + 1 < width else None,
-            at - width if at >= width else None,
-            at + width if at + width < count else None,
-        )
-        if other is not None
-    )
+def render(share, meta):
+    """The map as an RGB array, row 0 north and column 0 west."""
+    shape = meta["height"], meta["width"]
+
+    def read(name, kind, size=shape):
+        return np.fromfile(share / f"{name}.bin", kind).reshape(size)
+
+    cells, roads, heights = read("cells", "u1"), read("roads", "u1"), read("heights", "<i2")
+    zones = zone_raster(meta, read("zones", "<u2", (meta["zoneRows"], meta["zoneCols"])))
+    solid = (cells == OPEN) | (cells == STEEP)
+    # Ground that is not walkable but reaches the image edge is sea. The rest is rock or a mountain basin.
+    parts, _ = label(~solid)
+    edge = np.unique(np.concatenate([parts[0], parts[-1], parts[:, 0], parts[:, -1]]))
+    sea = np.isin(parts, edge[edge > 0])
+    water = (cells == WATER) | ((cells == 0) & sea)
+
+    colour = ground_colour(meta, zones)
+    grey = colour.mean(-1, keepdims=True)
+    colour = grey + (colour - grey) * 0.82
+    light = slope_light(heights, solid, meta["res"])[..., None]
+    land = colour * np.where(cells == STEEP, 0.51, 0.62)[..., None]
+    land = mix(land, colour * 1.25 + 20, np.clip(light * 1.9, 0, 0.55))
+    land = mix(land, SHADOW, np.clip(-light * 2, 0, 0.75))
+    # Coverage is a painted weight: a wash over a wide area stays faint while a paved street reads as a line.
+    land = mix(land, ROAD, np.where(cells == STEEP, 0, (roads / 63) ** 0.8 * 0.65)[..., None])
+
+    # Blocked ground stores no height, so it gets a plain mottled rock rather than invented slopes.
+    noise = np.random.default_rng(3).standard_normal(shape)
+    mottle = gaussian_filter(noise, 1.5) / 0.19 * 0.07 + gaussian_filter(noise, 6) / 0.047 * 0.09
+    rock = (colour * 0.36 + np.array([14, 15, 18])) * (1 + mottle[..., None])
+
+    shore = distance_transform_edt(water)[..., None]
+    depth = mix(np.array(DEEP, float), SHALLOW, np.exp(-shore / 11) * 0.85)
+    picture = np.where(water[..., None], depth, np.where(solid[..., None], land, rock))
+    picture = np.where(water[..., None] & (shore <= 1.2), COAST, picture)
+
+    border = ((zones != np.roll(zones, 1, 0)) | (zones != np.roll(zones, 1, 1))) & (zones > 0) & ~water
+    picture = mix(picture, BORDER, np.clip(gaussian_filter(border.astype(float), 0.6) * 0.32, 0, 0.3)[..., None])
+    return np.clip(picture, 0, 255).astype("u1")
 
 
-def smooth_heights(heights, solid, width, height, radius=3):
-    """A box blur over solid ground only (about 50 yards across), so the per-cell steps read as slopes."""
-    horizontal = array.array("h", bytes(width * height * 2))
-    for r in range(height):
-        row = r * width
-        total = found = 0
-        for c in range(radius + 1):
-            if solid[row + c]:
-                total += heights[row + c]
-                found += 1
-        for c in range(width):
-            horizontal[row + c] = total // found if found else heights[row + c]
-            enter, leave = c + radius + 1, c - radius
-            if enter < width and solid[row + enter]:
-                total += heights[row + enter]
-                found += 1
-            if leave >= 0 and solid[row + leave]:
-                total -= heights[row + leave]
-                found -= 1
-    out = array.array("h", bytes(width * height * 2))
-    for c in range(width):
-        total = found = 0
-        for r in range(radius + 1):
-            at = r * width + c
-            if solid[at]:
-                total += horizontal[at]
-                found += 1
-        for r in range(height):
-            at = r * width + c
-            out[at] = total // found if found else horizontal[at]
-            enter, leave = (r + radius + 1) * width + c, (r - radius) * width + c
-            if r + radius + 1 < height and solid[enter]:
-                total += horizontal[enter]
-                found += 1
-            if r - radius >= 0 and solid[leave]:
-                total -= horizontal[leave]
-                found -= 1
-    return out
+def entry(meta, image):
+    """One map in maps.json, with the zones whose box touches the picture."""
+    x_min = meta["xMax"] - meta["height"] * meta["res"]
+    y_min = meta["yMax"] - meta["width"] * meta["res"]
+    return {
+        "name": meta["name"],
+        "image": image,
+        **{key: meta[key] for key in ("res", "xMax", "yMax", "width", "height")},
+        "zones": [
+            zone
+            for zone in meta["zones"]
+            if zone["maxX"] > x_min and zone["minX"] < meta["xMax"]
+            and zone["maxY"] > y_min and zone["minY"] < meta["yMax"]
+        ],
+    }
 
 
-def incline(heights, solid, at, width, count, res):
-    """Eastward and northward rise in yards per yard, against solid ground only, never lake or sea bed."""
-    value = heights[at]
-    west = heights[at - 1] if at % width and solid[at - 1] else value
-    east = heights[at + 1] if at % width + 1 < width and solid[at + 1] else value
-    north = heights[at - width] if at >= width and solid[at - width] else value
-    south = heights[at + width] if at + width < count and solid[at + width] else value
-    return (east - west) / (2 * res), (north - south) / (2 * res)
-
-
-def render(meta, rasters):
-    """The composited RGB raster, in image order (row 0 north, column 0 west)."""
-    cells, heights, roads, zones = rasters
-    width, height, res = meta["width"], meta["height"], meta["res"]
-    count = width * height
-    sea = open_water(cells, width, height)
-    solid = bytearray(1 if cells[at] in LAND else 0 for at in range(count))
-    relief = smooth_heights(heights, solid, width, height)
-
-    zone_rows, zone_cols = meta["zoneRows"], meta["zoneCols"]
-    zone_last_i = meta["zoneI0"] + zone_rows - 1
-    zone_last_j = meta["zoneJ0"] + zone_cols - 1
-    column_zone = []
-    for c in range(width):
-        j = math.floor((meta["yMax"] - (c + 0.5) * res) / 64)
-        column_zone.append(zone_last_j - j if zone_cols and meta["zoneJ0"] <= j <= zone_last_j else -1)
-
-    rgb = bytearray(count * 3)
-    at = 0
-    north_zone = [-1] * width
-    for r in range(height):
-        row = r * width
-        i = math.floor((meta["xMax"] - (r + 0.5) * res) / 64)
-        zone_row = zone_last_i - i if zone_rows and meta["zoneI0"] <= i <= zone_last_i else -1
-        zone_base = zone_row * zone_cols
-        this_zone = north_zone  # the row above, for its part in a border
-        north_zone = [-1] * width
-        for c in range(width):
-            index = row + c
-            value = cells[index]
-            zone = zones[zone_base + column_zone[c]] if zone_row >= 0 and column_zone[c] >= 0 else -1
-            north_zone[c] = zone
-            if value == 2 or (value == 0 and sea[index]):
-                red, green, blue = LAKE if value == 2 and not sea[index] else SEA
-            elif value == 0:
-                # Blocked ground stores no height, so relief would be invented: stipple it as bare rock.
-                red, green, blue = (
-                    (ROCK[0] * STIPPLE, ROCK[1] * STIPPLE, ROCK[2] * STIPPLE)
-                    if ((index * 1103515245 + 12345) >> 16) % 4 == 0
-                    else ROCK
-                )
-            else:
-                steep = value == 3
-                base = MOUNTAIN if steep else PARCHMENT
-                dx, dy = incline(relief, solid, index, width, count, res)
-                shadow = ((LIGHT_Z - LIGHT_X * dx - LIGHT_Y * dy) / math.sqrt(dx * dx + dy * dy + 1)) - FLAT
-                lift = max(0.6, min(1.16 if steep else 1.13, 1 + (1.1 if steep else 0.85) * shadow))
-                red, green, blue = base[0] * lift, base[1] * lift, base[2] * lift
-                coverage = roads[index]
-                if coverage and not steep:
-                    # Coverage is a painted weight, so a faint wash over a wide area stays faint while a paved
-                    # street reads gold, and the road takes the same light as the ground under it.
-                    f = 0.7 * (coverage / 63) ** 0.8
-                    red, green, blue = (
-                        red + (ROAD[0] * lift - red) * f,
-                        green + (ROAD[1] * lift - green) * f,
-                        blue + (ROAD[2] * lift - blue) * f,
-                    )
-                if (
-                    (c and cells[index - 1] == 2)
-                    or (c + 1 < width and cells[index + 1] == 2)
-                    or (index >= width and cells[index - width] == 2)
-                    or (index + width < count and cells[index + width] == 2)
-                    or (c and sea[index - 1] and cells[index - 1] == 0)
-                    or (c + 1 < width and sea[index + 1] and cells[index + 1] == 0)
-                    or (index >= width and sea[index - width] and cells[index - width] == 0)
-                    or (index + width < count and sea[index + width] and cells[index + width] == 0)
-                ):
-                    red, green, blue = (
-                        red + (COAST[0] - red) * 0.55,
-                        green + (COAST[1] - green) * 0.55,
-                        blue + (COAST[2] - blue) * 0.55,
-                    )
-                # Borders live on the land and only between two known, named squares: the zone bake does not
-                # reach every corner of the crop, and open water belongs to no zone.
-                vertical = c and north_zone[c - 1] > 0 and north_zone[c - 1] != zone
-                if zone > 0 and (vertical or (r and this_zone[c] > 0 and this_zone[c] != zone)):
-                    if ((r if vertical else c) % 11) < 6:
-                        red, green, blue = (
-                            red + (BORDER[0] - red) * 0.42,
-                            green + (BORDER[1] - green) * 0.42,
-                            blue + (BORDER[2] - blue) * 0.42,
-                        )
-            grain = ((index * 1103515245 + 12345) >> 16) % 5 - 2
-            rgb[at] = max(0, min(255, int(red) + grain))
-            rgb[at + 1] = max(0, min(255, int(green) + grain))
-            rgb[at + 2] = max(0, min(255, int(blue) + grain))
-            at += 3
-    return rgb
-
-
-def pillow():
-    try:
-        from PIL import Image
-    except ImportError:
-        return None
-    return Image
-
-
-def write_webp(image_module, rgb, width, height, path, scratch):
-    """Save under the size ceiling, easing the quality down; ImageMagick does it from a PPM without Pillow."""
-    if image_module:
-        image = image_module.frombytes("RGB", (width, height), bytes(rgb))
-        for quality in QUALITIES:
-            image.save(path, "WEBP", quality=quality, method=6)
-            if path.stat().st_size < LIMIT:
-                return quality, image
-        raise SystemExit(f"{path}: still {path.stat().st_size} bytes at quality {QUALITIES[-1]}")
-    if shutil.which("magick") is None:
-        raise SystemExit("Pillow or ImageMagick is needed to write WebP")
-    ppm = scratch / (path.stem + ".ppm")
-    ppm.write_bytes(b"P6\n%d %d\n255\n" % (width, height) + bytes(rgb))
-    for quality in QUALITIES:
-        subprocess.run(["magick", str(ppm), "-quality", str(quality), str(path)], check=True)
-        if path.stat().st_size < LIMIT:
-            return quality, None
-    raise SystemExit(f"{path}: still {path.stat().st_size} bytes at quality {QUALITIES[-1]}")
-
-
-def write_preview(image_module, image, ppm, path):
-    """A downscaled PNG for reading the drawing by eye, from the Pillow image or the fallback's PPM."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if image is not None:
-        scale = 1400 / max(image.size)
-        size = (max(1, round(image.size[0] * scale)), max(1, round(image.size[1] * scale)))
-        image.resize(size, image_module.LANCZOS).save(path, "PNG")
-    else:
-        subprocess.run(["magick", str(ppm), "-resize", "1400x1400>", str(path)], check=True)
-
-
-def main(argv=None):
-    args = parse_args(argv)
-    repo = Path(__file__).resolve().parents[2]
-    lua = repo / "scripts" / "tools-data" / "map.lua"
+def main():
+    args = parse_args()
     addon = args.addon.resolve()
+    lua = Path(__file__).with_name("map.lua").resolve()
     if shutil.which("luajit") is None:
         raise SystemExit("luajit is needed to extract the walking map")
-    if not (addon / "Nav" / "Nav.xml").exists() or not lua.exists():
-        raise SystemExit(f"{addon}: no Nav data, or {lua} is missing")
-    maps = [int(part) for part in args.only.split(",") if part.strip()]
-    dump = extract(lua, addon, scratch_dir(args.scratch or Path(tempfile.gettempdir())), maps)
+    if not (addon / "Nav" / "Nav.xml").exists():
+        raise SystemExit(f"{addon}: no Nav data")
+    maps = [int(part) for part in args.only.split(",")]
     args.out.mkdir(parents=True, exist_ok=True)
-    image_module = pillow()
     catalog = {}
-    try:
-        for map_id in maps:
-            share = dump / str(map_id)
-            meta = json.loads((share / "meta.json").read_text())
-            rgb = render(meta, load_raster(share, meta))
-            path = args.out / f"map-{map_id}.webp"
-            quality, image = write_webp(image_module, rgb, meta["width"], meta["height"], path, share)
-            if args.preview:
-                write_preview(image_module, image, share / f"map-{map_id}.ppm", args.preview / f"preview-{map_id}.png")
-            print(
-                f"map {map_id}: {meta['width']}x{meta['height']} px, quality {quality}, "
-                f"{path.stat().st_size // 1024} KB"
+    for map_id in maps:
+        with tempfile.TemporaryDirectory(prefix="peon-map-") as folder:
+            share = Path(folder)
+            subprocess.run(
+                ["luajit", lua, str(map_id), share, addon], cwd=addon, check=True, stdout=subprocess.DEVNULL
             )
-            x_min = meta["xMax"] - meta["height"] * meta["res"]
-            y_min = meta["yMax"] - meta["width"] * meta["res"]
-            catalog[str(map_id)] = {
-                "name": meta["name"],
-                "image": f"map-{map_id}.webp",
-                "res": meta["res"],
-                "xMax": meta["xMax"],
-                "yMax": meta["yMax"],
-                "width": meta["width"],
-                "height": meta["height"],
-                "zones": [
-                    zone
-                    for zone in meta["zones"]
-                    if zone["maxX"] > x_min and zone["minX"] < meta["xMax"]
-                    and zone["maxY"] > y_min and zone["minY"] < meta["yMax"]
-                ],
-            }
-    finally:
-        shutil.rmtree(dump)
+            meta = json.loads((share / "meta.json").read_text())
+            picture = render(share, meta)
+        path = args.out / f"map-{map_id}.webp"
+        Image.fromarray(picture).save(path, quality=QUALITY, method=6)
+        size = path.stat().st_size
+        if size > LIMIT:
+            raise SystemExit(f"{path}: {size} bytes is over the {LIMIT} byte limit, lower QUALITY")
+        print(f"map {map_id}: {meta['width']}x{meta['height']} px, {size // 1024} KB")
+        catalog[str(map_id)] = entry(meta, path.name)
     if set(maps) == set(MAPS):
         (args.out / "maps.json").write_text(json.dumps(catalog, indent=2) + "\n")
     else:
         print("maps.json left alone: a full run of every map rewrites it")
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

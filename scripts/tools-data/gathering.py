@@ -1,4 +1,4 @@
-"""Generate site/tools/data/gathering.json: where each herb and ore node spawns on the continents.
+"""Generate peon/data/gathering.json: where each herb and ore node spawns on the continents.
 
     python3 scripts/tools-data/gathering.py <addons dir> <classic-db dump .sql.gz> <out dir>
 
