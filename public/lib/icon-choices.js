@@ -77,6 +77,3 @@ export const ICON_CHOICES = new Map([
   [133864, "Dimensional Transporter - Mt. Hyjal"],
   [134242, "Arcanite Skeleton Key"],
 ]);
-
-// A splat of slime, on the Slop button.
-export const SLOP_ICON = 134437;

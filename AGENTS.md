@@ -27,7 +27,7 @@ CI (`ci.yml`) runs `workflows` (actionlint, zizmor), `secrets` (gitleaks), `test
 
 - Each page is static HTML with one module; shared code is in `public/lib/`. The CSP allows no inline script or style.
 - Before changing how a page looks or reads, load `.agents/skills/peon-brand/SKILL.md`: the identity, the rules against generated-looking design and copy, and the checks.
-- A new icon is the game's own, saved as `public/icons/<file ID>.webp` and named in `public/lib/icon-choices.js`, where `SLOP_ICON` is the Slop button's; a test keeps the two the same.
+- A new icon is the game's own, saved as `public/icons/<file ID>.webp` and named in `public/lib/icon-choices.js`; a test keeps the two the same.
 
 ## Standards
 
