@@ -98,6 +98,13 @@ test("a vote stays on the request when the order changes", async ({ page, baseUR
   await expect(vote).toHaveAttribute("aria-pressed", "true");
   await vote.click();
   await expect(vote).toContainText("0");
+  const top = requestRow(page, "Mail subject from the item").getByRole("button");
+  for (const _ of ["press", "press again"]) {
+    const saved = page.waitForResponse((response) => response.url().endsWith("/vote"));
+    await top.click();
+    await expect(page.locator("#leader")).toContainText(`${await top.locator("b").textContent()} vote`);
+    await saved;
+  }
 });
 
 test("rows are one height and controls on a line are another, at every width", async ({ page }) => {
@@ -148,6 +155,10 @@ test("a player votes, claims and comments", async ({ page, baseURL }) => {
   await page.reload();
   await expect(vote).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#builders")).toContainText("Ann");
+  await page.getByRole("button", { name: "Report this request" }).click();
+  await page.getByLabel("What is wrong with it?").fill("It is in here twice.");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Report sent");
 });
 
 test("a player calls a build slop, which takes back their pick", async ({ page, baseURL }) => {
@@ -205,9 +216,21 @@ test("a player sees what is theirs, signs out and is asked to sign in", async ({
   // The server is told nothing, so the other tests keep this session.
   await page.route("**/api/logout", (route) => route.fulfill({ status: 204 }));
   await page.context().clearCookies();
+  const signedOut = page.waitForRequest("**/api/logout");
   await page.getByRole("button", { name: "Sign out" }).click();
+  expect((await signedOut).method()).toBe("POST");
   await expect(page.getByRole("link", { name: "Sign in with Discord" })).toBeVisible();
   await expect(page.locator("#mine")).toBeHidden();
+});
+
+test("a player who deletes their account is told it is gone", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.route("**/api/me", (route) => (route.request().method() === "DELETE" ? route.fulfill({ json: {} }) : route.continue()));
+  await page.goto("/account/");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByText("Your account has been deleted.")).toBeInViewport();
 });
 
 test("the build page lists what nobody is building", async ({ page }) => {
@@ -260,6 +283,7 @@ test("a key lets an agent claim and not vote, and a new key ends it", async ({ p
     await page.getByRole("dialog").getByRole("button", { name: "Get a key" }).click();
     const key = await page.locator("dialog .prompt code").textContent();
     await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("#get-key")).toBeFocused();
     return key;
   };
   const key = await getKey();

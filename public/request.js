@@ -71,10 +71,10 @@ async function load() {
   byId("answers").hidden = false;
 }
 
-// Loads the page again and gives the heading that takes the focus from what was removed.
+// Loads the page again. The heading takes the focus from what was removed.
 async function reloadTo(heading) {
   await load();
-  return byId(heading);
+  return () => byId(heading).focus();
 }
 
 function myClaim() {

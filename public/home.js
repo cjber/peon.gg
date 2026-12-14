@@ -71,7 +71,7 @@ try {
 
 function render() {
   village.then((show) => show(villageBoard(board)));
-  renderLeader(board.requests[0], board.claims);
+  renderLeader();
   renderRequests();
 }
 
@@ -102,7 +102,9 @@ function villageBoard({ requests, claims, builds }) {
 }
 
 // The request at the top of the board, which the server puts in order.
-function renderLeader(request, claims) {
+function renderLeader() {
+  const { requests, claims } = board;
+  const [request] = requests;
   const bar = byId("leader");
   bar.hidden = !request;
   if (bar.hidden) return;
@@ -156,7 +158,7 @@ function requestRow(request) {
   return el(
     "tr",
     { role: "row" },
-    el("td", { class: "vote-cell", role: "cell" }, voteButton(board.me, request, boardError)),
+    el("td", { class: "vote-cell", role: "cell" }, voteButton(board.me, request, boardError, renderLeader)),
     el("td", { role: "cell" }, el("span", { class: "item" }, slot(icon), text)),
     el(
       "td",

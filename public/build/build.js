@@ -16,7 +16,8 @@ try {
   byId("unclaimed").replaceChildren(
     ...open.map(({ id, icon, title, versions, votes }) => requestItem({ request: id, icon }, title, versionNames(versions), plural(votes, "vote"))),
   );
-  byId("no-unclaimed").hidden = open.length > 0;
+  byId("no-unclaimed").hidden = open.length > 0 || !requests.length;
+  byId("no-requests").hidden = requests.length > 0;
 } catch (failure) {
   showError(byId("unclaimed-error"), failure.message);
 }

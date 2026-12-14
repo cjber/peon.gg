@@ -90,21 +90,21 @@ export function copyOnClick(button, source) {
   });
 }
 
-const cancelButton = () => el("button", { type: "button", class: "button-quiet", text: "Cancel", onclick: (event) => event.target.closest("dialog").close() });
+export const closeButton = (text) => el("button", { type: "button", class: "button-quiet", text, onclick: (event) => event.target.closest("dialog").close() });
 
 export function askToSignIn(action) {
   openDialog(
     `Sign in with Discord to ${action}`,
-    el("div", { class: "actions" }, el("a", { class: "button", href: signInUrl(), text: "Sign in" }), cancelButton()),
+    el("div", { class: "actions" }, el("a", { class: "button", href: signInUrl(), text: "Sign in" }), closeButton("Cancel")),
   );
 }
 
-// A dialog with one action that can fail. `act` resolves when it is done, to the element that gets the focus if
-// the button that opened the dialog is gone.
+// A dialog with one action that can fail. `act` may resolve to what to do once the dialog has closed and given the
+// focus back to the button that opened it.
 function openForm(title, content, button, act) {
   const error = el("p", { class: "error", role: "alert", hidden: true });
   const submit = el("button", { class: "button", text: button });
-  const form = el("form", { class: "form" }, content, error, el("div", { class: "actions" }, submit, cancelButton()));
+  const form = el("form", { class: "form" }, content, error, el("div", { class: "actions" }, submit, closeButton("Cancel")));
   const dialog = openDialog(title, form);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -112,7 +112,7 @@ function openForm(title, content, button, act) {
     try {
       const next = await act();
       dialog.close();
-      next?.focus();
+      next?.();
     } catch (failure) {
       showError(error, failure.message);
     }
@@ -130,7 +130,10 @@ export function itemActions({ me, kind, item, name, removed }) {
     if (!me) return askToSignIn("report");
     const reason = el("textarea", { id: "reason", name: "reason", required: true, minlength: 3, maxlength: 500 });
     const field = el("div", { class: "field" }, el("label", { for: "reason", text: "What is wrong with it?" }), reason);
-    openForm(`Report ${name}`, field, "Send report", () => api("POST", "/api/reports", { kind, id: item.id, reason: reason.value }));
+    openForm(`Report ${name}`, field, "Send report", async () => {
+      await api("POST", "/api/reports", { kind, id: item.id, reason: reason.value });
+      return () => openDialog("Report sent", el("p", { text: "Thanks for telling us." }), el("div", { class: "actions" }, closeButton("Close")));
+    });
   };
   const remove = () =>
     confirmAction(`Remove ${name}?`, "It disappears for everyone and cannot be brought back.", "Remove", async () => {
@@ -183,7 +186,8 @@ export function countButton({ me, path, action, words, name, on, count, error, c
   return button;
 }
 
-export function voteButton(me, request, error) {
+/** `changed` runs when the request's votes change, and again if the server refuses. */
+export function voteButton(me, request, error, changed) {
   const { node } = countButton({
     me,
     path: `/api/requests/${request.id}/vote`,
@@ -196,8 +200,12 @@ export function voteButton(me, request, error) {
     // The list is drawn again from these when its order changes.
     changed(on) {
       const before = { voted: request.voted, votes: request.votes };
-      Object.assign(request, { voted: Number(on), votes: request.votes + (on ? 1 : -1) });
-      return () => Object.assign(request, before);
+      const set = (votes) => {
+        Object.assign(request, votes);
+        changed?.();
+      };
+      set({ voted: Number(on), votes: request.votes + (on ? 1 : -1) });
+      return () => set(before);
     },
   });
   node.className = "vote";

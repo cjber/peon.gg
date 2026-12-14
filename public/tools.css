@@ -1,7 +1,8 @@
 /* The shared style of every peon.gg page. The village and the item icons bring the colour; everything around them
    stays dark, dense and easy to scan. Colours are named here once and used by name below. */
 
-/* The text waits a moment for its font and then keeps the one it has, so lines do not wrap again while somebody reads. */
+/* Headings change to their font whenever it arrives. The text waits a moment for its own and then keeps the one it
+   has, so lines do not wrap again while somebody reads. */
 @font-face { font-family: "Grenze"; src: url("fonts/grenze.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: "Alegreya Sans"; src: url("fonts/alegreya-sans-regular.woff2") format("woff2"); font-weight: 400; font-display: optional; }
 @font-face { font-family: "Alegreya Sans"; src: url("fonts/alegreya-sans-bold.woff2") format("woff2"); font-weight: 700; font-display: optional; }
@@ -452,8 +453,7 @@ tr:first-child .place { color: var(--gold); }
 .item-actions { display: inline-flex; gap: 12px; }
 .quiet-action { padding: 2px 0; border: 0; background: none; color: var(--dim); font-size: 15px; }
 .quiet-action:hover { color: var(--text); text-decoration: underline; }
-#request-actions { margin-left: 12px; }
-.asked { min-height: 1.35em; }
+.asked { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; min-height: 1.35em; }
 .builds > li { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; padding: 16px; }
 .builds .shot { height: 270px; }
 .build-info { display: flex; flex-direction: column; gap: 14px; }

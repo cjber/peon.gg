@@ -46,6 +46,7 @@ function render({ me, requests, claims, builds, points, key }) {
     confirmAction(`Delete the account ${me.name}?`, "This cannot be undone.", "Delete my account", async () => {
       await api("DELETE", "/api/me");
       showSignedOut("Your account has been deleted.");
+      return () => byId("account").focus();
     }),
   );
   byId("mine").hidden = false;
@@ -57,7 +58,7 @@ function fill(id, items, row) {
 }
 
 function verdict({ picks, slops }) {
-  return [plural(picks, "pick"), slops && `${slops} slop`].filter(Boolean).join(", ");
+  return [plural(picks, "pick"), slops && plural(slops, "slop vote")].filter(Boolean).join(", ");
 }
 
 function pointsRow(name, points) {
