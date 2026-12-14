@@ -1,6 +1,6 @@
 # peon.gg
 
-[![CI](https://github.com/cjber/peon.gg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cjber/peon.gg/actions/workflows/ci.yml) [![Uptime](https://github.com/cjber/peon.gg/actions/workflows/uptime.yml/badge.svg?branch=main)](https://github.com/cjber/peon.gg/actions/workflows/uptime.yml)
+[![CI](https://github.com/cjber/peon.gg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cjber/peon.gg/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/cjber/peon.gg)](https://github.com/cjber/peon.gg/releases) [![Uptime](https://github.com/cjber/peon.gg/actions/workflows/uptime.yml/badge.svg?branch=main)](https://github.com/cjber/peon.gg/actions/workflows/uptime.yml)
 
 The source of https://peon.gg, where World of Warcraft players request addons and vote on them. Anyone can build one, usually with an AI agent, and upload it to CurseForge. Players then pick the build that works.
 

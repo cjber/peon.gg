@@ -4,14 +4,23 @@ peon.gg takes requests, votes and accounts from players, so it has data to lose.
 
 ## Releasing
 
-CI's `deploy` job puts `main` live once every other job passes, then runs `scripts/smoke.js`. A pull request that is ready for review goes to a preview the same way, at `https://<branch>.peon-f4l.pages.dev` with every character but letters and digits turned into a hyphen. Cloudflare's own deploys from Git are switched off in the Pages project, under Settings, Build, Branch control.
+A merge to `main` goes to https://staging.peon-f4l.pages.dev, and a signed `vX.Y.Z` tag goes to https://peon.gg:
+
+1. Every change that a player or builder would notice adds a line under `## [Unreleased]` in `CHANGELOG.md`.
+2. On a branch, `node scripts/release.js patch` (or `minor`) commits the next version with those lines as its notes. Merge that pull request.
+3. Look at staging. With `origin/main` checked out, `node scripts/release.js tag` signs the tag. Push it once CI has passed on `main`.
+4. `release.yml` deploys the tag, runs `scripts/smoke.js` and publishes the notes as a [GitHub release](https://github.com/cjber/peon.gg/releases).
+
+https://peon.gg/release.json names the version and commit that are live. Staging and previews share the preview database and cannot sign anyone in.
+
+A pull request that is ready for review goes to a preview, at `https://<branch>.peon-f4l.pages.dev` with every character but letters and digits turned into a hyphen. Cloudflare's own deploys from Git are switched off in the Pages project, under Settings, Build, Branch control.
 
 A change to the database goes first, because Pages does not run migrations:
 
 1. Write `db/migrations/<next number>_<name>.sql` so that the code already live still works after it. Remove a column or table only in a later release, once no live code reads it.
 2. Apply it to the previews and look at the branch's preview: `npx wrangler d1 migrations apply peon-preview --env preview --remote`.
 3. Apply it to production with the owner's approval: `npx wrangler d1 migrations apply peon --remote`.
-4. Merge, and watch `deploy`.
+4. Merge, then release.
 
 ## When something is wrong
 
@@ -23,7 +32,7 @@ Two things report a failure:
 Then:
 
 - See what the functions log: `npx wrangler pages deployment tail --project-name peon`.
-- Undo a release: in the Cloudflare dashboard open the Pages project, Deployments, and choose Rollback on the last good one. Then revert the commit on `main`, or the next merge brings the fault back.
+- Undo a release: run the Release workflow on the last good tag, under Actions, or `gh workflow run release.yml --ref <tag>`. If GitHub is down, open the Pages project in the Cloudflare dashboard, Deployments, and choose Rollback on that version. Then revert the commit on `main`, or the next release brings the fault back. A database change stays, so the older version must still work with it.
 - Only downloads or builds are failing: CurseForge is down or refuses the key. The site keeps showing the last counts it has.
 - Nobody can sign in: check the Discord application's redirect address, `https://peon.gg/api/login/callback`, and its secret.
 

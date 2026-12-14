@@ -1,7 +1,8 @@
 // Asks the live site for the things it must always answer. Exits 1 and names what failed.
-// node scripts/smoke.js [peon.gg's origin, such as a preview's]
+// node scripts/smoke.js [peon.gg's origin, such as a preview's] [the commit it must be serving]
 
 const peon = new URL(process.argv[2] ?? "https://peon.gg").origin;
+const commit = process.argv[3];
 const TRIES = 3;
 const WAIT_MS = 20_000;
 
@@ -36,6 +37,12 @@ const CHECKS = {
   // A browser that keeps an old script or stylesheet mixes it with new ones after a release.
   [`${peon}/tools.css`]: async (url) =>
     ok(!/max-age=[1-9]/.test((await get(url)).headers.get("cache-control")), "can be kept: set the zone's Browser Cache TTL to Respect Existing Headers"),
+  ...(commit && {
+    [`${peon}/release.json`]: async (url) => {
+      const release = await (await get(url)).json();
+      ok(release.commit === commit, `is still ${release.version} from ${release.commit}`);
+    },
+  }),
 };
 
 // A single slow answer is not an outage, so a check fails only when every try does.
