@@ -4,14 +4,14 @@ peon.gg takes requests, votes and accounts from players, so it has data to lose.
 
 ## Releasing
 
-Cloudflare Pages deploys `main` within a minute or two of a merge. Nothing else deploys it.
+CI's `deploy` job puts `main` live once every other job passes, then runs `scripts/smoke.js`. A pull request that is ready for review goes to a preview the same way, at `https://<branch>.peon-f4l.pages.dev` with every character but letters and digits turned into a hyphen. Cloudflare's own deploys from Git are switched off in the Pages project, under Settings, Build, Branch control.
 
 A change to the database goes first, because Pages does not run migrations:
 
 1. Write `db/migrations/<next number>_<name>.sql` so that the code already live still works after it. Remove a column or table only in a later release, once no live code reads it.
 2. Apply it to the previews and look at the branch's preview: `npx wrangler d1 migrations apply peon-preview --env preview --remote`.
 3. Apply it to production with the owner's approval: `npx wrangler d1 migrations apply peon --remote`.
-4. Merge, then run `node scripts/smoke.js`.
+4. Merge, and watch `deploy`.
 
 ## When something is wrong
 
@@ -38,7 +38,9 @@ For a copy that outlives those days, or the Cloudflare account: `npx wrangler d1
 
 ## Secrets
 
-Encrypted variables on the Pages project, set only by the owner. To replace one, make the new value at its source, set it under the project's Settings, Variables and Secrets, and deploy again.
+`CLOUDFLARE_API_TOKEN`, which `deploy` uses, is an Actions secret of this repository. `.tally.yaml` says what it may do, and `tally.yml` opens an issue before it expires.
+
+The rest are encrypted variables on the Pages project, set only by the owner. To replace one, make the new value at its source, set it under the project's Settings, Variables and Secrets, and deploy again.
 
 | Variable | Made at |
 | --- | --- |

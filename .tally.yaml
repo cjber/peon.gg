@@ -1,0 +1,13 @@
+# Every secret this repository's workflows use: names, owners and dates, never values.
+sources:
+  - github: cjber/peon.gg
+keys:
+  - id: cloudflare-pages-deploy
+    service: cloudflare
+    group: peon
+    owner: cjber
+    locations:
+      - github: CLOUDFLARE_API_TOKEN
+    expires: unknown
+    limit: none
+    note: "An account token limited to Cloudflare Pages: Edit. Make a new one at dash.cloudflare.com under My Profile, API Tokens, then set the secret again."

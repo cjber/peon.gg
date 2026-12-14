@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Deploys this checkout to Cloudflare Pages and checks what it serves. CI runs it.
+#
+#   BRANCH=main COMMIT=<sha> scripts/deploy.sh     production, https://peon.gg
+#   BRANCH=<branch> COMMIT=<sha> scripts/deploy.sh a preview, with the preview database
+#
+# Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Two merges close together can finish their checks in the other order. Only the newest goes live.
+if [ "$BRANCH" = main ]; then
+	newest="$(git ls-remote origin refs/heads/main | cut -f1)"
+	if [ "$newest" != "$COMMIT" ]; then
+		echo "main has moved on to $newest, which deploys itself"
+		exit 0
+	fi
+fi
+
+output="$(mktemp)"
+trap 'rm -f "$output"' EXIT
+WRANGLER_OUTPUT_FILE_PATH="$output" npx --no-install wrangler pages deploy --branch "$BRANCH" --commit-hash "$COMMIT"
+url="$(jq -r 'select(.type == "pages-deploy").url' "$output")"
+
+# The deployment's own address first: it shows this version even while peon.gg still answers with the last one.
+node scripts/smoke.js "$url"
+if [ "$BRANCH" = main ]; then node scripts/smoke.js; fi
