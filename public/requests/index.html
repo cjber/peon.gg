@@ -60,13 +60,14 @@
           <div class="panel-head"><h2 id="builds-title" tabindex="-1">Builds</h2></div>
           <ul class="builds" id="builds"></ul>
           <p class="dim panel-note" id="no-builds" hidden>No builds yet.</p>
-          <form class="add-build" id="build-form">
+          <form class="add-build" id="build-form" hidden>
             <label for="build-url">Know an addon that does this?</label>
             <input type="text" id="build-url" name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="CurseForge link" aria-describedby="build-rules" required>
             <button class="button-quiet">Add this addon</button>
-            <p class="dim" id="build-rules">Yours or somebody else's, with an in-game screenshot on its CurseForge page. Its author gets the points.</p>
+            <p class="dim" id="build-rules">Yours or somebody else's. It needs a screenshot on CurseForge and a file for a version this request is for. Its author gets the points.</p>
             <p class="error" id="build-error" role="alert" hidden></p>
           </form>
+          <p class="panel-note" id="build-sign-in" hidden>Know an addon that does this? <a href="/api/login">Sign in with Discord</a> to add it.</p>
         </section>
         <section class="panel" aria-labelledby="comments-title">
           <div class="panel-head">

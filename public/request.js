@@ -107,6 +107,9 @@ function renderBuilds() {
   const line = { busy: false };
   byId("builds").replaceChildren(...page.builds.map((build) => buildCard(build, picks, line)));
   byId("no-builds").hidden = page.builds.length > 0;
+  buildForm.hidden = !page.me;
+  byId("build-sign-in").hidden = Boolean(page.me);
+  byId("build-sign-in").querySelector("a").href = signInUrl();
 }
 
 // Turns off the buttons that are on, and gives the way back.

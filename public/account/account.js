@@ -22,7 +22,7 @@ const connected = api("GET", "/api/apps").catch((failure) => {
 try {
   const account = await api("GET", "/api/me");
   if (account.me) render(account, await connected);
-  else showSignedOut("Sign in to request addons, vote and add your builds. The site gets your Discord name and id, nothing else.");
+  else showSignedOut("Sign in to request addons, vote and add addons that answer a request. The site gets your Discord name and id, nothing else.");
 } catch (failure) {
   byId("account").textContent = "";
   showError(byId("account-error"), failure.message);
@@ -44,10 +44,9 @@ function render({ me, requests, claims, builds, points, key }, { apps }) {
   fill("claims", claims, (claim) => requestItem(claim, claim.title, "", `Until ${day(claim.ends)}`));
   fill("builds", builds, (build) => requestItem(build, build.name, `For ${build.title}`, build.gone ? "Not on CurseForge" : verdict(build)));
   fill("apps", apps, appRow);
-  byId("points").replaceChildren(
-    pointsRow("Your requests", points.requests),
-    ...points.authors.map(({ name, points }) => pointsRow(`Builds by ${name}`, points)),
-  );
+  byId("points").replaceChildren(pointsRow("Your requests", points.requests));
+  byId("authors").replaceChildren(...points.authors.map(({ name, points }) => pointsRow(name, points)));
+  byId("authors-panel").hidden = !points.authors.length;
   showKeyEnd(key);
   byId("get-key").addEventListener("click", () => getKey(me, showKeyEnd));
   byId("delete").addEventListener("click", () =>
@@ -95,5 +94,5 @@ function pointsRow(name, points) {
 function showKeyEnd(ends) {
   byId("key").textContent = ends
     ? `It works until ${day(ends)}. Getting a new one stops it.`
-    : "With a key, your agent can request addons, claim them and add your builds in your name.";
+    : "With a key, your agent can request addons, claim them and add addons to them in your name.";
 }

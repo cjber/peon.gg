@@ -206,6 +206,16 @@ test("a player votes, claims and comments", async ({ page, baseURL }) => {
   await expect(page.getByRole("dialog")).toContainText("Report sent");
 });
 
+test("only a signed-in player gets the form for adding an addon, so a pasted link is not lost", async ({ page, baseURL }) => {
+  await page.goto("/requests/4");
+  await expect(page.locator("#build-sign-in")).toBeVisible();
+  await expect(page.locator("#build-form")).toBeHidden();
+  await signIn(page, PLAYERS.ann, baseURL);
+  await page.reload();
+  await expect(page.getByLabel("Know an addon that does this?")).toBeVisible();
+  await expect(page.locator("#build-sign-in")).toBeHidden();
+});
+
 test("a player calls a build slop, which takes back their pick", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.ann, baseURL);
   await page.goto("/requests/1");
@@ -253,7 +263,7 @@ test("a player sees what is theirs, signs out and is asked to sign in", async ({
   await expect(page.locator("#requests")).toContainText(HOSTILE);
   await expect(page.locator("#claims")).toContainText("Mail subject from the item");
   await expect(page.locator("#builds")).toContainText("1 pick");
-  await expect(page.locator("#points")).toContainText("Your requests");
+  await expect(page.locator("#points li")).toHaveCount(1);
   expect(await accessibilityFailures(page)).toEqual([]);
   await page.getByRole("heading", { level: 1 }).evaluate((name) => (name.textContent = "W".repeat(32)));
   for (const width of [1440, 390, 320]) {
