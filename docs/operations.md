@@ -49,7 +49,15 @@ The rest are encrypted variables on the Pages project, set only by the owner. To
 | `DISCORD_WEBHOOK_URL` | the private channel's Integrations settings |
 | `ADMIN_DISCORD_ID` | the owner's Discord account |
 
+## Ideas from the forums
+
+`lib/finder.js` reads new threads on Blizzard's forums for every version of the game, with a model on Workers AI (`@cf/openai/gpt-oss-120b`). It runs after the home page's list is read, so it needs visitors or the uptime check. Each idea it finds arrives in the private channel and waits on the admin's account page: Add puts it on the board with a link to its thread, Drop forgets it.
+
+It reads at most 20 threads a day to stay inside the free plan's 10,000 neurons, where a request past the limit fails and costs nothing. On the Workers Paid plan the same request would be billed. To turn it off, remove `ai` from `wrangler.jsonc`. What it has seen: `SELECT state, COUNT(*) FROM ideas GROUP BY state`.
+
 ## Moderation
+
+A request that is solved or pointless stays with its votes: as the admin, choose "Not needed any more" on its page and give the reason. Remove is for spam and abuse.
 
 Every post and report arrives in the private channel with its link. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`. To sign a player out everywhere and end their agent's key: `DELETE FROM sessions WHERE user_id = '<Discord ID>'`. The AI apps they connected keep working: list those with `npx wrangler kv key list --binding OAUTH_KV --remote --prefix grant:<Discord ID>:`, and remove each name with `npx wrangler kv key delete --binding OAUTH_KV --remote <name>`.
 

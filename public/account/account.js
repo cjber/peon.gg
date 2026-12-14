@@ -3,7 +3,7 @@
 import { el } from "../lib/data.js";
 import { getKey } from "../lib/key.js";
 import { standingBar } from "../lib/leaders.js";
-import { api, confirmAction, day, plural, progressOf, requestItem, showError } from "../lib/requests.js";
+import { api, confirmAction, day, field, openForm, plural, progressOf, requestItem, showError, versionList, webUrl } from "../lib/requests.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -36,10 +36,12 @@ function showSignedOut(text) {
   byId("mine").hidden = true;
 }
 
-function render({ me, requests, claims, builds, points, key }, { apps }) {
+function render({ me, requests, claims, builds, points, key, ideas }, { apps }) {
   byId("name").textContent = me.name;
   byId("account").textContent = "Signed in with Discord.";
   byId("sign-out").hidden = false;
+  fill("ideas", ideas, ideaRow);
+  byId("ideas-panel").hidden = !me.admin;
   fill("requests", requests, (request) => requestItem(request, request.title, progressOf(request) || "Unclaimed", plural(request.votes, "vote")));
   fill("claims", claims, (claim) => requestItem(claim, claim.title, "", `Until ${day(claim.ends)}`));
   fill("builds", builds, (build) => requestItem(build, build.name, `For ${build.title}`, build.gone ? "Not on CurseForge" : verdict(build)));
@@ -62,6 +64,51 @@ function render({ me, requests, claims, builds, points, key }, { apps }) {
 function fill(id, items, row) {
   byId(id).replaceChildren(...items.map(row));
   byId(`no-${id}`).hidden = items.length > 0;
+}
+
+// An idea that waits for the admin. Once it is settled the row goes, and the heading takes the focus.
+function ideaRow(idea) {
+  const { id, title, body, versions, near, source } = idea;
+  const settle = async (method, answer) => {
+    const added = await api(method, `/api/ideas/${id}`, answer);
+    row.remove();
+    byId("no-ideas").hidden = byId("ideas").children.length > 0;
+    return added;
+  };
+  const add = () => {
+    const name = el("input", { type: "text", id: "idea-title", required: true, minlength: 4, maxlength: 90, value: title });
+    const details = el("textarea", { id: "idea-details", maxlength: 3000, text: body });
+    openForm("Add this idea to the board", [field("What should the addon do?", name), field("Details", details)], "Add it", async () => {
+      const added = await settle("POST", { title: name.value, body: details.value });
+      return () => location.assign(`/requests/${added.id}`);
+    });
+  };
+  const drop = async () => {
+    showError(byId("ideas-error"), "");
+    try {
+      await settle("DELETE");
+      byId("ideas-title").focus();
+    } catch (failure) {
+      showError(byId("ideas-error"), failure.message);
+    }
+  };
+  const button = (text, onclick) => el("button", { class: "button-quiet", type: "button", "aria-label": `${text}: ${title}`, text, onclick });
+  const row = el(
+    "li",
+    {},
+    el("h3", { text: title }),
+    el("p", { class: "dim" }, versionList(versions), ", ", el("a", { href: source, text: "forum thread" })),
+    el("p", { class: "written", text: body }),
+    near.length > 0 &&
+      el(
+        "p",
+        {},
+        "These come close: ",
+        near.map(({ name, url }, index) => [index > 0 && ", ", el("a", { href: webUrl(url)?.href, text: name })]),
+      ),
+    el("div", { class: "actions" }, button("Add", add), button("Drop", drop)),
+  );
+  return row;
 }
 
 function appRow({ id, name, domain }) {

@@ -1,7 +1,5 @@
 // The requests API of peon.gg, run whole against SQLite with the real migrations. Only Discord, CurseForge and the edge cache are faked.
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import test, { afterEach, beforeEach } from "node:test";
 
 import { onRequestGet as sitemap } from "../functions/sitemap.xml.js";
@@ -9,37 +7,11 @@ import { handle } from "../lib/board-api.js";
 import { boardMarkdown, requestMarkdown } from "../lib/board-markdown.js";
 import { serveMcp } from "../lib/mcp.js";
 import { authorizationServer, connect as connectApp } from "../lib/oauth.js";
+import { D1 } from "./d1.js";
 
 const SITE = "https://peon.gg";
-const migrations = new URL("../db/migrations/", import.meta.url);
-const schema = fs
-  .readdirSync(migrations)
-  .sort()
-  .map((name) => fs.readFileSync(new URL(name, migrations), "utf8"))
-  .join("\n");
 const DAY = 86_400;
 const seconds = () => Math.floor(Date.now() / 1000);
-
-// The part of D1's interface the site uses, over node's SQLite.
-class D1 {
-  constructor() {
-    this.sqlite = new DatabaseSync(":memory:");
-    this.sqlite.exec(schema);
-  }
-  prepare(sql) {
-    const statement = this.sqlite.prepare(sql);
-    const bound = (values) => ({
-      bind: (...next) => bound(next),
-      first: async () => statement.get(...values) ?? null,
-      all: async () => ({ results: statement.all(...values) }),
-      run: async () => ({ meta: { changes: Number(statement.run(...values).changes) } }),
-    });
-    return bound([]);
-  }
-  batch(statements) {
-    return Promise.all(statements.map((statement) => statement.run()));
-  }
-}
 
 // The part of KV the OAuth library uses. Nothing expires here.
 class KV {
@@ -168,6 +140,7 @@ test("a request keeps the player's own words and starts with their vote", async 
       created: 0,
       source: null,
       user: "Ann",
+      closed: null,
       votes: 1,
       builds: 0,
       builders: 0,
@@ -717,6 +690,34 @@ test("only its author or the admin can remove something", async () => {
   assert.equal((await call(ADMIN, "DELETE", `/api/requests/${id}`)).status, 200);
   assert.equal((await call(ANN, "GET", `/api/requests/${id}`)).status, 404);
   assert.equal((await call(null, "GET", "/api/board")).requests.length, 0);
+});
+
+test("a request that is not needed any more leaves the lists, says why, and can be opened again", async () => {
+  const id = await ask();
+  const path = `/api/requests/${id}`;
+  const reason = { reason: "Blizzard added it <in> a patch", link: "https://us.forums.blizzard.com/en/wow/t/1" };
+  await call(BOB, "PUT", `${path}/claim`);
+  assert.equal((await call(BOB, "PUT", `${path}/closed`, reason)).status, 403);
+  assert.equal((await call(ANN, "PUT", `${path}/closed`, { ...reason, link: "http://example.com" })).status, 400);
+  assert.equal((await call(ANN, "PUT", `${path}/closed`, { reason: "", link: "" })).status, 400);
+  assert.equal((await call(ANN, "PUT", `${path}/closed`, reason)).status, 200);
+
+  const { request } = await call(null, "GET", path);
+  assert.deepEqual([request.closed > 0, request.reason, request.settled], [true, reason.reason, reason.link]);
+  const board = await call(null, "GET", "/api/board");
+  assert.deepEqual([board.requests, board.claims], [[], []]);
+  for (const progress of ["unclaimed", "building", "built"])
+    assert.deepEqual((await call(null, "GET", `/api/requests?progress=${progress}`)).requests, [], progress);
+  assert.equal((await call(null, "GET", "/api/requests?progress=closed")).requests[0].id, id);
+  assert.equal((await call(ADMIN, "PUT", `${path}/claim`)).status, 409);
+  assert.equal((await call(BOB, "POST", `${path}/builds`, link)).status, 409);
+  assert.equal((await call(BOB, "DELETE", `${path}/claim`)).status, 200);
+  const markdown = await requestMarkdown({ request: new Request(`${SITE}/requests/${id}.md`), env, waitUntil: (work) => background.push(work) }, String(id));
+  assert.match(await markdown.text(), /## Not needed any more\n\nDo not build this\. Since .*:\n\n> Blizzard added it/);
+
+  assert.equal((await call(ADMIN, "DELETE", `${path}/closed`)).status, 200);
+  assert.equal((await call(null, "GET", "/api/board")).requests[0].id, id);
+  assert.equal((await call(null, "GET", path)).request.reason, null);
 });
 
 test("new requests and reports reach the site's Discord channel without pinging anyone", async () => {

@@ -90,6 +90,56 @@ test("a player posts a request and keeps it after a reload", async ({ page, base
   await expect(requestRow(page, "Low ammo warning")).toHaveCount(0);
 });
 
+test("a player marks their request as not needed, and opens it again", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.goto("/requests/4");
+  await page.getByRole("button", { name: "Not needed any more" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Why?").fill("Blizzard added it in a patch.");
+  await dialog.getByLabel("Link to more about it").fill("https://us.forums.blizzard.com/en/wow/t/1");
+  expect(await accessibilityFailures(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Mark as not needed" }).click();
+  await expect(page.locator("#closed")).toContainText("Blizzard added it in a patch.");
+  await expect(page.locator("#closed")).toBeFocused();
+  await expect(page.locator("#closed").getByRole("link")).toHaveAttribute("href", "https://us.forums.blizzard.com/en/wow/t/1");
+  await expect(page.locator("#claim")).toBeHidden();
+  await expect(page.locator("#build-form")).toBeHidden();
+  await fits(page);
+  await page.goto("/");
+  await expect(requestRow(page, "Mail subject")).toBeVisible();
+  await expect(requestRow(page, "Show which of my alts")).toHaveCount(0);
+  await page.getByLabel("Progress").selectOption("Not needed");
+  await expect(requestRow(page, "Show which of my alts")).toContainText("Not needed");
+
+  await page.goto("/requests/4");
+  await page.getByRole("button", { name: "Open again" }).click();
+  await expect(page.locator("#closed")).toBeHidden();
+  await expect(page.locator("#claim")).toBeVisible();
+});
+
+test("the admin adds one found idea and drops another, and nobody else sees them", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.ann, baseURL);
+  await page.goto("/account/");
+  await expect(page.locator("#mine")).toBeVisible();
+  await expect(page.locator("#ideas-panel")).toBeHidden();
+
+  await signIn(page, PLAYERS.admin, baseURL);
+  await page.goto("/account/");
+  await expect(page.locator("#ideas li")).toHaveCount(2);
+  await fits(page);
+  await page.getByRole("button", { name: "Drop: Make every quest easier" }).click();
+  await expect(page.locator("#ideas li")).toHaveCount(1);
+  await page.getByRole("button", { name: "Add: Show who rolled need or greed" }).click();
+  await page.getByRole("dialog").getByLabel("What should the addon do?").fill("Show every roll on an item");
+  await page.getByRole("dialog").getByRole("button", { name: "Add it" }).click();
+  await expect(page).toHaveURL(/\/requests\/\d+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Show every roll on an item");
+  await expect(page.locator("#asked-by").getByRole("link")).toHaveAttribute("href", "https://us.forums.blizzard.com/en/wow/t/21");
+  await page.getByRole("button", { name: "Remove this request" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page).toHaveURL("/");
+});
+
 test("a visitor reads more requests and earlier comments", async ({ page }) => {
   await page.goto("/");
   const more = page.getByRole("button", { name: "Show more requests" });

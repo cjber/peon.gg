@@ -101,7 +101,7 @@ export function askToSignIn(action) {
 
 // A dialog with one action that can fail. `act` may resolve to what to do once the dialog has closed and given the
 // focus back to the button that opened it.
-function openForm(title, content, button, act) {
+export function openForm(title, content, button, act) {
   const error = el("p", { class: "error", role: "alert", hidden: true });
   const submit = el("button", { class: "button", text: button });
   const form = el("form", { class: "form" }, content, error, el("div", { class: "actions" }, submit, closeButton("Cancel")));
@@ -124,13 +124,18 @@ export function confirmAction(title, text, button, act) {
   openForm(title, el("p", { text }), button, act);
 }
 
-/** Report, and Remove for the player who added it or the admin. `kind` is the API's name for it. */
-export function itemActions({ me, kind, item, name, removed }) {
+/** A field of a form in a dialog: `input` under its label. */
+export const field = (label, input) => el("div", { class: "field" }, el("label", { for: input.id, text: label }), input);
+
+/**
+ * Report, and for the player who added it or the admin, Remove and `own`: more actions, each a word and what it does.
+ * `kind` is the API's name for the item.
+ */
+export function itemActions({ me, kind, item, name, removed, own = [] }) {
   const report = () => {
     if (!me) return askToSignIn("report");
     const reason = el("textarea", { id: "reason", name: "reason", required: true, minlength: 3, maxlength: 500 });
-    const field = el("div", { class: "field" }, el("label", { for: "reason", text: "What is wrong with it?" }), reason);
-    openForm(`Report ${name}`, field, "Send report", async () => {
+    openForm(`Report ${name}`, field("What is wrong with it?", reason), "Send report", async () => {
       await api("POST", "/api/reports", { kind, id: item.id, reason: reason.value });
       return () => openDialog("Report sent", el("p", { text: "Thanks for telling us." }), el("div", { class: "actions" }, closeButton("Close")));
     });
@@ -142,7 +147,12 @@ export function itemActions({ me, kind, item, name, removed }) {
     });
   const button = (text, onclick) =>
     el("button", { type: "button", class: "quiet-action", onclick }, text, el("span", { class: "visually-hidden", text: " " + name }));
-  return el("span", { class: "item-actions" }, button("Report", report), (item.mine || me?.admin) && button("Remove", remove));
+  const theirs = item.mine || me?.admin ? [...own, ["Remove", remove]] : [];
+  return el(
+    "span",
+    { class: "item-actions" },
+    [["Report", report], ...theirs].map(([text, act]) => button(text, act)),
+  );
 }
 
 /**
@@ -213,7 +223,8 @@ export function voteButton(me, request, error, changed) {
 }
 
 /** "1 build, 2 building", or nothing while the request is unclaimed. */
-export const progressOf = ({ builds, builders }) => [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
+export const progressOf = ({ builds, builders, closed }) =>
+  closed ? "Not needed" : [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
 
 /** A list item that is one link to a request: its icon, a title with a note under it, and a fact on the right. */
 export function requestItem({ request, icon }, title, note, fact) {

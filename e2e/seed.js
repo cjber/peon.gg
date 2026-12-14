@@ -8,6 +8,7 @@ const now = Math.floor(Date.now() / 1000);
 export const PLAYERS = {
   ann: { id: "80351110224678912", name: "Ann", token: "a".repeat(64) },
   bob: { id: "80351110224678913", name: "Bob", token: "b".repeat(64) },
+  admin: { id: "80351110224678914", name: "Thrall", token: "c".repeat(64) },
 };
 
 // An app that signs in. Nothing answers at its address, so its details wait in the cache, as they do after a first visit.
@@ -22,10 +23,10 @@ export const appDetails = (origin) => ({
 export const HOSTILE = '<img src=x onerror="document.title=1"> **loot** list';
 
 const text = (value) => `'${value.replaceAll("'", "''")}'`;
-const { ann, bob } = PLAYERS;
+const { ann, bob, admin } = PLAYERS;
 
 export const SQL = [
-  ...[ann, bob].flatMap(({ id, name, token }) => [
+  ...[ann, bob, admin].flatMap(({ id, name, token }) => [
     `INSERT INTO users VALUES ('${id}', ${text(name)});`,
     `INSERT INTO sessions (token_hash, user_id, expires) VALUES ('${createHash("sha256").update(token).digest("hex")}', '${id}', ${now + DAY});`,
   ]),
@@ -54,4 +55,11 @@ export const SQL = [
    VALUES (1, 1, '${bob.id}', 77, 'https://www.curseforge.com/wow/addons/example-mail', 'Example Mail', 'Example Author', 'https://media.forgecdn.net/example.png', 12840, '["forever"]', ${now - DAY}, ${now}, ${now - 3600});`,
   `INSERT INTO picks (request_id, user_id, build_id, created) VALUES (1, '${ann.id}', 1, ${now});`,
   `UPDATE requests SET versions = '["forever","retail"]' WHERE id = 1;`,
+  ...[
+    [21, "Show who rolled need or greed"],
+    [22, "Make every quest easier"],
+  ].map(
+    ([thread, title]) =>
+      `INSERT INTO ideas (thread, forum, state, title, body, icon, versions, near) VALUES (${thread}, 172, 'waiting', '${title}', 'A list of every roll on an item.', 133217, '["era"]', '[{"name":"Roll Lister","url":"https://www.curseforge.com/wow/addons/roll-lister"}]');`,
+  ),
 ].join("\n");
