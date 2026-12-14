@@ -42,6 +42,6 @@ jobs:
           persist-credentials: false
       - if: needs.check.result != 'success'
         run: |
-          scripts/alert-issue.sh failed "scripts/check-versions.js found a version of World of Warcraft that peon/lib/versions.js does not have, or one that moved to another expansion. The run's log names it. Compare with Wowhead's version menu and CurseForge's version types, then change the list."
+          scripts/alert-issue.sh failed "scripts/check-versions.js found a version of World of Warcraft that public/lib/versions.js does not have, or one that moved to another expansion. The run's log names it. Compare with Wowhead's version menu and CurseForge's version types, then change the list."
       - if: needs.check.result == 'success'
         run: scripts/alert-issue.sh passed

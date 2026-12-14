@@ -1,6 +1,6 @@
 ---
 name: peon-brand
-description: peon.gg's identity and the strict rules that keep it from looking or reading like a generated site. Use before adding or changing any page, style, icon, image or visible text in `peon/`, and when reviewing one.
+description: peon.gg's identity and the strict rules that keep it from looking or reading like a generated site. Use before adding or changing any page, style, icon, image or visible text in `public/`, and when reviewing one.
 ---
 
 # Peon brand
@@ -24,7 +24,7 @@ as a prop from the game, where the theme gets in the way of the request.
 - **Nameplate.** Bold text with a black outline and no box, as over heads in the game: green for a
   player or a finished addon, yellow for the request that is being built. Each one is a link.
 - **Slot.** A request has a framed icon beside its title, the way a bag shows an item. The player picks
-  it from the game's own icons in `peon/icons/`.
+  it from the game's own icons in `public/icons/`.
 - **Name.** "peon.gg" in Grenze, gold with ".gg" in the text colour. The icon is its p.
 - **Colour.** Named in `:root` in `tools.css`. Gold is for headings, links, the current choice and
   one main button. The nameplates' green and yellow are the only others.
@@ -106,7 +106,7 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
 
 ## Check before shipping
 
-`tests/peon-brand.test.js` holds the rules that are facts about files. The rest needs eyes:
+`tests/brand.test.js` holds the rules that are facts about files. The rest needs eyes:
 
 1. Capture every changed page at 1280 and 390 wide under the CSP in `_headers`, and look at each
    capture at full size. No console error and no sideways scroll.

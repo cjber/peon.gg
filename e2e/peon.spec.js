@@ -10,7 +10,7 @@ const test = base.extend({
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
-    await page.route("https://media.forgecdn.net/**", (route) => route.fulfill({ path: new URL("../peon/icons/136243.webp", import.meta.url).pathname }));
+    await page.route("https://media.forgecdn.net/**", (route) => route.fulfill({ path: new URL("../public/icons/136243.webp", import.meta.url).pathname }));
     await use(page);
     expect(errors).toEqual([]);
   },

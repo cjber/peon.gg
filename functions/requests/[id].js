@@ -2,9 +2,9 @@
 // results and link previews. The page's module fills in the rest. An AI agent gets it as markdown, at
 // the same address with .md or when it asks for that type.
 
-import { report } from "../../../lib/alerts.js";
-import { Refusal, visibleRequest } from "../../../lib/board.js";
-import { requestMarkdown, wantsMarkdown } from "../../../lib/board-markdown.js";
+import { report } from "../../lib/alerts.js";
+import { Refusal, visibleRequest } from "../../lib/board.js";
+import { requestMarkdown, wantsMarkdown } from "../../lib/board-markdown.js";
 
 export async function onRequestGet(context) {
   const { params, env, request } = context;

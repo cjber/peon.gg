@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import { ICON_CHOICES } from "../peon/lib/icon-choices.js";
+import { ICON_CHOICES } from "../public/lib/icon-choices.js";
 
-const root = new URL("../peon/", import.meta.url);
+const root = new URL("../public/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
 const PAGES = ["index.html", "404.html", "requests/index.html", "privacy/index.html", "leaderboard/index.html"];
 const SCRIPTS = [
