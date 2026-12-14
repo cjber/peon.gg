@@ -17,6 +17,8 @@ as a prop from the game, where the theme gets in the way of the answer.
   relief in each zone's own colour, roads, and a sea that glows at the coast.
   `scripts/tools-data/map.py` draws it and `lib/map.js` letters it. It shows real journeys and real
   positions from `peon/data/`.
+- **Village.** The home page's picture, drawn by `lib/village.js`: a house for each released addon and
+  a builder for each player building one, with their names. It says who is at work before anyone reads.
 - **Journey.** A gold line with a numbered pin where each step starts and a solid gold pin at the
   end. Step numbers in the list match the pins.
 - **Slot.** An item, profession or node appears as a framed icon beside its name, the way a bag shows
@@ -42,13 +44,14 @@ Each line is what to do, then the generated default it replaces.
    blocks.
 4. Show the tool working, with real data, in the first screen. Replaces a centred headline with two
    buttons.
-5. Keep surfaces flat. Shade belongs to the map and the skill bar. Replaces glows, blur and
+5. Keep surfaces flat. Shade belongs to the map, the village and the skill bar. Replaces glows, blur and
    gradient text.
 6. Set labels in sentence case. Replaces spaced capitals and a short label above a heading.
 7. Show the game's own icon for anything the game gives one. A way to travel has none, so it is
    drawn as one flat shape in `glyphs.svg`. Replaces icon sets and emoji.
 8. Number only what happens in order.
 9. Keep still. State changes are immediate; the map moves only when dragged or given a new route.
+   The village alone moves by itself, and stands still for a player who asked for less motion.
 10. Use native inputs, with a visible label and the browser's own behaviour.
 11. Leave out parchment, scrolls, wax seals, bevels and blackletter: an old-map version of this site
     was built and rejected as too far.
@@ -75,7 +78,9 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
 9. Claims about price, privacy or installation appear once on the site, if at all. User counts,
    quotes and logos appear only with a public source.
 10. The name is peon.gg. Visitors are players, never peons, and no orc jokes or voice lines.
-11. Keep the Blizzard trademark line in every footer.
+11. A player's request or comment is shown exactly as written, spelling included. Never tidy, retitle or
+    summarise one, and never invent one to fill the board.
+12. Keep the Blizzard trademark line in every footer.
 
 ## Check before shipping
 

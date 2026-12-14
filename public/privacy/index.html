@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy | peon.gg</title>
+<meta name="description" content="What peon.gg stores when you sign in with Discord, who can see it, and how to delete your account.">
+<link rel="canonical" href="https://peon.gg/privacy/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tools.css">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the content</a>
+
+<header class="site-head">
+  <a class="site-brand" href="/">peon<span>.gg</span></a>
+  <button class="menu-button" type="button" popovertarget="site-nav">Menu</button>
+  <nav id="site-nav" popover aria-label="Tools and addons">
+    <ul>
+      <li><a href="/">Requests</a></li>
+      <li><a href="/route/">Routes</a></li>
+      <li><a href="/professions/">Professions</a></li>
+      <li><a href="/gathering/">Gathering</a></li>
+      <li><a href="https://wow.cjber.dev/">Addons</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="content">
+  <section class="notes">
+    <h1>Privacy</h1>
+    <p>You can read everything here without an account, and nothing is stored about you. Screenshots of addons load from CurseForge, which sees your IP address.</p>
+    <h2>If you sign in</h2>
+    <p>Discord tells the site your account's id and display name. Both are kept with what you post, vote for, rate and claim. Your email address and your servers are not requested.</p>
+    <p>Your display name is shown beside your requests, comments and claims. Votes and ratings are shown only as totals. Requests, claims, builds, comments and reports are also sent to a private Discord channel, where they are moderated.</p>
+    <p>Something you remove disappears from the site, and a copy is kept until you delete your account.</p>
+    <p>One cookie keeps you signed in for 60 days. There is no advertising and no tracking.</p>
+    <h2>Delete your account</h2>
+    <p>This removes your account, votes, picks, ratings, claims, comments and reports. Requests and builds you added stay, without your name. A count of what you did that day is kept until someone signs in the next day, so the daily limits still hold. Copies in the moderation channel are removed if you <a href="https://discord.gg/FpHugGxRJY">ask on Discord</a>.</p>
+    <p id="account"></p>
+    <p class="error" id="account-error" role="alert" hidden></p>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <p>Tools by Cillian Berragan. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/wow.cjber.dev">read the source on GitHub</a>. <a href="/privacy/">Privacy</a></p>
+  <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
+</footer>
+
+<script type="module" src="/privacy/privacy.js"></script>
+</body>
+</html>

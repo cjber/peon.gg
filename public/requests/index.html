@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Addon request | peon.gg</title>
+<meta name="description" content="An addon request for WoW: Forever.">
+<link rel="canonical" href="https://peon.gg/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="peon.gg">
+<meta property="og:title" content="Addon request">
+<meta property="og:description" content="An addon request for WoW: Forever.">
+<meta property="og:url" content="https://peon.gg/">
+<meta property="og:image" content="https://peon.gg/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The peon.gg home page: a form to request an addon, beside a village where a house is being built">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tools.css">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the content</a>
+
+<header class="site-head">
+  <a class="site-brand" href="/">peon<span>.gg</span></a>
+  <button class="menu-button" type="button" popovertarget="site-nav">Menu</button>
+  <nav id="site-nav" popover aria-label="Tools and addons">
+    <ul>
+      <li><a href="/" aria-current="page">Requests</a></li>
+      <li><a href="/route/">Routes</a></li>
+      <li><a href="/professions/">Professions</a></li>
+      <li><a href="/gathering/">Gathering</a></li>
+      <li><a href="https://wow.cjber.dev/">Addons</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="content">
+  <div class="page">
+    <div class="request-head">
+      <div id="vote"></div>
+      <div id="icon"></div>
+      <div>
+        <h1>Addon request</h1>
+        <p class="dim"><span id="asked-by"></span> <span id="request-actions"></span></p>
+        <p class="written" id="request-body"></p>
+        <p class="error" id="page-error" role="alert" hidden></p>
+      </div>
+    </div>
+    <div class="board">
+      <div class="column">
+        <section class="panel" aria-labelledby="builds-title">
+          <div class="panel-head"><h2 id="builds-title" tabindex="-1">Builds</h2></div>
+          <ul class="builds" id="builds"></ul>
+          <p class="dim panel-note" id="no-builds" hidden>No builds yet.</p>
+        </section>
+        <section class="panel" aria-labelledby="comments-title">
+          <div class="panel-head">
+            <h2 id="comments-title" tabindex="-1">Comments</h2>
+            <span id="account"></span>
+            <button class="link-button" id="all-comments" type="button" hidden>Show all comments</button>
+          </div>
+          <ul class="comments" id="comments"></ul>
+          <p class="dim panel-note" id="no-comments" hidden>No comments yet.</p>
+          <form class="comment-form" id="comment-form" hidden>
+            <div class="field">
+              <label for="comment-body">Comment</label>
+              <textarea id="comment-body" name="body" minlength="2" maxlength="1500" required></textarea>
+            </div>
+            <div class="field">
+              <label for="comment-about">About</label>
+              <select id="comment-about" name="about"></select>
+            </div>
+            <button class="button">Post comment</button>
+            <p class="error" id="comment-error" role="alert" hidden></p>
+          </form>
+          <p class="panel-note" id="comment-sign-in" hidden><a href="/api/login">Sign in with Discord</a> to comment.</p>
+        </section>
+      </div>
+      <div class="column">
+        <section class="panel" aria-labelledby="build-title">
+          <div class="panel-head"><h2 id="build-title">Build it</h2></div>
+          <div class="build-it">
+            <button class="button" id="claim" type="button">I'll build this</button>
+            <p class="dim">Your name comes off after 14 days without a build.</p>
+            <p class="error" id="claim-error" role="alert" hidden></p>
+            <form class="form" id="build-form">
+              <div class="field">
+                <label for="build-url">Already built it?</label>
+                <input type="text" id="build-url" name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="CurseForge link" required>
+              </div>
+              <p class="dim">Needs at least one in-game screenshot on its CurseForge page.</p>
+              <button class="button-quiet">Add my build</button>
+              <p class="error" id="build-error" role="alert" hidden></p>
+            </form>
+          </div>
+        </section>
+        <section class="panel" id="builders-panel" aria-labelledby="builders-title" hidden>
+          <div class="panel-head"><h2 id="builders-title">Building now</h2></div>
+          <ul class="builders" id="builders"></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <p>Tools by Cillian Berragan. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/wow.cjber.dev">read the source on GitHub</a>. <a href="/privacy/">Privacy</a></p>
+  <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
+</footer>
+
+<script type="module" src="/request.js"></script>
+</body>
+</html>

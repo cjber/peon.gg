@@ -3,79 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>peon.gg: maps and calculators for WoW: Forever</title>
-<meta name="description" content="Time a journey across Azeroth, cost a profession from 1 to 300, or find herb and ore spawn points by zone in World of Warcraft: Forever.">
+<title>peon.gg: addon requests for WoW: Forever</title>
+<meta name="description" content="Ask for a World of Warcraft: Forever addon, vote for the ones you want and try what players have built. Plus profession costs and gathering maps.">
 <link rel="canonical" href="https://peon.gg/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#0b0d10">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="peon.gg">
-<meta property="og:title" content="peon.gg: maps and calculators for WoW: Forever">
-<meta property="og:description" content="Time a journey across Azeroth, cost a profession from 1 to 300, or find herb and ore spawn points by zone in World of Warcraft: Forever.">
+<meta property="og:title" content="peon.gg: addon requests for WoW: Forever">
+<meta property="og:description" content="Ask for a World of Warcraft: Forever addon, vote for the ones you want and try what players have built. Plus profession costs and gathering maps.">
 <meta property="og:url" content="https://peon.gg/">
 <meta property="og:image" content="https://peon.gg/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The peon.gg home page: a map of the Barrens with the flight from Thunder Bluff to Orgrimmar drawn in gold, beside a route form">
+<meta property="og:image:alt" content="The peon.gg home page: a form to request an addon, beside a village where a house is being built">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tools.css">
 </head>
 <body>
-<a class="skip-link" href="#tools">Skip to the tools</a>
+<a class="skip-link" href="#tools">Skip to the requests</a>
 
 <header class="site-head">
-  <a class="site-brand" href="./" aria-current="page">peon<span>.gg</span></a>
+  <a class="site-brand" href="./">peon<span>.gg</span></a>
   <button class="menu-button" type="button" popovertarget="site-nav">Menu</button>
   <nav id="site-nav" popover aria-label="Tools and addons">
     <ul>
+      <li><a href="./" aria-current="page">Requests</a></li>
       <li><a href="route/">Routes</a></li>
       <li><a href="professions/">Professions</a></li>
       <li><a href="gathering/">Gathering</a></li>
       <li><a href="https://wow.cjber.dev/">Addons</a></li>
-      <li><a href="https://binds.cjber.dev">Keybinds<span class="visually-hidden"> (opens on binds.cjber.dev)</span></a></li>
     </ul>
   </nav>
 </header>
 
 <main id="tools">
-  <div class="hero">
-    <canvas id="home-map">A map of the route from Thunder Bluff to Orgrimmar.</canvas>
-    <form class="hero-box" id="planner">
-      <h1>Maps, routes and costs for WoW: Forever</h1>
+  <div class="yard">
+    <canvas id="village">Orcs at work on a half-built house, in front of the houses of released addons.</canvas>
+    <form class="ask-box" id="ask">
+      <h1>Request an addon</h1>
       <div class="field">
-        <label for="from">From</label>
-        <input type="text" id="from" list="places" autocomplete="off" spellcheck="false" placeholder="Town, dock or flight master" required>
+        <label for="ask-title">What do you want it to do?</label>
+        <input type="text" id="ask-title" name="title" minlength="4" maxlength="90" autocomplete="off" placeholder="show which alts have a transmute ready" required>
       </div>
-      <div class="field">
-        <label for="to">To</label>
-        <input type="text" id="to" list="places" autocomplete="off" spellcheck="false" placeholder="Town, dock or flight master" required>
-      </div>
-      <datalist id="places"></datalist>
-      <div class="field-row">
-        <fieldset class="field">
-          <legend>Faction</legend>
-          <div class="seg">
-            <label><input type="radio" name="faction" value="Alliance">Alliance</label>
-            <label><input type="radio" name="faction" value="Horde" checked>Horde</label>
-          </div>
-        </fieldset>
-        <div class="field">
-          <label for="speed">Travel speed</label>
-          <select id="speed" name="speed">
-            <option value="7">On foot</option>
-            <option value="11.2">60% mount</option>
-            <option value="14">100% mount</option>
-          </select>
-        </div>
-      </div>
-      <button class="button" id="find" disabled>Find the fastest route</button>
-      <p class="error" id="planner-error" role="alert" hidden></p>
+      <button class="button">Post request</button>
+      <p class="dim">Anyone can build one. Finished addons are on CurseForge.</p>
     </form>
-    <p class="hero-note" id="home-caption"></p>
   </div>
+  <div class="leader" id="leader" hidden></div>
+
+  <div class="page board">
+    <section class="panel" aria-labelledby="requests-title">
+      <div class="panel-head">
+        <h2 id="requests-title">Requests</h2>
+        <span id="account"></span>
+        <form class="seg" id="order">
+          <label><input type="radio" name="order" value="top" checked>Top</label>
+          <label><input type="radio" name="order" value="new">New</label>
+        </form>
+      </div>
+      <p class="error panel-note" id="board-error" role="alert" hidden></p>
+      <p class="dim panel-note" id="no-requests" hidden>No requests yet.</p>
+      <table>
+        <thead class="visually-hidden"><tr><th scope="col">Votes</th><th scope="col">Request</th><th scope="col">Asked by</th></tr></thead>
+        <tbody id="requests"></tbody>
+      </table>
+      <button class="show-all" id="show-all" type="button" hidden></button>
+    </section>
+    <div class="column" id="board-side" hidden>
+      <section class="panel" id="latest-panel" aria-labelledby="latest-title">
+        <div class="panel-head"><h2 id="latest-title">Latest</h2></div>
+        <ol class="latest" id="latest"></ol>
+      </section>
+      <section class="panel" id="released-panel" aria-labelledby="released-title">
+        <div class="panel-head"><h2 id="released-title">Released</h2></div>
+        <ul class="released" id="released"></ul>
+      </section>
+    </div>
+  </div>
+
+  <dialog class="dialog is-wide" id="post" aria-labelledby="post-heading">
+    <h2 id="post-heading">Request an addon</h2>
+    <form class="form" id="post-form">
+      <div class="field">
+        <label for="post-title">What do you want it to do?</label>
+        <input type="text" id="post-title" name="title" minlength="4" maxlength="90" autocomplete="off" required>
+      </div>
+      <div class="field">
+        <label for="post-body">Details, such as what it should show and when you would use it</label>
+        <textarea id="post-body" name="body" maxlength="1500" rows="5"></textarea>
+      </div>
+      <fieldset class="field">
+        <legend>Icon</legend>
+        <div class="icon-grid" id="icons"></div>
+      </fieldset>
+      <p class="error" id="post-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="button" id="post-submit">Post request</button>
+        <a class="button" id="post-sign-in" href="/api/login" hidden>Sign in with Discord to post</a>
+        <button class="button-quiet" id="post-cancel" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="home-grid">
     <section class="panel" aria-labelledby="professions-title">
@@ -184,7 +216,7 @@
 </main>
 
 <footer class="site-foot">
-  <p>Tools by Cillian Berragan. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/wow.cjber.dev">read the source on GitHub</a>.</p>
+  <p>Tools by Cillian Berragan. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/wow.cjber.dev">read the source on GitHub</a>. <a href="privacy/">Privacy</a></p>
   <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
 </footer>
 

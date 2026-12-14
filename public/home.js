@@ -1,95 +1,169 @@
-// The home page's route form, over a map of one real journey planned by the same code as the route planner.
+// The board of addon requests. The tables under it are part of the page itself.
 
-import { el, formatTime, loadData } from "./lib/data.js";
-import { createMap } from "./lib/map.js";
-import { placeLabels, planRoute } from "./lib/route.js";
+import { el, slot } from "./lib/data.js";
+import { ICON_CHOICES } from "./lib/icon-choices.js";
+import { accountLine, api, askedBy, day, latestWork, plural, showError, signInUrl, voteButton, webUrl } from "./lib/requests.js";
+import { drawVillage } from "./lib/village.js";
 
-const JOURNEY = { from: "taxi22", to: "taxi23", faction: "Horde", speed: 7 };
-const KALIMDOR = 1;
-// World bounds around the journey, with room for its two labels.
-const BOUNDS = { minX: -1750, maxX: 2150, minY: -5100, maxY: 800 };
+const FIRST_ROWS = 12;
+const DRAFT = "request-draft";
 
-const form = document.getElementById("planner");
-const from = document.getElementById("from");
-const to = document.getElementById("to");
-const error = document.getElementById("planner-error");
+const byId = (id) => document.getElementById(id);
+const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className ?? "", text });
 
-let maps;
-let travel;
-let labels = [];
+const village = byId("village");
+const ask = byId("ask");
+const post = byId("post");
+const postForm = byId("post-form");
+const boardError = byId("board-error");
+const order = byId("order");
 
-try {
-  [maps, travel] = await Promise.all([loadData("maps.json"), loadData("travel.json")]);
-  fillPlaces();
-  from.value = labelOf(JOURNEY.from);
-  to.value = labelOf(JOURNEY.to);
-  form.addEventListener("submit", openRoute);
-  form.addEventListener("change", (event) => {
-    if (event.target.name !== "faction") return;
-    fillPlaces();
-    // An end the other side cannot use would only fail on submit.
-    for (const input of [from, to]) if (!placeOf(input)) input.value = "";
-  });
-  document.getElementById("find").disabled = false;
-  drawJourney();
-} catch {
-  error.textContent = "The map could not be loaded. Reload the page to try again.";
-  error.hidden = false;
-}
+let board = { me: null, requests: [], claims: [], builds: [] };
+let showAll = false;
 
-function fillPlaces() {
-  labels = placeLabels(travel.places, maps, { faction: form.elements.faction.value, druid: false });
-  document.getElementById("places").replaceChildren(...labels.map(([label]) => el("option", { value: label })));
-}
-
-function labelOf(id) {
-  return labels.find(([, place]) => place.id === id)?.[0] ?? "";
-}
-
-function placeOf(input) {
-  const typed = input.value.trim().toLowerCase();
-  return labels.find(([label]) => label.toLowerCase() === typed)?.[1];
-}
-
-function openRoute(event) {
+drawVillage(village);
+fillIconPicker();
+ask.addEventListener("submit", (event) => {
   event.preventDefault();
-  const unknown = [from, to].find((input) => !placeOf(input));
-  error.hidden = !unknown;
-  if (unknown) {
-    error.textContent = `"${unknown.value.trim()}" is not on the list of places for ${form.elements.faction.value}. Pick one from the list.`;
-    unknown.focus();
-    return;
-  }
-  const params = new URLSearchParams({
-    from: placeOf(from).id,
-    to: placeOf(to).id,
-    faction: form.elements.faction.value,
-    speed: form.elements.speed.value,
+  openPost({ title: ask.elements.title.value, body: postForm.elements.body.value });
+});
+postForm.addEventListener("submit", sendPost);
+byId("post-cancel").addEventListener("click", () => post.close());
+byId("post-sign-in").addEventListener("click", () => sessionStorage.setItem(DRAFT, JSON.stringify(readPost())));
+order.addEventListener("change", renderRequests);
+byId("show-all").addEventListener("click", () => {
+  showAll = true;
+  renderRequests();
+});
+
+if (new URLSearchParams(location.search).has("sign-in")) {
+  showError(boardError, "Discord could not sign you in. Try again.");
+  history.replaceState(null, "", "/");
+}
+try {
+  board = await api("GET", "/api/board");
+  render();
+  restoreDraft();
+} catch (failure) {
+  showError(boardError, failure.message);
+}
+
+function render() {
+  const { me, requests, claims, builds } = board;
+  byId("account").replaceChildren(accountLine(me));
+  drawVillage(village, {
+    builders: [...new Set(claims.map(({ user }) => user))].slice(0, 4),
+    houses: [...new Set(builds.map(({ name }) => name))].slice(0, 6),
   });
-  location.href = "route/?" + params;
+  renderLeader(requests[0], claims);
+  renderRequests();
+  const work = latestWork(claims, builds);
+  byId("latest").replaceChildren(...work.slice(0, 6).map(workRow));
+  byId("latest-panel").hidden = work.length === 0;
+  byId("released").replaceChildren(...builds.slice(0, 2).map(releasedRow));
+  byId("released-panel").hidden = builds.length === 0;
+  byId("board-side").hidden = work.length === 0;
 }
 
-// On a wide page the form covers the left of the map, so the view widens to keep the journey beside it.
-function boundsBeside(canvas) {
-  const { minX, maxX, minY, maxY } = BOUNDS;
-  const wide = form.offsetWidth < canvas.clientWidth;
-  const covered = wide ? (form.offsetLeft + form.offsetWidth) / canvas.clientWidth : 0;
-  const span = Math.max((maxY - minY) / (1 - covered), ((maxX - minX) * canvas.clientWidth) / canvas.clientHeight);
-  const centre = (minY + maxY) / 2 + (span * covered) / 2;
-  return { minX, maxX, minY: centre - span / 2, maxY: centre + span / 2 };
+// The request most players want. Requests arrive with the most voted first.
+function renderLeader(request, claims) {
+  const bar = byId("leader");
+  bar.hidden = !request?.votes;
+  if (bar.hidden) return;
+  const builders = claims.filter((claim) => claim.request === request.id).map(({ user }) => user);
+  const count = plural(request.votes, "vote") + (request.builds ? `, ${plural(request.builds, "build")} to try` : "");
+  const names = new Intl.ListFormat("en-GB").format(builders);
+  bar.replaceChildren(
+    el("h2", {}, requestLink(request.id, request.title)),
+    el("span", { text: count }),
+    el("span", { text: builders.length ? `${names} ${builders.length === 1 ? "is" : "are"} building it` : "" }),
+  );
 }
 
-function drawJourney() {
-  const canvas = document.getElementById("home-map");
-  const map = createMap(canvas, maps);
-  map.show(KALIMDOR);
-  map.fit(boundsBeside(canvas));
-  const result = planRoute(travel, { ...JOURNEY, flights: true, druid: false });
-  const ends = [JOURNEY.from, JOURNEY.to].map((id) => travel.places.find((place) => place.id === id));
-  const names = ends.map((place) => place.name.split(",")[0]);
-  map.setPaths(result.legs.map((leg) => ({ map: KALIMDOR, points: leg.points, mode: leg.mode })));
-  map.setMarkers(ends.map((place, index) => ({ ...place, shape: "pin", text: index === 0 ? "1" : "", name: names[index] })));
-  document
-    .getElementById("home-caption")
-    .append(el("a", { href: "route/?" + new URLSearchParams(JOURNEY), text: names.join(" to ") }), `, ${formatTime(result.seconds)}`);
+function renderRequests() {
+  const newest = order.elements.order.value === "new";
+  const sorted = newest ? board.requests.toSorted((a, b) => b.created - a.created || b.id - a.id) : board.requests;
+  const shown = showAll ? sorted : sorted.slice(0, FIRST_ROWS);
+  byId("requests").replaceChildren(...shown.map(requestRow));
+  byId("no-requests").hidden = sorted.length > 0;
+  byId("show-all").hidden = shown.length === sorted.length;
+  byId("show-all").textContent = `Show all ${sorted.length} requests`;
+}
+
+function requestRow(request) {
+  const { id, title, body, icon, source, created, builds } = request;
+  const text = el("span", {}, requestLink(id, title, "ask"), body && el("small", { text: body }));
+  return el(
+    "tr",
+    {},
+    el("td", { class: "vote-cell" }, voteButton(board.me, request, boardError)),
+    el("td", {}, el("span", { class: "item" }, slot(icon), text)),
+    el("td", { class: "when" }, askedBy(request), !source && `, ${day(created)}`, builds > 0 && el("b", { text: plural(builds, "build") })),
+  );
+}
+
+function workRow({ who, did, what, request, created }) {
+  return el("li", {}, el("time", { text: day(created) }), el("span", {}, el("b", { text: who }), ` ${did} `, requestLink(request, what)));
+}
+
+function releasedRow({ request, name, author, image, picks, created }) {
+  const href = `/requests/${request}`;
+  const src = webUrl(image)?.href;
+  return el(
+    "li",
+    {},
+    src && el("a", { class: "shot", href }, el("img", { src, alt: `${name} in the game`, loading: "lazy" })),
+    el("span", {}, el("a", { href, text: name }), el("small", { text: author + (picks ? `, picked by ${plural(picks, "player")}` : "") })),
+    el("span", { class: "dim", text: day(created) }),
+  );
+}
+
+function fillIconPicker() {
+  const first = Math.floor(Math.random() * ICON_CHOICES.size);
+  byId("icons").replaceChildren(
+    ...[...ICON_CHOICES].map(([id, name], index) =>
+      el("label", { title: name }, el("input", { type: "radio", name: "icon", value: id, "aria-label": name, checked: index === first }), slot(id)),
+    ),
+  );
+}
+
+function readPost() {
+  const { title, body, icon } = postForm.elements;
+  return { title: title.value, body: body.value, icon: Number(icon.value) };
+}
+
+function openPost({ title, body, icon }) {
+  postForm.elements.title.value = title;
+  postForm.elements.body.value = body;
+  if (icon) postForm.elements.icon.value = icon;
+  byId("post-submit").hidden = !board.me;
+  byId("post-sign-in").hidden = Boolean(board.me);
+  byId("post-sign-in").href = signInUrl();
+  showError(byId("post-error"), "");
+  post.showModal();
+  postForm.elements.body.focus();
+  postForm.querySelector("#icons :checked").scrollIntoView({ block: "nearest" });
+}
+
+// What was typed before leaving to sign in.
+function restoreDraft() {
+  const draft = JSON.parse(sessionStorage.getItem(DRAFT));
+  if (!draft) return;
+  sessionStorage.removeItem(DRAFT);
+  ask.elements.title.value = draft.title;
+  openPost(draft);
+}
+
+async function sendPost(event) {
+  event.preventDefault();
+  if (!board.me) return byId("post-sign-in").click();
+  const submit = byId("post-submit");
+  submit.disabled = true;
+  try {
+    const { id } = await api("POST", "/api/requests", readPost());
+    location.href = `/requests/${id}`;
+  } catch (failure) {
+    showError(byId("post-error"), failure.message);
+    submit.disabled = false;
+  }
 }

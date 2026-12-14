@@ -1,0 +1,175 @@
+// What the request pages share: calls to the API, buttons that count, dialogs and dates.
+
+import { el } from "./data.js";
+
+/** The answer's JSON, or an Error whose message can be shown to the player. */
+export async function api(method, path, body) {
+  let response;
+  try {
+    response = await fetch(path, { method, ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+  } catch {
+    throw new Error("The site could not be reached. Check your connection and try again.");
+  }
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error ?? "Something went wrong here. Try again in a minute.");
+  return answer;
+}
+
+export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** "6 Dec", with the year when it is not this one. */
+export function day(seconds, today = new Date()) {
+  const date = new Date(seconds * 1000);
+  const year = date.getFullYear() === today.getFullYear() ? undefined : "numeric";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year });
+}
+
+/** A link that came from the database, or null when it is not a web address. */
+export function webUrl(text) {
+  const url = URL.canParse(text) && new URL(text);
+  return url && /^https?:$/.test(url.protocol) ? url : null;
+}
+
+export const signInUrl = () => "/api/login?" + new URLSearchParams({ to: location.pathname });
+
+/** Who asked: a player, or the thread an idea was found in. */
+export function askedBy({ user, source }) {
+  const url = source && webUrl(source);
+  if (url) return el("span", {}, "Idea from ", el("a", { href: url.href, text: url.hostname.replace(/^www\./, "") }));
+  return user ?? "Deleted account";
+}
+
+/** Claims and builds in one list, newest first. */
+export function latestWork(claims, builds) {
+  return [
+    ...claims.map(({ user, title, request, created }) => ({ who: user, did: "is building", what: title, request, created })),
+    ...builds.map(({ name, title, request, created }) => ({ who: name, did: "was added to", what: title, request, created })),
+  ].sort((a, b) => b.created - a.created);
+}
+
+export function showError(node, message) {
+  node.textContent = message;
+  node.hidden = !message;
+}
+
+function openDialog(title, ...content) {
+  const dialog = el("dialog", { class: "dialog", "aria-labelledby": "dialog-title" }, el("h2", { id: "dialog-title", text: title }), content);
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
+const cancelButton = () => el("button", { type: "button", class: "button-quiet", text: "Cancel", onclick: (event) => event.target.closest("dialog").close() });
+
+export function askToSignIn(action) {
+  openDialog(`Sign in with Discord to ${action}`, el("div", { class: "actions" }, el("a", { class: "button", href: signInUrl(), text: "Sign in" }), cancelButton()));
+}
+
+// A dialog with one action that can fail. `act` resolves when it is done, to the element that gets the focus if
+// the button that opened the dialog is gone.
+function openForm(title, content, button, act) {
+  const error = el("p", { class: "error", role: "alert", hidden: true });
+  const submit = el("button", { class: "button", text: button });
+  const form = el("form", { class: "form" }, content, error, el("div", { class: "actions" }, submit, cancelButton()));
+  const dialog = openDialog(title, form);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    try {
+      const next = await act();
+      dialog.close();
+      next?.focus();
+    } catch (failure) {
+      showError(error, failure.message);
+    }
+    submit.disabled = false;
+  });
+}
+
+export function confirmAction(title, text, button, act) {
+  openForm(title, el("p", { text }), button, act);
+}
+
+/** Report, and Remove for the player who added it or the admin. `kind` is the API's name for it. */
+export function itemActions({ me, kind, item, name, removed }) {
+  const report = () => {
+    if (!me) return askToSignIn("report");
+    const reason = el("textarea", { id: "reason", name: "reason", required: true, minlength: 3, maxlength: 500 });
+    const field = el("div", { class: "field" }, el("label", { for: "reason", text: "What is wrong with it?" }), reason);
+    openForm(`Report ${name}`, field, "Send report", () => api("POST", "/api/reports", { kind, id: item.id, reason: reason.value }));
+  };
+  const remove = () =>
+    confirmAction(`Remove ${name}?`, "It disappears for everyone and cannot be brought back.", "Remove", async () => {
+      await api("DELETE", `/api/${kind}/${item.id}`);
+      return removed();
+    });
+  const button = (text, onclick) => el("button", { type: "button", class: "quiet-action", onclick }, text, el("span", { class: "visually-hidden", text: " " + name }));
+  return el("span", { class: "item-actions" }, button("Report", report), (item.mine || me?.admin) && button("Remove", remove));
+}
+
+/**
+ * A button that is on or off for this player, with how many players have it on. A press shows at once and goes
+ * back if the server refuses it. `words` are its labels when off and on, `name` is what it is about.
+ */
+export function countButton({ me, path, action, words, name, on, count, error, changed }) {
+  const number = el("b");
+  const word = el("span", { "aria-hidden": "true" });
+  const node = el("button", { type: "button" }, number, word, el("span", { class: "visually-hidden", text: ` ${words[0]}: ${name}` }));
+  let busy = false;
+  const button = {
+    node,
+    on: Boolean(on),
+    set(next) {
+      if (next !== button.on) count += next ? 1 : -1;
+      button.on = next;
+      number.textContent = count;
+      word.textContent = words[Number(next)];
+      node.setAttribute("aria-pressed", next);
+    },
+  };
+  button.set(button.on);
+  node.addEventListener("click", async () => {
+    if (!me) return askToSignIn(action);
+    if (busy) return;
+    busy = true;
+    showError(error, "");
+    const next = !button.on;
+    button.set(next);
+    const undo = changed?.(next);
+    try {
+      await api(next ? "PUT" : "DELETE", path);
+    } catch (failure) {
+      button.set(!next);
+      undo?.();
+      showError(error, failure.message);
+    }
+    busy = false;
+  });
+  return button;
+}
+
+export function voteButton(me, request, error) {
+  const { node } = countButton({
+    me,
+    path: `/api/requests/${request.id}/vote`,
+    action: "vote",
+    words: ["Vote", "Voted"],
+    name: request.title,
+    on: request.voted,
+    count: request.votes,
+    error,
+  });
+  node.className = "vote";
+  return node;
+}
+
+/** The signed-in player with a way out, or the way in. */
+export function accountLine(me) {
+  if (!me) return el("a", { href: signInUrl(), text: "Sign in with Discord" });
+  const signOut = async () => {
+    await api("POST", "/api/logout").catch(() => {});
+    location.reload();
+  };
+  return el("span", {}, me.name + " ", el("button", { type: "button", class: "link-button", text: "Sign out", onclick: signOut }));
+}

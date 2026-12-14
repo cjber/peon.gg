@@ -4,13 +4,33 @@ import fs from "node:fs";
 import test from "node:test";
 
 import { formatMoney } from "../peon/lib/data.js";
+import { ICON_CHOICES } from "../peon/lib/icon-choices.js";
 import { nodeKind, nodesInZone } from "../peon/lib/gathering.js";
 import { planProfession } from "../peon/lib/profession.js";
 
 const root = new URL("../peon/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
-const PAGES = ["index.html", "404.html", "route/index.html", "professions/index.html", "gathering/index.html"];
-const SCRIPTS = ["home.js", "route/route.js", "professions/professions.js", "gathering/gathering.js", "lib/map.js"];
+const PAGES = [
+  "index.html",
+  "404.html",
+  "route/index.html",
+  "professions/index.html",
+  "gathering/index.html",
+  "requests/index.html",
+  "privacy/index.html",
+];
+const SCRIPTS = [
+  "home.js",
+  "route/route.js",
+  "professions/professions.js",
+  "gathering/gathering.js",
+  "request.js",
+  "privacy/privacy.js",
+  "lib/map.js",
+  "lib/requests.js",
+  "lib/village.js",
+  "lib/icon-choices.js",
+];
 const css = read("tools.css").replace(/\/\*[\s\S]*?\*\//g, "");
 
 test("colours are named once, in :root", () => {
@@ -48,6 +68,7 @@ test("every item, recipe, profession and node has its icon, and no other icon is
   }
   const named = new Set(Object.values(icons).flatMap((group) => Object.values(group)).map((id) => `${id}.webp`));
   assert.deepEqual(fs.readdirSync(new URL("icons/", root)).sort(), [...named].sort());
+  for (const id of ICON_CHOICES.keys()) assert.ok(named.has(`${id}.webp`), `icon choice ${id}`);
 });
 
 test("the home page's icons are the ones the tools show", () => {

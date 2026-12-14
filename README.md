@@ -1,12 +1,12 @@
 # wow.cjber.dev
 
-The site for the World of Warcraft: Forever addons by Cillian Berragan, served at https://wow.cjber.dev, and free web tools for the game at https://peon.gg: a route planner, a profession calculator and gathering maps.
+The site for the World of Warcraft: Forever addons by Cillian Berragan, served at https://wow.cjber.dev, and https://peon.gg, where players request addons, vote for them and build them, with a route planner, a profession calculator and gathering maps.
 
-Cloudflare Pages (project `wow-cjber-dev`) deploys `site/` from `main` as is: static HTML, CSS and images, with no build step. Pages Functions in `functions/` add the live download counts. A second project, `peon`, deploys `peon/` the same way, without functions.
+Cloudflare Pages (project `wow-cjber-dev`) deploys `site/` from `main` as is: static HTML, CSS and images, with no build step. Pages Functions in `functions/` add the live download counts. A second project, `peon`, deploys `peon/` the same way. Its functions in `peon/functions/` store the requests in a Cloudflare D1 database (`db/`), sign players in with Discord and read each build from CurseForge.
 
 The tools read committed data in `peon/data/`, generated from the addons by `scripts/tools-data/`. The icons in `peon/icons/` are the game's own and belong to Blizzard Entertainment, outside this repository's MIT licence. Sources and licences are in [the data's README](peon/data/README.md).
 
-![The home page with a route form over a map of the Barrens, profession costs and gathering zones](docs/screenshots/home.webp)
+![The home page with a form to request an addon beside a village where a house is being built](docs/screenshots/home.webp)
 ![The route planner showing a journey from Thunder Bluff to Undercity](docs/screenshots/route.webp)
 ![The profession calculator planning Alchemy from 1 to 300](docs/screenshots/professions.webp)
 ![The gathering map of possible herb and ore spawn points](docs/screenshots/gathering.webp)
