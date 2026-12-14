@@ -365,7 +365,7 @@ test("new requests and recent votes come first, and a player's own request befor
   const { requests } = await call(null, "GET", "/api/board");
   assert.deepEqual(
     requests.map(({ id }) => id),
-    [4, 1, 2, 3, 6, 5],
+    [4, 1, 3, 2, 6, 5],
   );
 });
 
@@ -611,7 +611,7 @@ test("a build its author took off can be added again, one a moderator took off c
 test("everyone shares a copy of the board, with their own name and votes put on it", async () => {
   const id = await ask();
   const first = await call(ANN, "GET", "/api/board");
-  assert.equal(kept.size, 1);
+  assert.equal(kept.size, 2, "the board, and the best builds that are kept for longer");
   await call(BOB, "PUT", `/api/requests/${id}/vote`);
   env.DB.sqlite.prepare("UPDATE votes SET created = created + 5 WHERE user_id = ?").run(BOB.id);
   const read = async (user) => {
@@ -625,6 +625,35 @@ test("everyone shares a copy of the board, with their own name and votes put on 
 
   await ask(BOB, "a later one");
   assert.equal((await call(BOB, "GET", "/api/board")).requests.length, 2, "a new request shows at once");
+});
+
+test("a copy that is no longer new is given out once more while one visitor has it read again", async () => {
+  const id = await ask();
+  const votes = async () => (await call(null, "GET", "/api/requests?order=new")).requests[0].votes;
+  assert.equal(await votes(), 1);
+  await call(BOB, "PUT", `/api/requests/${id}/vote`);
+  assert.equal(await votes(), 1);
+  const [key, copy] = [...kept].find(([path]) => path.includes("order=new"));
+  kept.set(key, new Response(copy.clone().body, { headers: { "X-Read": seconds() - 61 } }));
+  assert.equal(await votes(), 1, "nobody waits for it");
+  await Promise.all(background);
+  assert.equal(await votes(), 2);
+});
+
+test("a request's own count of votes follows every way a vote comes and goes", async () => {
+  const id = await ask();
+  await call(BOB, "PUT", `/api/requests/${id}/vote`);
+  await call(BOB, "PUT", `/api/requests/${id}/vote`);
+  const counted = () => {
+    const { votes, heat, cast } = env.DB.sqlite.prepare("SELECT votes, heat, (SELECT COUNT(*) FROM votes) AS cast FROM requests").get();
+    assert.equal(votes, cast);
+    return [votes, heat];
+  };
+  const [two, warm] = counted();
+  await call(BOB, "DELETE", "/api/me");
+  const [one, cooler] = counted();
+  assert.deepEqual([two, one], [2, 1]);
+  assert.ok(Math.abs(warm / cooler - 7 / 5) < 1e-6, "three to start with and two for each vote");
 });
 
 test("requests come a page at a time, in every order, and only those asked for", async () => {
@@ -665,7 +694,7 @@ test("requests come a page at a time, in every order, and only those asked for",
   assert.deepEqual((await read("progress=built")).ids, [2]);
   const unclaimed = (await read("progress=unclaimed&size=100")).ids;
   assert.deepEqual([unclaimed.length, unclaimed.includes(7), unclaimed.includes(2), unclaimed.includes(9)], [43, false, false, true]);
-  for (const query of ["order=constructor", "order=top&period=constructor", "version=wod", "progress=x", "size=5000", "page=0", "page=1e3"])
+  for (const query of ["order=constructor", "order=top&period=constructor", "version=wod", "progress=x", "size=5000", "page=0", "page=1e3", "page=51"])
     assert.equal((await read(query)).status, 400, query);
 });
 
