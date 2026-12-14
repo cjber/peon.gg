@@ -79,6 +79,8 @@ a:hover { text-decoration: underline; }
 :is(p, .build-how li, .latest) a { text-decoration: underline; text-underline-offset: 2px; }
 
 button, input, select { font: inherit; color: inherit; }
+/* Safari rounds these by itself. */
+button, input, select, textarea { border-radius: 0; }
 button, select, label:has(input) { cursor: pointer; }
 :disabled { cursor: default; opacity: 0.55; }
 
@@ -106,7 +108,6 @@ a.line:focus-visible, .line a:focus-visible { outline-offset: -2px; }
   background: var(--gold);
   color: var(--gold-text);
   font-weight: 700;
-  border-radius: 4px;
 }
 .skip-link:focus { top: 9px; }
 
@@ -158,7 +159,6 @@ a.line:focus-visible, .line a:focus-visible { outline-offset: -2px; }
   width: 34px;
   height: 34px;
   border: 1px solid var(--edge);
-  border-radius: 4px;
   background: var(--field);
 }
 .slot.large { width: 52px; height: 52px; }
@@ -176,7 +176,6 @@ input:is([type="text"], [type="url"]), select {
   color: var(--text);
   background: var(--field);
   border: 1px solid var(--edge);
-  border-radius: 4px;
 }
 :is(input, textarea)::placeholder { color: var(--dim); opacity: 1; }
 /* The browser's own arrow sits at a different distance from the edge in each one. */
@@ -195,7 +194,6 @@ select option { background: var(--field); }
   width: fit-content;
   height: var(--control);
   border: 1px solid var(--edge);
-  border-radius: 4px;
   overflow: hidden;
 }
 .seg > label {
@@ -220,7 +218,6 @@ select option { background: var(--field); }
   height: var(--control);
   padding: 0 18px;
   border: 0;
-  border-radius: 4px;
   background: var(--gold);
   color: var(--gold-text);
   font-weight: 700;
@@ -231,7 +228,6 @@ a.button { display: grid; place-items: center; }
   min-height: var(--control);
   padding: 3px 14px;
   border: 1px solid var(--edge);
-  border-radius: 4px;
   background: none;
   color: var(--gold);
 }
@@ -248,7 +244,7 @@ a.button { display: grid; place-items: center; }
 
 /* Panels and tables */
 
-.panel { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.panel { min-width: 0; background: var(--panel); border: 1px solid var(--line); }
 .panel-head {
   display: flex;
   flex-wrap: wrap;
@@ -305,15 +301,15 @@ td:last-child { padding-right: 16px; }
 .ask-box {
   position: absolute;
   left: 28px;
-  top: 50%;
-  translate: 0 -50%;
+  inset-block: 0;
+  height: fit-content;
+  margin-block: auto;
   display: grid;
   gap: 13px;
   width: 400px;
   padding: 20px 22px 22px;
   background: var(--box);
   border: 1px solid var(--line);
-  border-radius: 6px;
 }
 .ask-box h1 { font-size: 36px; }
 .leader {
@@ -341,7 +337,6 @@ textarea {
   color: var(--text);
   background: var(--field);
   border: 1px solid var(--edge);
-  border-radius: 4px;
   resize: vertical;
 }
 .board { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; }
@@ -374,7 +369,7 @@ textarea {
 .filters select { width: auto; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .checks label { display: flex; align-items: center; gap: 7px; min-height: 30px; }
-.version { flex: none; border-radius: 3px; }
+.version { flex: none; }
 .named { white-space: nowrap; }
 .named .version { margin: -3px 5px 0 1px; vertical-align: middle; }
 .checks input { width: 18px; height: 18px; margin: 0; accent-color: var(--gold); }
@@ -390,7 +385,6 @@ textarea {
   line-height: 1.1;
   background: var(--field);
   border: 1px solid var(--edge);
-  border-radius: 4px;
 }
 .vote b { color: var(--bright); font-size: 20px; }
 .vote span { color: var(--gold); font-size: 15px; }
@@ -406,6 +400,7 @@ textarea {
 .when { color: var(--dim); font-size: 16px; }
 .facts { display: flex; align-items: center; gap: 5px; height: 26px; }
 .facts b { margin-left: 5px; min-width: 0; color: var(--text); }
+.facts .more { flex: none; }
 .facts .unclaimed { color: var(--dim); font-weight: 400; }
 .show-more { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 700; }
 .show-more:hover { background: var(--raise); }
@@ -419,7 +414,7 @@ textarea {
 .addons a { font-weight: 700; }
 .addons li > span { min-width: 0; }
 .addons small { color: var(--dim); font-size: 15px; }
-.shot { display: block; overflow: hidden; background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+.shot { display: block; overflow: hidden; background: var(--field); border: 1px solid var(--line); }
 .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; }
 
 /* Leaderboard */
@@ -439,7 +434,7 @@ tr:first-child .place { color: var(--gold); }
 .pts { width: 78px; text-align: right; }
 .pts b { color: var(--gold); font-size: 20px; }
 /* A reputation bar, as the game draws one. */
-.rep { position: relative; display: grid; place-items: center; height: 24px; overflow: hidden; background: var(--field); border: 1px solid var(--edge); border-radius: 3px; }
+.rep { position: relative; display: grid; place-items: center; height: 24px; overflow: hidden; background: var(--field); border: 1px solid var(--edge); }
 .rep progress { position: absolute; inset: 0; width: 100%; height: 100%; appearance: none; border: 0; background: none; }
 .rep progress::-webkit-progress-bar { background: none; }
 .rep progress::-webkit-progress-value { background: linear-gradient(var(--rep-top), var(--rep-bottom)); }
@@ -457,7 +452,7 @@ tr:first-child .place { color: var(--gold); }
 .request-head h1 { margin-bottom: 4px; color: var(--bright); font-size: 38px; overflow-wrap: anywhere; }
 .request-head .vote { width: 66px; padding: 8px 0; }
 .request-head .written { max-width: 70ch; margin-top: 8px; }
-.closed { display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: 70ch; margin-top: 12px; padding: 10px 14px; overflow-wrap: anywhere; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+.closed { display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: 70ch; margin-top: 12px; padding: 10px 14px; overflow-wrap: anywhere; background: var(--panel); border: 1px solid var(--line); }
 .closed b { color: var(--bright); }
 .written { white-space: pre-line; overflow-wrap: anywhere; }
 .item-actions { display: inline-flex; gap: 12px; }
@@ -474,7 +469,7 @@ tr:first-child .place { color: var(--gold); }
 .verdict { display: grid; flex: 1 0 174px; grid-template-columns: 1fr 1fr; gap: 6px; }
 .verdict .vote { width: auto; }
 .slop { grid-template-columns: auto auto; place-content: center; align-items: center; column-gap: 8px; }
-.slop img { grid-row: span 2; width: 32px; height: 32px; border-radius: 4px; }
+.slop img { grid-row: span 2; width: 32px; height: 32px; }
 .ratings { display: grid; }
 .ratings button {
   display: flex;
@@ -487,8 +482,6 @@ tr:first-child .place { color: var(--gold); }
   background: var(--field);
   border: 1px solid var(--edge);
 }
-.ratings button:first-child { border-radius: 4px 4px 0 0; }
-.ratings button:last-child { border-radius: 0 0 4px 4px; }
 .ratings b { color: var(--bright); }
 .ratings button:hover { background: var(--raise); }
 .ratings [aria-pressed="true"] { background: var(--gold-dark); }
@@ -519,7 +512,6 @@ tr:first-child .place { color: var(--gold); }
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--edge);
-  border-radius: 6px;
 }
 .dialog.is-wide { width: min(620px, calc(100vw - 24px)); }
 .dialog::backdrop { background: var(--shade); }
@@ -529,8 +521,8 @@ code { font: 14px/1.6 ui-monospace, monospace; }
 .prompt { display: grid; gap: 10px; margin-top: 8px; }
 .dialog .prompt { margin-block: 14px; }
 .dialog .prompt ~ .actions { margin-top: 16px; }
-.prompt code { min-width: 0; padding: 12px; overflow-wrap: anywhere; user-select: all; background: var(--field); border: 1px solid var(--edge); border-radius: 4px; }
-.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; max-height: 118px; padding: 8px; overflow-y: auto; background: var(--field); border: 1px solid var(--edge); border-radius: 4px; }
+.prompt code { min-width: 0; padding: 12px; overflow-wrap: anywhere; user-select: all; background: var(--field); border: 1px solid var(--edge); }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; max-height: 118px; padding: 8px; overflow-y: auto; background: var(--field); border: 1px solid var(--edge); }
 .icon-grid label { position: relative; display: grid; place-items: center; }
 .icon-grid input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .icon-grid .slot { width: 44px; height: 44px; }
@@ -554,7 +546,7 @@ code { font: 14px/1.6 ui-monospace, monospace; }
   .yard { height: auto; }
   .village { position: relative; right: 0; width: 100%; aspect-ratio: 1.56; }
   .nameplate { font-size: 15px; }
-  .ask-box { position: static; width: auto; padding: 16px; translate: none; border-width: 1px 0 0; border-radius: 0; }
+  .ask-box { position: static; width: auto; padding: 16px; border-width: 1px 0 0; }
   .ask-box h1 { font-size: 32px; }
   .leader { padding: 13px 16px; }
   .leader :last-child { margin-left: 0; }

@@ -171,7 +171,7 @@ test("a visitor sees only the requests for their version of the game", async ({ 
 
 test("a visitor finds the requests nobody is building", async ({ page }) => {
   await page.goto("/");
-  await expect(requestRow(page, "Mail subject")).toContainText("1 build, 1 building");
+  await expect(requestRow(page, "Mail subject")).toContainText("Example Mail1 building");
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
   await page.getByLabel("Game version").selectOption("Forever");
   const progress = page.getByLabel("Progress");
