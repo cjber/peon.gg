@@ -462,8 +462,11 @@ test("a build its author took off can be added again, one a moderator took off c
   const add = async () => (await call(BOB, "POST", `/api/requests/${id}/builds`, link)).status;
   const build = async () => (await call(BOB, "GET", `/api/requests/${id}`)).builds[0]?.id;
   assert.equal(await add(), 201);
+  const shared = async () => (await call(null, "GET", `/api/requests/${id}`)).builds.length;
+  assert.equal(await shared(), 1);
   await call(BOB, "DELETE", `/api/builds/${await build()}`);
   assert.equal(await build(), undefined);
+  assert.equal(await shared(), 0, "nor in the copy for visitors who are not signed in");
   assert.equal(await add(), 201);
   await call(ADMIN, "DELETE", `/api/builds/${await build()}`);
   assert.equal(await add(), 409);
