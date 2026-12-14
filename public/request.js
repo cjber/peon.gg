@@ -31,6 +31,8 @@ const buildForm = byId("build-form");
 let page;
 // The build whose open problems the comments are narrowed to.
 let problemsOf = null;
+// The comments shown, and whether there are earlier ones.
+let thread;
 
 copyOnClick(byId("copy-prompt"), byId("prompt"));
 byId("claim").addEventListener("click", () => send("build it", byId("claim-error"), () => api(myClaim() ? "DELETE" : "PUT", path + "/claim")));
@@ -50,16 +52,15 @@ commentForm.addEventListener("submit", (event) => {
     problemsOf = null;
   });
 });
-byId("all-comments").addEventListener("click", () => {
-  problemsOf = null;
-  renderComments();
-  byId("comments-title").focus();
-});
+byId("all-comments").addEventListener("click", () => showThread(null, byId("thread-error")));
+byId("earlier-comments").addEventListener("click", showEarlier);
 
 await load().catch((failure) => showError(byId("page-error"), failure.message));
 
 async function load() {
   page = await api("GET", path);
+  if (!page.builds.some(({ id }) => id === problemsOf)) problemsOf = null;
+  thread = problemsOf ? await api("GET", `${path}/comments?build=${problemsOf}`) : page;
   const { me, request } = page;
   byId("vote").replaceChildren(voteButton(me, request, byId("page-error")));
   byId("icon").replaceChildren(slot(request.icon, "large"));
@@ -192,27 +193,50 @@ function buildCard(build, picks, line) {
         "p",
         { class: "build-links" },
         gone ? el("span", { class: "dim", text: "Not on CurseForge at the moment" }) : el("a", { href: url, text: "Get it on CurseForge" }),
-        problems > 0 && el("button", { type: "button", class: "link-button", text: plural(problems, "problem"), onclick: () => showProblems(build) }),
+        problems > 0 && el("button", { type: "button", class: "link-button", text: plural(problems, "problem"), onclick: () => showThread(build, error) }),
         itemActions({ me, kind: "builds", item: build, name, removed: () => reloadTo("builds-title") }),
       ),
     ),
   );
 }
 
-function showProblems(build) {
-  problemsOf = build.id;
+// Every comment, or the open problems with one build.
+async function showThread(build, error) {
+  showError(error, "");
+  try {
+    thread = await api("GET", `${path}/comments${build ? `?build=${build.id}` : ""}`);
+    problemsOf = build?.id ?? null;
+  } catch (failure) {
+    return showError(error, failure.message);
+  }
   renderComments();
   byId("comments-title").focus();
 }
 
+async function showEarlier() {
+  const from = thread;
+  const query = new URLSearchParams({ before: from.comments[0].id, ...(problemsOf && { build: problemsOf }) });
+  showError(byId("thread-error"), "");
+  try {
+    const { comments, earlier } = await api("GET", `${path}/comments?${query}`);
+    if (thread !== from) return;
+    thread = { comments: [...comments, ...from.comments], earlier };
+  } catch (failure) {
+    return showError(byId("thread-error"), failure.message);
+  }
+  renderComments();
+  if (!thread.earlier) byId("comments-title").focus();
+}
+
 function renderComments() {
-  const { me, builds, comments } = page;
+  const { me, builds } = page;
+  const { comments, earlier } = thread;
   const build = builds.find(({ id }) => id === problemsOf);
-  const shown = build ? comments.filter((comment) => comment.build === build.id && comment.created > build.released) : comments;
   byId("comments-title").textContent = build ? `Problems with ${build.name}` : "Comments";
   byId("all-comments").hidden = !build;
+  byId("earlier-comments").hidden = !earlier;
   byId("comments").replaceChildren(
-    ...shown.map((comment) => {
+    ...comments.map((comment) => {
       const about = builds.find(({ id }) => id === comment.build)?.name;
       const when = el("span", { class: "dim", text: [about, day(comment.created)].filter(Boolean).join(", ") });
       const actions = itemActions({ me, kind: "comments", item: comment, name: `the comment by ${comment.user}`, removed: () => reloadTo("comments-title") });
@@ -224,7 +248,7 @@ function renderComments() {
       );
     }),
   );
-  byId("no-comments").hidden = shown.length > 0;
+  byId("no-comments").hidden = comments.length > 0;
   commentForm.hidden = !me;
   byId("comment-sign-in").hidden = Boolean(me);
   byId("comment-sign-in").querySelector("a").href = signInUrl();

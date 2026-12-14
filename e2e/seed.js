@@ -30,6 +30,16 @@ export const SQL = [
       `INSERT INTO requests (id, user_id, source_url, title, body, icon, versions, created) VALUES (${id}, ${user}, ${source && text(source)}, ${text(title)}, ${text(body)}, 136243, '["forever"]', ${now - id * 60});`,
   ),
   ...[ann.id, bob.id].map((id) => `INSERT INTO votes (request_id, user_id, created) VALUES (1, '${id}', ${now});`),
+  // Enough old ideas for a second page of requests, and enough comments for a second page of those.
+  ...Array.from(
+    { length: 25 },
+    (_, n) =>
+      `INSERT INTO requests (id, source_url, title, body, icon, versions, created) VALUES (${100 + n}, 'https://example.com/${n}', 'Old idea ${n}', '', 136243, '["mists"]', ${now - 60 * DAY - n});`,
+  ),
+  ...Array.from(
+    { length: 60 },
+    (_, n) => `INSERT INTO comments (request_id, user_id, body, created) VALUES (3, '${ann.id}', 'Comment ${n + 1}', ${now - DAY + n});`,
+  ),
   `INSERT INTO claims VALUES (1, '${bob.id}', ${now - 60});`,
   `INSERT INTO builds (id, request_id, user_id, project_id, url, name, author, image, downloads, versions, released, checked, created)
    VALUES (1, 1, '${bob.id}', 77, 'https://www.curseforge.com/wow/addons/example-mail', 'Example Mail', 'Example Author', 'https://media.forgecdn.net/example.png', 12840, '["forever"]', ${now - DAY}, ${now}, ${now - 3600});`,
