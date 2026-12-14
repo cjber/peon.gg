@@ -304,6 +304,7 @@ test("an agent reads the site as markdown", async ({ request }) => {
   expect(await asked.text()).toBe(await (await request.get("/requests/1.md")).text());
   expect((await request.get("/llms.txt")).status()).toBe(200);
   expect((await request.get("/requests/999.md")).status()).toBe(404);
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("<loc>https://peon.gg/requests/1</loc>");
 });
 
 test("signing in goes to Discord, and old addresses go home", async ({ request }) => {
