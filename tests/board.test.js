@@ -99,7 +99,7 @@ afterEach(() => {
 async function signIn({ id, name }) {
   const token = id.padStart(64, "0");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  env.DB.sqlite.prepare("INSERT OR IGNORE INTO users VALUES (?, ?)").run(id, name);
+  env.DB.sqlite.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)").run(id, name);
   env.DB.sqlite
     .prepare("INSERT OR IGNORE INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)")
     .run(Buffer.from(digest).toString("hex"), id, seconds() + DAY);
@@ -128,7 +128,7 @@ test("a request keeps the player's own words and starts with their vote", async 
   const { status, id } = await call(ANN, "POST", "/api/requests", asked({ title, body: "sick of it", icon: 132873, versions: ["retail", "forever"] }));
   assert.equal(status, 201);
   const { requests, me } = await call(ANN, "GET", "/api/board");
-  assert.deepEqual(me, { name: "Ann", admin: false });
+  assert.deepEqual(me, { name: "Ann", admin: false, news: 0 });
   assert.equal(requests.length, 1);
   assert.deepEqual(
     { ...requests[0], created: 0 },
@@ -493,7 +493,7 @@ test("the best addons are three, each once, on the request where players picked 
       .bind(...values)
       .run();
   const people = [ANN, BOB, ADMIN, NEW];
-  for (const { id, name } of people) await run("INSERT INTO users VALUES (?, ?)", id, name);
+  for (const { id, name } of people) await run("INSERT INTO users (id, name) VALUES (?, ?)", id, name);
   for (const id of [1, 2])
     await run("INSERT INTO requests (id, user_id, title, body, icon, versions, created) VALUES (?, ?, 'A', '', 1, '[]', ?)", id, ANN.id, id);
   const put = async (id, request, project, by, picks, slops = []) => {
@@ -716,6 +716,59 @@ test("requests come a page at a time, in every order, and only those asked for",
   assert.deepEqual([unclaimed.length, unclaimed.includes(7), unclaimed.includes(2), unclaimed.includes(9)], [43, false, false, true]);
   for (const query of ["order=constructor", "order=top&period=constructor", "version=wod", "progress=x", "size=5000", "page=0", "page=1e3", "page=51"])
     assert.equal((await read(query)).status, 400, query);
+});
+
+test("a search finds the requests with all its words, and is not kept for others", async () => {
+  const ammo = await ask(ANN, "Low AMMO warning");
+  const { id: quiver } = await call(BOB, "POST", "/api/requests", asked({ title: "a better quiver", body: "It shows when ammo is low.", versions: ["era"] }));
+  await ask(BOB, "100% bigger bags");
+  const read = async (query) => (await call(null, "GET", `/api/requests?order=new&${new URLSearchParams(query)}`)).requests.map(({ id }) => id).sort();
+  kept.clear();
+  assert.deepEqual(await read({ search: " low  Ammo " }), [ammo, quiver]);
+  assert.deepEqual(await read({ search: "ammo", version: "era" }), [quiver]);
+  assert.deepEqual(await read({ search: "ammo", order: "top", period: "day" }), [ammo, quiver]);
+  assert.equal((await read({ search: "%" })).length, 1, "no character is a wildcard");
+  assert.deepEqual(await read({ search: "ammo bags" }), []);
+  assert.equal(kept.size, 0);
+  assert.equal((await call(null, "GET", `/api/requests?search=${"x".repeat(91)}`)).status, 400);
+});
+
+test("a player hears of addons that others add to what they asked or voted for, until they have looked", async () => {
+  const id = await ask();
+  const other = await ask(ADMIN, "another");
+  await call(BOB, "PUT", `/api/requests/${id}/vote`);
+  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  const news = async (user) => {
+    const account = await call(user, "GET", "/api/me");
+    return [account.me.news, account.news.map(({ name, mine }) => [name, mine])];
+  };
+  assert.deepEqual(await news(ANN), [1, [["Alt Cooldowns", 1]]]);
+  assert.deepEqual(await news(BOB), [0, []], "nobody hears of their own");
+  assert.deepEqual(await news(ADMIN), [0, []]);
+  for (const path of ["/api/board", "/api/requests", `/api/requests/${id}`, "/api/leaders"]) assert.equal((await call(ANN, "GET", path)).me.news, 1, path);
+
+  await call(ADMIN, "POST", `/api/requests/${other}/builds`, link);
+  const age = (request, days) => env.DB.sqlite.prepare("UPDATE builds SET created = ? WHERE request_id = ?").run(seconds() - days * DAY, request);
+  age(other, 1);
+  await call(ANN, "PUT", `/api/requests/${other}/vote`);
+  assert.equal((await news(ANN))[0], 1, "an addon from before the vote is not new");
+  env.DB.sqlite.prepare("UPDATE votes SET created = ? WHERE request_id = ?").run(seconds() - 2 * DAY, other);
+  assert.deepEqual(await news(ANN), [
+    2,
+    [
+      ["Alt Cooldowns", 1],
+      ["Alt Cooldowns", 0],
+    ],
+  ]);
+
+  const { news: listed } = await call(ANN, "GET", "/api/me");
+  assert.equal((await call(ANN, "PUT", "/api/me/news", { until: listed[1].created })).status, 200);
+  assert.equal((await news(ANN))[0], 1);
+  await call(ANN, "PUT", "/api/me/news", { until: seconds() + DAY });
+  assert.deepEqual([(await news(ANN))[0], (await news(ANN))[1].length], [0, 2], "what was seen stays listed");
+  assert.equal((await call(ANN, "PUT", "/api/me/news", { until: "x" })).status, 400);
+  assert.equal((await call(null, "PUT", "/api/me/news", { until: 1 })).status, 401);
+  assert.ok(env.DB.sqlite.prepare("SELECT news_seen FROM users WHERE id = ?").get(ANN.id).news_seen <= seconds());
 });
 
 test("a request opens on its newest comments, and the rest come before them", async () => {

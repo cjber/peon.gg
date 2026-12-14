@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Search the requests. A search that finds nothing can be posted as a request.
+- Your account page lists new addons on the requests you asked or voted for, and the header counts those you have not seen.
 - Lists and account pages open faster, and stay that way as the board grows.
 - In the "Hot" order a vote counts twice as much as one from a week before.
 - Lists go back 50 pages. The filters find what is further down.

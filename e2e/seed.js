@@ -9,6 +9,8 @@ export const PLAYERS = {
   ann: { id: "80351110224678912", name: "Ann", token: "a".repeat(64) },
   bob: { id: "80351110224678913", name: "Bob", token: "b".repeat(64) },
   admin: { id: "80351110224678914", name: "Thrall", token: "c".repeat(64) },
+  // Voted for a request before its addon came, and has not looked since.
+  cat: { id: "80351110224678916", name: "Cat", token: "d".repeat(64) },
 };
 
 // An app that signs in. Nothing answers at its address, so its details wait in the cache, as they do after a first visit.
@@ -23,11 +25,11 @@ export const appDetails = (origin) => ({
 export const HOSTILE = '<img src=x onerror="document.title=1"> **loot** list';
 
 const text = (value) => `'${value.replaceAll("'", "''")}'`;
-const { ann, bob, admin } = PLAYERS;
+const { ann, bob, cat } = PLAYERS;
 
 export const SQL = [
-  ...[ann, bob, admin].flatMap(({ id, name, token }) => [
-    `INSERT INTO users VALUES ('${id}', ${text(name)});`,
+  ...Object.values(PLAYERS).flatMap(({ id, name, token }) => [
+    `INSERT INTO users (id, name) VALUES ('${id}', ${text(name)});`,
     `INSERT INTO sessions (token_hash, user_id, expires) VALUES ('${createHash("sha256").update(token).digest("hex")}', '${id}', ${now + DAY});`,
   ]),
   ...[
@@ -41,6 +43,7 @@ export const SQL = [
       `INSERT INTO requests (id, user_id, source_url, title, body, icon, versions, created) VALUES (${id}, ${user}, ${source && text(source)}, ${text(title)}, ${text(body)}, 136243, '["forever"]', ${now - id * 60});`,
   ),
   ...[ann.id, bob.id].map((id) => `INSERT INTO votes (request_id, user_id, created) VALUES (1, '${id}', ${now});`),
+  `INSERT INTO votes (request_id, user_id, created) VALUES (1, '${cat.id}', ${now - 7200});`,
   // Enough old ideas for a second page of requests, and enough comments for a second page of those.
   ...Array.from(
     { length: 25 },
@@ -52,7 +55,7 @@ export const SQL = [
     (_, n) => `INSERT INTO comments (request_id, user_id, body, created) VALUES (3, '${ann.id}', 'Comment ${n + 1}', ${now - DAY + n});`,
   ),
   // Somebody for the admin to ban.
-  "INSERT INTO users VALUES ('80351110224678915', 'Spammer');",
+  "INSERT INTO users (id, name) VALUES ('80351110224678915', 'Spammer');",
   `INSERT INTO comments (request_id, user_id, body, created) VALUES (5, '80351110224678915', 'Buy gold here', ${now});`,
   `INSERT INTO claims VALUES (1, '${bob.id}', ${now - 60});`,
   `INSERT INTO builds (id, request_id, user_id, project_id, url, name, author, image, downloads, versions, released, checked, created)

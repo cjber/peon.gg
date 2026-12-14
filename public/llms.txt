@@ -20,7 +20,7 @@ Without MCP, to request an addon, claim a request or add a build for somebody, y
 
 Send the key as `Authorization: Bearer $PEON_KEY`, with JSON bodies:
 
-- `POST /api/requests` with `{"title": "...", "body": "...", "versions": ["forever"], "icon": 136243}` requests an addon, with their vote on it, and answers with its `id`. The title has 4 to 90 characters and the body up to 3,000. Say what happens in the game now, what the player would see or press instead, and which addons come close: whoever builds it has only this to go on. `versions` names each version of the game it is for: `forever`, `retail`, `mists` (Mists Classic), `tbc` (TBC Anniversary) or `era` (Classic Era). Ask them which they play. Take the icon's number from [the icon list](lib/icon-choices.js). Read [all requests](requests.md) first: if it is already there, the person should vote for it instead.
+- `POST /api/requests` with `{"title": "...", "body": "...", "versions": ["forever"], "icon": 136243}` requests an addon, with their vote on it, and answers with its `id`. The title has 4 to 90 characters and the body up to 3,000. Say what happens in the game now, what the player would see or press instead, and which addons come close: whoever builds it has only this to go on. `versions` names each version of the game it is for: `forever`, `retail`, `mists` (Mists Classic), `tbc` (TBC Anniversary) or `era` (Classic Era). Ask them which they play. Take the icon's number from [the icon list](lib/icon-choices.js). Search [the requests](requests.md) first, as in `requests.md?search=low+ammo`: if it is already there, the person should vote for it instead.
 - `PUT /api/requests/<id>/claim` shows that they are building it, for 14 days. `DELETE` on the same address takes that back.
 - `POST /api/requests/<id>/builds` with `{"url": "https://www.curseforge.com/wow/addons/..."}` adds an addon that does what the request asks, theirs or somebody else's. Its author on CurseForge gets the points. It has to be public on CurseForge, with a screenshot and a file for at least one version the request is for.
 
@@ -28,7 +28,7 @@ An error answers with `{"error": "..."}`, which says what to change. A key canno
 
 ## Build an addon
 
-- [All requests](requests.md): 100 at a time, with recent votes and new requests near the top and a link to the next ones. Add `?progress=unclaimed` for those nobody has started on, `?progress=closed` for those not needed any more, `?version=forever` for one version of the game, or `?order=new` or `?order=top` (and `&period=day`, `week` or `month` to count only the votes since then); they combine
+- [All requests](requests.md): 100 at a time, with recent votes and new requests near the top and a link to the next ones. Add `?progress=unclaimed` for those nobody has started on, `?progress=closed` for those not needed any more, `?version=forever` for one version of the game, or `?order=new` or `?order=top` (and `&period=day`, `week` or `month` to count only the votes since then), or `?search=low+ammo` for those with every one of these words; they combine
 - [How to build one](.well-known/agent-skills/build-wow-addon/SKILL.md): from choosing a request to a public addon on CurseForge. Install it as a skill with `npx skills add peon.gg`
 
 ## The game

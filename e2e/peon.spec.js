@@ -228,6 +228,41 @@ test("a visitor finds the requests nobody is building", async ({ page }) => {
   await expect(page.locator("#no-requests")).toHaveText("No requests match.");
 });
 
+test("a search narrows the requests, and one that finds nothing starts a request", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#requests tr")).toHaveCount(20);
+  const search = page.getByRole("searchbox", { name: "Search the requests" });
+  await search.fill("buffs WARN");
+  await expect(page.locator("#requests tr")).toHaveCount(1);
+  await expect(page.locator("#requests")).toContainText("Warn me before my buffs run out");
+  await search.fill("a <b>fishing</b> log");
+  await page.getByRole("button", { name: 'Request "a <b>fishing</b> log"' }).click();
+  await expect(page.getByRole("dialog").getByLabel("What should it do?")).toHaveValue("a <b>fishing</b> log");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await search.fill("");
+  await expect(page.locator("#requests tr")).toHaveCount(20);
+});
+
+test("the header counts the addons a player has not seen, until their account page has shown them", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.cat, baseURL);
+  const account = page.locator(".site-nav a[href='/account/']");
+  for (const path of ["/", "/build/", "/leaderboard/", "/requests/2"]) {
+    await page.goto(path);
+    await expect(account).toHaveText("1 new addon, Account");
+  }
+  expect(await accessibilityFailures(page)).toEqual([]);
+  const seen = page.waitForResponse((response) => response.url().endsWith("/api/me/news"));
+  await account.click();
+  await expect(page.locator("#news li")).toHaveCount(1);
+  await expect(page.locator("#news")).toContainText("You voted for Mail subject from the item");
+  expect((await seen).ok()).toBe(true);
+  await page.goto("/requests/2");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep my action bars when I change spec");
+  await expect(account).toHaveText("Account");
+  await page.goto("/account/");
+  await expect(page.locator("#news li")).toHaveCount(1);
+});
+
 test("the top requests can be those voted for since a chosen time", async ({ page }) => {
   await page.goto("/");
   const period = page.getByLabel("Votes from");
