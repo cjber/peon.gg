@@ -10,7 +10,7 @@ peon.gg: a board of World of Warcraft addon requests that players post and vote 
 - `node scripts/smoke.js [origin]`: what the live site must always answer. `uptime.yml` runs it every 15 minutes and keeps an issue open while it fails.
 - [docs/operations.md](docs/operations.md): releases, migrations (applied before the merge that needs them), alerts, rollback, restoring the database, secrets and moderation.
 
-CI (`ci.yml`) runs `workflows` (actionlint, zizmor), `secrets` (gitleaks), `tests` (`scripts/gate`) and `browser` (`npm run browser`) on every pull request that is not a draft; the ruleset requires all four by name.
+CI (`ci.yml`) runs `workflows` (actionlint, zizmor), `secrets` (gitleaks), `tests` (`scripts/gate`) and `browser` (`npm run browser`) on every pull request that is not a draft; the ruleset requires all four by name. `deploy` (`scripts/deploy.sh`) follows them: `main` to https://peon.gg, a branch of this repository to a preview.
 
 ## Addon requests
 

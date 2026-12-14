@@ -26,6 +26,9 @@ const CHECKS = {
   [`${peon}/api/leaders`]: async (url) => ok((await (await get(url)).json()).month, "has no leaderboard"),
   [`${peon}/requests.md`]: async (url) => ok((await (await get(url)).text()).includes("/requests/"), "lists no requests"),
   [`${peon}/llms.txt`]: get,
+  // A browser that keeps an old script or stylesheet mixes it with new ones after a release.
+  [`${peon}/tools.css`]: async (url) =>
+    ok(!/max-age=[1-9]/.test((await get(url)).headers.get("cache-control")), "can be kept: set the zone's Browser Cache TTL to Respect Existing Headers"),
 };
 
 // A single slow answer is not an outage, so a check fails only when every try does.
