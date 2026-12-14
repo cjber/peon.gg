@@ -40,7 +40,7 @@ copyOnClick(byId("copy-prompt"), byId("prompt"));
 byId("claim").addEventListener("click", () => send("build it", byId("claim-error"), () => api(myClaim() ? "DELETE" : "PUT", path + "/claim")));
 buildForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  send("add a build", byId("build-error"), async () => {
+  send("add an addon", byId("build-error"), async () => {
     await api("POST", path + "/builds", { url: buildForm.elements.url.value });
     buildForm.reset();
   });

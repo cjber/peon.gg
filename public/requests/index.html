@@ -60,6 +60,13 @@
           <div class="panel-head"><h2 id="builds-title" tabindex="-1">Builds</h2></div>
           <ul class="builds" id="builds"></ul>
           <p class="dim panel-note" id="no-builds" hidden>No builds yet.</p>
+          <form class="add-build" id="build-form">
+            <label for="build-url">Know an addon that does this?</label>
+            <input type="text" id="build-url" name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="CurseForge link" aria-describedby="build-rules" required>
+            <button class="button-quiet">Add this addon</button>
+            <p class="dim" id="build-rules">Yours or somebody else's, with an in-game screenshot on its CurseForge page. Its author gets the points.</p>
+            <p class="error" id="build-error" role="alert" hidden></p>
+          </form>
         </section>
         <section class="panel" aria-labelledby="comments-title">
           <div class="panel-head">
@@ -94,15 +101,6 @@
             <button class="button-quiet" id="claim" type="button">I'm building this</button>
             <p class="dim">Your name comes off after 14 days without a build.</p>
             <p class="error" id="claim-error" role="alert" hidden></p>
-            <form class="form" id="build-form">
-              <div class="field">
-                <label for="build-url">Already built it?</label>
-                <input type="text" id="build-url" name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="CurseForge link" required>
-              </div>
-              <p class="dim">Needs at least one in-game screenshot on its CurseForge page.</p>
-              <p class="error" id="build-error" role="alert" hidden></p>
-              <button class="button-quiet">Add my build</button>
-            </form>
           </div>
         </section>
         <section class="panel" id="builders-panel" aria-labelledby="builders-title" hidden>

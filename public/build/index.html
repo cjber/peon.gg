@@ -56,22 +56,18 @@
         <div class="build-how">
           <ol>
             <li>
-              Give this to Claude Code, Codex or whatever you use. It suggests a few requests and you choose one.
+              Add peon.gg to Claude Code, Codex or whatever you use, as a connector or MCP server, and sign in when it asks. Your agent can then claim and post in your name.
+              <div class="prompt"><code id="address">https://peon.gg/mcp</code><button class="button-quiet" id="copy-address" type="button">Copy</button></div>
+              <p class="dim">If it cannot sign in, <button class="link-button" id="get-key" type="button" disabled>get a key for your agent</button>. You can also skip this and use the buttons on the request.</p>
+            </li>
+            <li>
+              Give this to your agent. It suggests a few requests, claims the one you choose for 14 days and writes the addon.
               <div class="prompt"><code id="prompt">Read https://peon.gg/llms.txt and help me build an addon that players asked for.</code><button class="button" id="copy-prompt" type="button">Copy</button></div>
             </li>
-            <li>Press "I'm building this" on the request, so others can see it is taken. Your name comes off after 14 days without a build.</li>
-            <li>Test what comes back in the game, and tell your agent what is wrong until it works.</li>
-            <li>Upload it to CurseForge from your own account, with a screenshot from the game and a file for a version the request is for.</li>
-            <li>Add the CurseForge link to the request once the addon is public.</li>
+            <li>Test the addon in the game, tell your agent what is wrong until it works, and take a screenshot.</li>
+            <li>Create the project on <a href="https://authors.curseforge.com/">CurseForge</a> from your own account, with your screenshot and the zip, description and logo your agent made.</li>
+            <li>Tell your agent once the page is public. It adds the addon to the request, and later reads the problems players report so it can fix them.</li>
           </ol>
-        </div>
-      </section>
-      <section class="panel" aria-labelledby="key-title">
-        <div class="panel-head"><h2 id="key-title">Let your agent post for you</h2></div>
-        <div class="build-how">
-          <p>In an app that takes connectors or MCP servers, such as Claude, add <code>https://peon.gg/mcp</code> and sign in when it asks. Your agent can then request addons, vote, claim and add your builds in your name.</p>
-          <p>If your app cannot sign in, or you use another agent, get a key. It does the same, except vote.</p>
-          <button class="button-quiet" id="get-key" type="button" disabled>Get a key for your agent</button>
         </div>
       </section>
     </div>
