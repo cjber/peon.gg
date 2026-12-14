@@ -43,8 +43,9 @@ postForm.addEventListener("submit", sendPost);
 byId("post-cancel").addEventListener("click", () => post.close());
 byId("post-sign-in").addEventListener("click", () => sessionStorage.setItem(DRAFT, JSON.stringify(readPost())));
 
-if (new URLSearchParams(location.search).has("sign-in")) {
-  showError(boardError, "Discord could not sign you in. Try again.");
+const signInAnswer = new URLSearchParams(location.search).get("sign-in");
+if (signInAnswer) {
+  showError(boardError, signInAnswer === "banned" ? "This Discord account is banned from peon.gg." : "Discord could not sign you in. Try again.");
   history.replaceState(null, "", "/");
 }
 const leaders = api("GET", "/api/leaders").catch(console.error);
@@ -60,13 +61,11 @@ try {
   restoreDraft();
   renderColumn(await leaders);
 } catch (failure) {
-  byId("leader").hidden = true;
   showError(boardError, failure.message);
 }
 
 function render() {
   village.then((show) => show(villageBoard(board)));
-  renderLeader();
   renderRequests();
 }
 
@@ -85,7 +84,7 @@ function renderColumn(leaders) {
 function villageBoard({ requests, claims, builds }) {
   const href = (id) => `/requests/${id}`;
   const [claim] = claims;
-  const top = requests.find(({ build }) => !build);
+  const top = requests.find(({ builds }) => !builds);
   const once = (list) => list.filter(({ name }, index) => list.findIndex((other) => other.name === name) === index);
   return {
     site: claim
@@ -94,24 +93,6 @@ function villageBoard({ requests, claims, builds }) {
     builders: once(claims.map(({ user, request }) => ({ name: user, href: href(request) }))),
     houses: once(builds.map(({ name, request }) => ({ name, href: href(request) }))),
   };
-}
-
-// The request at the top of the board, which the server puts in order.
-function renderLeader() {
-  const { requests, claims } = board;
-  const [request] = requests;
-  const bar = byId("leader");
-  bar.hidden = !request;
-  if (bar.hidden) return;
-  const builders = claims.filter((claim) => claim.request === request.id).map(({ user }) => user);
-  const count =
-    plural(request.votes, "vote") + (request.build ? `, ${request.build}${request.builds > 1 ? ` and ${request.builds - 1} more` : ""} to try` : "");
-  const names = new Intl.ListFormat("en-GB").format(builders);
-  bar.replaceChildren(
-    el("h2", {}, requestLink(request.id, request.title)),
-    el("span", { text: count }),
-    el("span", { text: builders.length ? `${names} ${builders.length === 1 ? "is" : "are"} building it` : request.build ? "" : "Needs a builder" }),
-  );
 }
 
 // The three best of this month in each list.
@@ -181,16 +162,12 @@ function renderRequests() {
 }
 
 function requestRow(request) {
-  const { id, title, body, icon, source, created, versions, build, builds, builders, closed } = request;
-  // The best build by name, then how many others there are and who is still building.
-  const named = build && !closed;
-  const status = named ? build : progressOf(request);
-  const more = named ? [builds > 1 && `+${builds - 1}`, builders && `${builders} building`].filter(Boolean).join(", ") : "";
+  const { id, title, body, icon, source, created, versions } = request;
   const text = el("span", {}, requestLink(id, title, "ask line"), body && el("small", { class: "line", text: body }));
   return el(
     "tr",
     { role: "row" },
-    el("td", { class: "vote-cell", role: "cell" }, voteButton(board.me, request, boardError, renderLeader)),
+    el("td", { class: "vote-cell", role: "cell" }, voteButton(board.me, request, boardError)),
     el("td", { role: "cell" }, el("span", { class: "item" }, slot(icon), text)),
     el(
       "td",
@@ -200,11 +177,33 @@ function requestRow(request) {
         "span",
         { class: "facts" },
         versions.map((id) => versionIcon(id, VERSIONS.get(id).name)),
-        el("b", { class: status ? "line" : "line unclaimed", title: status, text: status || "Unclaimed" }),
-        more && el("span", { class: "more", text: more }),
+        progressCell(request),
       ),
     ),
   );
+}
+
+// "1 build, 1 building", with the best builds named in a tooltip.
+function progressCell({ id, best, builds, builders, closed }) {
+  if (closed || !builds) {
+    const status = progressOf({ builds, builders, closed });
+    return el("b", { class: status ? null : "unclaimed", text: status || "Unclaimed" });
+  }
+  const tip = `builds-${id}`;
+  return [
+    el(
+      "b",
+      {},
+      el("button", { type: "button", class: "has-tip", "aria-describedby": tip, text: plural(builds, "build") }),
+      builders > 0 && `, ${builders} building`,
+    ),
+    el(
+      "span",
+      { class: "tip", id: tip, role: "tooltip" },
+      best.map((name) => el("span", { class: "line", text: name })),
+      builds > best.length && el("span", { class: "dim", text: `and ${builds - best.length} more` }),
+    ),
+  ];
 }
 
 function workRow({ who, did, what, request, created }) {

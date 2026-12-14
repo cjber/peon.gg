@@ -57,8 +57,12 @@ It reads at most 20 threads a day to stay inside the free plan's 10,000 neurons,
 
 ## Moderation
 
-A request that is solved or pointless stays with its votes: as the admin, choose "Not needed any more" on its page and give the reason. Remove is for spam and abuse.
+A request that is solved or pointless stays with its votes: as the admin, choose "Not needed any more" on its page and give the reason. Remove is for a single bad post, and Ban is for a player who spams or cheats.
 
-Every post and report arrives in the private channel with its link. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`. To sign a player out everywhere and end their agent's key: `DELETE FROM sessions WHERE user_id = '<Discord ID>'`. The AI apps they connected keep working: list those with `npx wrangler kv key list --binding OAUTH_KV --remote --prefix grant:<Discord ID>:`, and remove each name with `npx wrangler kv key delete --binding OAUTH_KV --remote <name>`.
+Every post and report arrives in the private channel with its link. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`.
+
+Ban beside a post or a claim removes everything that player posted or voted for and stops them signing in again. It cannot be undone. The channel gets their Discord ID: to let them sign in again, with an empty account, run `DELETE FROM bans WHERE user_id = '<Discord ID>'`. A player who deletes their account first takes every request and build that nobody else used with them. Remove reaches the rest. Ban them if they come back and post: their daily limits carry on from before.
+
+When players say a request is not needed any more, the channel hears of the first one and they all wait on the admin's account page. Read the link before accepting: accepting shows the reason and link to everybody. Dismissing keeps the request open, and those players cannot say it again.
 
 Posting needs a Discord account a month old, and each player has a daily limit of every kind of action, in `lib/board.js`.

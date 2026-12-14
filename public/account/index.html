@@ -46,6 +46,12 @@
   <p class="error" id="account-error" role="alert" hidden></p>
   <div class="board" id="mine" hidden>
     <div class="column">
+      <section class="panel" id="unneeded-panel" aria-labelledby="unneeded-title" hidden>
+        <div class="panel-head"><h2 id="unneeded-title" tabindex="-1">Not needed any more?</h2></div>
+        <p class="error panel-note" id="unneeded-error" role="alert" hidden></p>
+        <ul class="comments" id="unneeded"></ul>
+        <p class="dim panel-note" id="no-unneeded">None are waiting.</p>
+      </section>
       <section class="panel" id="ideas-panel" aria-labelledby="ideas-title" hidden>
         <div class="panel-head"><h2 id="ideas-title" tabindex="-1">Ideas from the forums</h2></div>
         <p class="error panel-note" id="ideas-error" role="alert" hidden></p>
@@ -93,7 +99,7 @@
       <section class="panel" aria-labelledby="delete-title">
         <div class="panel-head"><h2 id="delete-title">Delete your account</h2></div>
         <div class="build-how">
-          <p>Your votes, comments and claims go with it. Requests and builds stay, without your name. <a href="/privacy/">Privacy</a> has the details.</p>
+          <p>Your votes, comments and claims go with it, and so do requests and builds that no other player has used. The rest stay, without your name. <a href="/privacy/">Privacy</a> has the details.</p>
           <button class="button-quiet" id="delete" type="button">Delete my account</button>
         </div>
       </section>

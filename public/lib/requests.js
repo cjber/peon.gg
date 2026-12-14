@@ -127,11 +127,30 @@ export function confirmAction(title, text, button, act) {
 /** A field of a form in a dialog: `input` under its label. */
 export const field = (label, input) => el("div", { class: "field" }, el("label", { for: input.id, text: label }), input);
 
+const quietAction = (text, name, onclick) =>
+  el("button", { type: "button", class: "quiet-action", onclick }, text, el("span", { class: "visually-hidden", text: " " + name }));
+
+/** For the admin, a button that bans whoever posted `item`, unless that is the admin. `done` is as for `openForm`. */
+export const banButton = ({ player, user, mine }, done) =>
+  player &&
+  !mine &&
+  quietAction("Ban", user, () =>
+    confirmAction(
+      `Ban ${user}?`,
+      "Their votes and everything they posted are removed, and they can't sign in again. This cannot be undone.",
+      `Ban ${user}`,
+      async () => {
+        await api("POST", "/api/bans", { player });
+        return done();
+      },
+    ),
+  );
+
 /**
- * Report, and for the player who added it or the admin, Remove and `own`: more actions, each a word and what it does.
+ * Report, then `more`: other actions, each a word and what it does. Then Remove for those who may, and Ban for the admin.
  * `kind` is the API's name for the item.
  */
-export function itemActions({ me, kind, item, name, removed, own = [] }) {
+export function itemActions({ me, kind, item, name, removed, removable = item.mine || me?.admin, more = [] }) {
   const report = () => {
     if (!me) return askToSignIn("report");
     const reason = el("textarea", { id: "reason", name: "reason", required: true, minlength: 3, maxlength: 500 });
@@ -145,13 +164,11 @@ export function itemActions({ me, kind, item, name, removed, own = [] }) {
       await api("DELETE", `/api/${kind}/${item.id}`);
       return removed();
     });
-  const button = (text, onclick) =>
-    el("button", { type: "button", class: "quiet-action", onclick }, text, el("span", { class: "visually-hidden", text: " " + name }));
-  const theirs = item.mine || me?.admin ? [...own, ["Remove", remove]] : [];
   return el(
     "span",
     { class: "item-actions" },
-    [["Report", report], ...theirs].map(([text, act]) => button(text, act)),
+    [["Report", report], ...more, removable && ["Remove", remove]].filter(Boolean).map(([text, act]) => quietAction(text, name, act)),
+    banButton(item, removed),
   );
 }
 
@@ -197,7 +214,7 @@ export function countButton({ me, path, action, words, name, on, count, error, c
 }
 
 /** `changed` runs when the request's votes change, and again if the server refuses. */
-export function voteButton(me, request, error, changed) {
+export function voteButton(me, request, error) {
   const { node } = countButton({
     me,
     path: `/api/requests/${request.id}/vote`,
@@ -210,12 +227,8 @@ export function voteButton(me, request, error, changed) {
     // The list is drawn again from these when its order changes.
     changed(on) {
       const before = { voted: request.voted, votes: request.votes };
-      const set = (votes) => {
-        Object.assign(request, votes);
-        changed?.();
-      };
-      set({ voted: Number(on), votes: request.votes + (on ? 1 : -1) });
-      return () => set(before);
+      Object.assign(request, { voted: Number(on), votes: request.votes + (on ? 1 : -1) });
+      return () => Object.assign(request, before);
     },
   });
   node.className = "vote";

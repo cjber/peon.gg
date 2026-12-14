@@ -5,6 +5,7 @@ import {
   api,
   askedBy,
   askToSignIn,
+  banButton,
   copyOnClick,
   countButton,
   day,
@@ -69,29 +70,47 @@ async function load() {
   byId("vote").replaceChildren(voteButton(me, request, byId("page-error")));
   byId("icon").replaceChildren(slot(request.icon, "large"));
   byId("asked-by").replaceChildren(askedBy(request), request.source ? "" : `, ${day(request.created)}`);
-  const own = [request.closed ? ["Open again", openAgain] : ["Not needed any more", close]];
-  byId("request-actions").replaceChildren(itemActions({ me, kind: "requests", item: request, name: "this request", removed: () => location.assign("/"), own }));
-  renderClosed();
+  byId("request-actions").replaceChildren(
+    itemActions({
+      me,
+      kind: "requests",
+      item: request,
+      name: "this request",
+      removed: () => location.assign("/"),
+      removable: request.removable,
+      more: [request.closed ? request.reopenable && ["Open again", openAgain] : !request.my_unneeded && ["Not needed any more", sayUnneeded]],
+    }),
+  );
+  renderNeed();
   renderBuilds();
   renderComments();
   renderBuilders();
   byId("answers").hidden = false;
 }
 
-function renderClosed() {
-  const { closed, reason, settled } = page.request;
+// Why a request is closed, or how many players say it should be.
+function renderNeed() {
+  const { closed, reason, settled, unneeded, my_unneeded: mine } = page.request;
   const link = settled && webUrl(settled);
-  byId("closed").hidden = !closed;
+  byId("need").hidden = !closed && !unneeded;
   byId("build-panel").hidden = Boolean(closed);
-  if (!closed) return;
-  byId("closed").replaceChildren(
-    el("b", { text: `Not needed since ${day(closed)}` }),
-    el("span", { text: reason }),
-    link && el("a", { href: link.href, text: link.hostname.replace(/^www\./, "") }),
+  byId("need").replaceChildren(
+    ...(closed
+      ? [
+          el("b", { text: `Not needed since ${day(closed)}` }),
+          el("span", { text: reason }),
+          link && el("a", { href: link.href, text: link.hostname.replace(/^www\./, "") }),
+        ]
+      : [
+          el("b", { text: `${plural(unneeded, "player")} ${unneeded === 1 ? "says" : "say"} this is not needed any more` }),
+          mine && el("button", { type: "button", class: "link-button", text: "Take yours back", onclick: takeBack }),
+        ]
+    ).filter(Boolean),
   );
 }
 
-function close() {
+function sayUnneeded() {
+  if (!page.me) return askToSignIn("say it is not needed");
   const reason = el("input", {
     type: "text",
     id: "reason",
@@ -102,12 +121,18 @@ function close() {
     placeholder: "Blizzard added it in a patch",
   });
   const link = el("input", { type: "url", id: "link", maxlength: 500, autocomplete: "off", placeholder: "https://" });
-  const note = el("p", { class: "dim", text: "It leaves the list of requests. You can open it again." });
-  openForm("Not needed any more?", [note, field("Why?", reason), field("Link to more about it (optional)", link)], "Mark as not needed", async () => {
-    await api("PUT", path + "/closed", { reason: reason.value, link: link.value });
-    await load();
-    return () => byId("closed").focus();
+  const note = el("p", {
+    class: "dim",
+    text: page.request.removable ? "It leaves the list of requests. You can open it again." : "An admin reads your reason and decides.",
   });
+  openForm("Not needed any more?", [note, field("Why?", reason), field("Link to more about it (optional)", link)], "Mark as not needed", async () => {
+    await api("PUT", path + "/unneeded", { reason: reason.value, link: link.value });
+    return reloadTo("need");
+  });
+}
+
+function takeBack() {
+  send("take it back", byId("page-error"), () => api("DELETE", path + "/unneeded"));
 }
 
 function openAgain() {
@@ -314,8 +339,14 @@ function renderBuilders() {
   const claim = byId("claim");
   claim.textContent = myClaim() ? "Stop building this" : "I'm building this";
   byId("builders").replaceChildren(
-    ...page.claims.map(({ user, created }) =>
-      el("li", {}, el("b", { class: "line", title: user, text: user }), el("span", { class: "dim", text: "since " + day(created) })),
+    ...page.claims.map((claim) =>
+      el(
+        "li",
+        {},
+        el("b", { class: "line", title: claim.user, text: claim.user }),
+        el("span", { class: "dim", text: "since " + day(claim.created) }),
+        banButton(claim, () => reloadTo("builds-title")),
+      ),
     ),
   );
   byId("builders-panel").hidden = page.claims.length === 0 || Boolean(page.request.closed);

@@ -50,7 +50,7 @@ test("a visitor reads the board and a request, and is asked to sign in to vote",
   await expect(page.locator("#requests tr")).toHaveCount(20);
   await expect(page.locator("#requests tr").first()).toContainText("Mail subject from the item");
   await expect(page.locator("#village a")).toHaveText(["Mail subject from the itemBeing built", "Bob", "Example Mail"]);
-  await page.locator("#requests tr").first().getByRole("button").click();
+  await page.locator("#requests .vote").first().click();
   await expect(page.getByRole("dialog")).toContainText("Sign in with Discord to vote");
   await page.getByRole("button", { name: "Cancel" }).click();
   await requestRow(page, "Mail subject").getByRole("link", { name: "Mail subject from the item" }).click();
@@ -99,9 +99,9 @@ test("a player marks their request as not needed, and opens it again", async ({ 
   await dialog.getByLabel("Link to more about it").fill("https://us.forums.blizzard.com/en/wow/t/1");
   expect(await accessibilityFailures(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Mark as not needed" }).click();
-  await expect(page.locator("#closed")).toContainText("Blizzard added it in a patch.");
-  await expect(page.locator("#closed")).toBeFocused();
-  await expect(page.locator("#closed").getByRole("link")).toHaveAttribute("href", "https://us.forums.blizzard.com/en/wow/t/1");
+  await expect(page.locator("#need")).toContainText("Blizzard added it in a patch.");
+  await expect(page.locator("#need")).toBeFocused();
+  await expect(page.locator("#need").getByRole("link")).toHaveAttribute("href", "https://us.forums.blizzard.com/en/wow/t/1");
   await expect(page.locator("#claim")).toBeHidden();
   await expect(page.locator("#build-form")).toBeHidden();
   await fits(page);
@@ -113,8 +113,52 @@ test("a player marks their request as not needed, and opens it again", async ({ 
 
   await page.goto("/requests/4");
   await page.getByRole("button", { name: "Open again" }).click();
-  await expect(page.locator("#closed")).toBeHidden();
+  await expect(page.locator("#need")).toBeHidden();
   await expect(page.locator("#claim")).toBeVisible();
+});
+
+test("players say a request is not needed, and the admin accepts it", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.goto("/requests/5");
+  const say = async (reason) => {
+    await page.getByRole("button", { name: "Not needed any more" }).click();
+    await page.getByRole("dialog").getByLabel("Why?").fill(reason);
+    await page.getByRole("dialog").getByRole("button", { name: "Mark as not needed" }).click();
+  };
+  await say("The game does this.");
+  await expect(page.locator("#need")).toContainText("1 player says this is not needed any more");
+  await expect(page.locator("#need")).toBeFocused();
+  await fits(page);
+  await page.getByRole("button", { name: "Take yours back" }).click();
+  await expect(page.locator("#need")).toBeHidden();
+  await say("The game does this now.");
+  await expect(page.locator("#need")).toBeVisible();
+  await page.goto("/account/");
+  await expect(page.locator("#mine")).toBeVisible();
+  await expect(page.locator("#unneeded-panel")).toBeHidden();
+
+  await signIn(page, PLAYERS.admin, baseURL);
+  await page.goto("/account/");
+  await expect(page.locator("#unneeded li")).toContainText("The game does this now.");
+  await fits(page);
+  await page.getByRole("button", { name: "Accept: Warn me before my buffs run out" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Why?")).toHaveValue("The game does this now.");
+  await page.getByRole("dialog").getByRole("button", { name: "Mark as not needed" }).click();
+  await expect(page.locator("#no-unneeded")).toBeVisible();
+  await page.goto("/requests/5");
+  await expect(page.locator("#need")).toContainText("The game does this now.");
+  await page.getByRole("button", { name: "Open again" }).click();
+  await expect(page.locator("#need")).toBeHidden();
+});
+
+test("the admin bans a player from their comment", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.admin, baseURL);
+  await page.goto("/requests/5");
+  await expect(page.locator("#comments")).toContainText("Buy gold here");
+  await fits(page);
+  await page.locator("#comments").getByRole("button", { name: "Ban Spammer" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ban Spammer" }).click();
+  await expect(page.locator("#comments")).not.toContainText("Buy gold here");
 });
 
 test("the admin adds one found idea and drops another, and nobody else sees them", async ({ page, baseURL }) => {
@@ -144,7 +188,7 @@ test("a visitor reads more requests and earlier comments", async ({ page }) => {
   await page.goto("/");
   const more = page.getByRole("button", { name: "Show more requests" });
   await more.click();
-  await expect(page.locator("#requests tr")).toHaveCount(29);
+  await expect(page.locator("#requests tr")).toHaveCount(30);
   await expect(page.locator("#requests tr").nth(20).getByRole("link").first()).toBeFocused();
   await expect(more).toBeHidden();
   await page.getByText("New", { exact: true }).click();
@@ -171,12 +215,16 @@ test("a visitor sees only the requests for their version of the game", async ({ 
 
 test("a visitor finds the requests nobody is building", async ({ page }) => {
   await page.goto("/");
-  await expect(requestRow(page, "Mail subject")).toContainText("Example Mail1 building");
+  const row = requestRow(page, "Mail subject");
+  await expect(row.locator(".facts b")).toHaveText("1 build, 1 building");
+  await expect(row.getByRole("tooltip")).toBeHidden();
+  await row.getByRole("button", { name: "1 build" }).hover();
+  await expect(row.getByRole("tooltip")).toHaveText("Example Mail");
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
   await page.getByLabel("Game version").selectOption("Forever");
   const progress = page.getByLabel("Progress");
   await progress.selectOption("Unclaimed");
-  await expect(page.locator("#requests tr")).toHaveCount(3);
+  await expect(page.locator("#requests tr")).toHaveCount(4);
   await progress.selectOption("Being built");
   await expect(page.locator("#requests tr")).toHaveCount(1);
   await page.getByLabel("Game version").selectOption("Classic Era");
@@ -193,13 +241,6 @@ test("a vote stays on the request when the order changes", async ({ page, baseUR
   await expect(vote).toHaveAttribute("aria-pressed", "true");
   await vote.click();
   await expect(vote).toContainText("0");
-  const top = requestRow(page, "Mail subject from the item").getByRole("button");
-  for (const _ of ["press", "press again"]) {
-    const saved = page.waitForResponse((response) => response.url().endsWith("/vote"));
-    await top.click();
-    await expect(page.locator("#leader")).toContainText(`${await top.locator("b").textContent()} vote`);
-    await saved;
-  }
 });
 
 test("rows are one height and controls on a line are another, at every width", async ({ page }) => {

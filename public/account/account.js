@@ -3,7 +3,7 @@
 import { el } from "../lib/data.js";
 import { getKey } from "../lib/key.js";
 import { standingBar } from "../lib/leaders.js";
-import { api, confirmAction, day, field, openForm, plural, progressOf, requestItem, showError, versionList, webUrl } from "../lib/requests.js";
+import { api, banButton, confirmAction, day, field, openForm, plural, progressOf, requestItem, showError, versionList, webUrl } from "../lib/requests.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -36,12 +36,13 @@ function showSignedOut(text) {
   byId("mine").hidden = true;
 }
 
-function render({ me, requests, claims, builds, points, key, ideas }, { apps }) {
+function render({ me, requests, claims, builds, points, key, ideas, unneeded }, { apps }) {
   byId("name").textContent = me.name;
   byId("account").textContent = "Signed in with Discord.";
   byId("sign-out").hidden = false;
+  fill("unneeded", unneeded, unneededRow);
   fill("ideas", ideas, ideaRow);
-  byId("ideas-panel").hidden = !me.admin;
+  for (const id of ["unneeded-panel", "ideas-panel"]) byId(id).hidden = !me.admin;
   fill("requests", requests, (request) => requestItem(request, request.title, progressOf(request) || "Unclaimed", plural(request.votes, "vote")));
   fill("claims", claims, (claim) => requestItem(claim, claim.title, "", `Until ${day(claim.ends)}`));
   fill("builds", builds, (build) => requestItem(build, build.name, `For ${build.title}`, build.gone ? "Not on CurseForge" : verdict(build)));
@@ -66,33 +67,77 @@ function fill(id, items, row) {
   byId(`no-${id}`).hidden = items.length > 0;
 }
 
-// An idea that waits for the admin. Once it is settled the row goes, and the heading takes the focus.
+// Settles a `row` that waits for the admin in `list`. The row goes once the server has agreed.
+async function settle(list, row, method, path, answer) {
+  const result = await api(method, path, answer);
+  row.remove();
+  byId(`no-${list}`).hidden = byId(list).children.length > 0;
+  return result;
+}
+
+// For a button that settles a row at once. The list's heading takes the focus.
+async function settleNow(list, row, method, path, answer) {
+  showError(byId(`${list}-error`), "");
+  try {
+    await settle(list, row, method, path, answer);
+    byId(`${list}-title`).focus();
+  } catch (failure) {
+    showError(byId(`${list}-error`), failure.message);
+  }
+}
+
+function rowButton(text, title, onclick) {
+  return el("button", { class: "button-quiet", type: "button", "aria-label": `${text}: ${title}`, text, onclick });
+}
+
+// A request that players say is not needed any more. The admin can change the reason and link before everybody sees them.
+function unneededRow({ request, title, said, last, reasons }) {
+  const accept = () => {
+    const reason = el("input", { type: "text", id: "reason", required: true, minlength: 3, maxlength: 200, autocomplete: "off", value: reasons[0].reason });
+    const link = el("input", { type: "url", id: "link", maxlength: 500, autocomplete: "off", value: reasons[0].link ?? "" });
+    openForm("Mark as not needed", [field("Why?", reason), field("Link to more about it (optional)", link)], "Mark as not needed", async () => {
+      await settle("unneeded", row, "PUT", `/api/requests/${request}/unneeded`, { reason: reason.value, link: link.value });
+      return () => byId("unneeded-title").focus();
+    });
+  };
+  const dismiss = () => settleNow("unneeded", row, "POST", `/api/requests/${request}/kept`, { last });
+  const row = el(
+    "li",
+    {},
+    el("h3", {}, el("a", { href: `/requests/${request}`, text: title })),
+    el("p", { class: "dim", text: `${plural(said, "player")} ${said === 1 ? "says" : "say"} so` }),
+    ...reasons.map((reason) =>
+      el(
+        "p",
+        { class: "comment-head" },
+        el("b", { text: reason.user }),
+        el("span", { text: reason.reason }),
+        reason.link && el("a", { href: webUrl(reason.link)?.href, text: reason.link }),
+        el(
+          "span",
+          { class: "item-actions" },
+          banButton(reason, () => location.reload()),
+        ),
+      ),
+    ),
+    el("div", { class: "actions" }, rowButton("Accept", title, accept), rowButton("Dismiss", title, dismiss)),
+  );
+  return row;
+}
+
+// An idea that waits for the admin.
 function ideaRow(idea) {
   const { id, title, body, versions, near, source } = idea;
-  const settle = async (method, answer) => {
-    const added = await api(method, `/api/ideas/${id}`, answer);
-    row.remove();
-    byId("no-ideas").hidden = byId("ideas").children.length > 0;
-    return added;
-  };
+  const path = `/api/ideas/${id}`;
   const add = () => {
     const name = el("input", { type: "text", id: "idea-title", required: true, minlength: 4, maxlength: 90, value: title });
     const details = el("textarea", { id: "idea-details", maxlength: 3000, text: body });
     openForm("Add this idea to the board", [field("What should the addon do?", name), field("Details", details)], "Add it", async () => {
-      const added = await settle("POST", { title: name.value, body: details.value });
+      const added = await settle("ideas", row, "POST", path, { title: name.value, body: details.value });
       return () => location.assign(`/requests/${added.id}`);
     });
   };
-  const drop = async () => {
-    showError(byId("ideas-error"), "");
-    try {
-      await settle("DELETE");
-      byId("ideas-title").focus();
-    } catch (failure) {
-      showError(byId("ideas-error"), failure.message);
-    }
-  };
-  const button = (text, onclick) => el("button", { class: "button-quiet", type: "button", "aria-label": `${text}: ${title}`, text, onclick });
+  const drop = () => settleNow("ideas", row, "DELETE", path);
   const row = el(
     "li",
     {},
@@ -106,7 +151,7 @@ function ideaRow(idea) {
         "These come close: ",
         near.map(({ name, url }, index) => [index > 0 && ", ", el("a", { href: webUrl(url)?.href, text: name })]),
       ),
-    el("div", { class: "actions" }, button("Add", add), button("Drop", drop)),
+    el("div", { class: "actions" }, rowButton("Add", title, add), rowButton("Drop", title, drop)),
   );
   return row;
 }
