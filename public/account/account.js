@@ -20,10 +20,12 @@ try {
   if (account.me) render(account);
   else showSignedOut("Sign in to request addons, vote and add your builds. The site gets your Discord name and id, nothing else.");
 } catch (failure) {
+  byId("account").textContent = "";
   showError(byId("account-error"), failure.message);
 }
 
 function showSignedOut(text) {
+  byId("name").textContent = "Account";
   byId("account").textContent = text;
   byId("sign-in").hidden = false;
   byId("sign-out").hidden = true;
@@ -31,7 +33,8 @@ function showSignedOut(text) {
 }
 
 function render({ me, requests, claims, builds, points, key }) {
-  byId("account").textContent = `Signed in with Discord as ${me.name}.`;
+  byId("name").textContent = me.name;
+  byId("account").textContent = "Signed in with Discord.";
   byId("sign-out").hidden = false;
   fill("requests", requests, (request) => requestItem(request, request.title, progressOf(request) || "Unclaimed", plural(request.votes, "vote")));
   fill("claims", claims, (claim) => requestItem(claim, claim.title, "", `Until ${day(claim.ends)}`));

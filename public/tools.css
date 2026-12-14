@@ -419,6 +419,8 @@ textarea {
 /* Leaderboard */
 
 .lead-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; margin-bottom: 18px; }
+.lead-head > div { min-width: 0; }
+.lead-head h1 { overflow-wrap: anywhere; }
 .lead-head p { max-width: 70ch; margin-top: 6px; color: var(--dim); }
 .lead { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .lead table { table-layout: fixed; }
