@@ -39,6 +39,10 @@ test("colours are named once, in :root", () => {
   assert.deepEqual(rules.match(/#[0-9a-f]{3,8}\b(?=[^{}]*\})|rgba?\(|hsla?\(/gi) ?? [], []);
 });
 
+test("corners are square", () => {
+  assert.deepEqual(css.match(/border-radius:(?! 0;)[^;]*/g) ?? [], []);
+});
+
 test("the stylesheet uses the two brand faces and files that exist", () => {
   const faces = [...css.matchAll(/@font-face\s*\{[^}]*?font-family:\s*"([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual([...new Set(faces)].sort(), ["Alegreya Sans", "Grenze"]);

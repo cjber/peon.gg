@@ -45,7 +45,8 @@ Each line is what to do, then the generated default it replaces.
    blocks.
 4. Show the form and the real requests in the first screen. Replaces a centred headline with two
    buttons.
-5. Keep surfaces flat. Shade belongs to the village. Replaces glows, blur and gradient text.
+5. Keep surfaces flat and corners square. Shade belongs to the village. Replaces glows, blur, gradient
+   text and rounded boxes, whose thin light edges look jagged on an ordinary screen.
 6. Set labels in sentence case. Replaces spaced capitals and a short label above a heading.
 7. Show the game's own icon for anything the game gives one. Replaces icon sets and emoji.
 8. Number only what happens in order.

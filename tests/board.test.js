@@ -144,6 +144,7 @@ test("a request keeps the player's own words and starts with their vote", async 
       votes: 1,
       builds: 0,
       builders: 0,
+      build: null,
       voted: 1,
     },
   );
@@ -475,6 +476,8 @@ test("a player has one pick per request and may tick each rating", async () => {
   await call(ANN, "PUT", `/api/builds/${two.id}/marks/looks`);
   assert.equal((await call(ANN, "PUT", `/api/builds/${two.id}/marks/nonsense`)).status, 404);
   const [top, other] = await read();
+  const [listed] = (await call(ANN, "GET", "/api/board")).requests;
+  assert.deepEqual([listed.build, listed.builds], [top.name, 2], "the list names the build that the page puts first");
   assert.deepEqual([top.id, top.picks, top.picked, top.looks, top.my_looks, top.works], [two.id, 1, 1, 1, 1, 0]);
   assert.equal(other.picks, 0);
 });

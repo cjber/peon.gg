@@ -81,11 +81,11 @@ function renderColumn(leaders) {
   byId("best-addons-panel").hidden = best.length === 0;
 }
 
-// The house being built is the request somebody claimed last, or the top one while nobody has claimed any.
+// The house being built is the request somebody claimed last, or the top one without a build while nobody has claimed any.
 function villageBoard({ requests, claims, builds }) {
   const href = (id) => `/requests/${id}`;
   const [claim] = claims;
-  const [top] = requests;
+  const top = requests.find(({ build }) => !build);
   const once = (list) => list.filter(({ name }, index) => list.findIndex((other) => other.name === name) === index);
   return {
     site: claim
@@ -104,12 +104,13 @@ function renderLeader() {
   bar.hidden = !request;
   if (bar.hidden) return;
   const builders = claims.filter((claim) => claim.request === request.id).map(({ user }) => user);
-  const count = plural(request.votes, "vote") + (request.builds ? `, ${plural(request.builds, "build")} to try` : "");
+  const count =
+    plural(request.votes, "vote") + (request.build ? `, ${request.build}${request.builds > 1 ? ` and ${request.builds - 1} more` : ""} to try` : "");
   const names = new Intl.ListFormat("en-GB").format(builders);
   bar.replaceChildren(
     el("h2", {}, requestLink(request.id, request.title)),
     el("span", { text: count }),
-    el("span", { text: builders.length ? `${names} ${builders.length === 1 ? "is" : "are"} building it` : request.builds ? "" : "Needs a builder" }),
+    el("span", { text: builders.length ? `${names} ${builders.length === 1 ? "is" : "are"} building it` : request.build ? "" : "Needs a builder" }),
   );
 }
 
@@ -180,8 +181,11 @@ function renderRequests() {
 }
 
 function requestRow(request) {
-  const { id, title, body, icon, source, created, versions } = request;
-  const status = progressOf(request);
+  const { id, title, body, icon, source, created, versions, build, builds, builders, closed } = request;
+  // The best build by name, then how many others there are and who is still building.
+  const named = build && !closed;
+  const status = named ? build : progressOf(request);
+  const more = named ? [builds > 1 && `+${builds - 1}`, builders && `${builders} building`].filter(Boolean).join(", ") : "";
   const text = el("span", {}, requestLink(id, title, "ask line"), body && el("small", { class: "line", text: body }));
   return el(
     "tr",
@@ -197,6 +201,7 @@ function requestRow(request) {
         { class: "facts" },
         versions.map((id) => versionIcon(id, VERSIONS.get(id).name)),
         el("b", { class: status ? "line" : "line unclaimed", title: status, text: status || "Unclaimed" }),
+        more && el("span", { class: "more", text: more }),
       ),
     ),
   );
