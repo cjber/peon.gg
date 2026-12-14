@@ -2,9 +2,14 @@
 // a request can wear. Then fails when a game in public/lib/versions.js has a version type newer than the newest there,
 // since CurseForge numbers version types in the order it adds them.
 //
-//   CURSEFORGE_API_KEY=... node scripts/update-games.js
+//   CURSEFORGE_API_KEY=... node scripts/update-games.js [--check]
+//
+// --check writes nothing, and fails when games.js is out of date too.
 import { writeFileSync } from "node:fs";
+import { GAMES } from "../public/lib/games.js";
 import { VERSIONS } from "../public/lib/versions.js";
+
+const check = process.argv.includes("--check");
 
 const API = "https://api.curseforge.com/v1";
 const key = process.env.CURSEFORGE_API_KEY;
@@ -46,10 +51,14 @@ for (const game of (await call("/games?pageSize=50")).toSorted((a, b) => a.id - 
   });
 }
 
+const wrong = [];
 const lines = games.map(({ id, ...game }) => `  [${id}, ${JSON.stringify(game)}],`);
-writeFileSync(
-  new URL("../public/lib/games.js", import.meta.url),
-  `// Written by scripts/update-games.js from the CurseForge Core API; run it again rather than editing this file. Each game by its
+if (check && JSON.stringify(games.map(({ id, ...game }) => [id, game])) !== JSON.stringify([...GAMES]))
+  wrong.push("public/lib/games.js is out of date: run scripts/update-games.js");
+if (!check)
+  writeFileSync(
+    new URL("../public/lib/games.js", import.meta.url),
+    `// Written by scripts/update-games.js from the CurseForge Core API; run it again rather than editing this file. Each game by its
 // CurseForge id: \`word\` is what its players call what they ask for ("addon" or "mod"), \`cover\` its art, and \`icons\` the category
 // icons a request for it can wear, as [category id, name, address]. World of Warcraft's requests wear the game's own icons instead,
 // from icon-choices.js.
@@ -59,11 +68,13 @@ ${lines.join("\n")}
 
 /** A game by the slug in its CurseForge links, such as "minecraft". */
 export const gameBySlug = (slug) => [...GAMES].find(([, game]) => game.slug === slug)?.[0];
+
+/** Words with "a" or "an" before them: "an addon", "a Minecraft mod". */
+export const aWord = (words) => \`\${/^[aeiou]/i.test(words) ? "an" : "a"} \${words}\`;
 `,
-);
+  );
 console.log(`${games.length} games`);
 
-const wrong = [];
 for (const game of new Set([...VERSIONS.values()].map((version) => version.game))) {
   const newest = Math.max(...[...VERSIONS.values()].filter((version) => version.game === game).map(({ curseforge }) => curseforge));
   for (const type of await call(`/games/${game}/version-types`)) {

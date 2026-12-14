@@ -868,3 +868,6 @@ export const GAMES = new Map([
 
 /** A game by the slug in its CurseForge links, such as "minecraft". */
 export const gameBySlug = (slug) => [...GAMES].find(([, game]) => game.slug === slug)?.[0];
+
+/** Words with "a" or "an" before them: "an addon", "a Minecraft mod". */
+export const aWord = (words) => `${/^[aeiou]/i.test(words) ? "an" : "a"} ${words}`;

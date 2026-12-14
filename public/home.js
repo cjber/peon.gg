@@ -1,7 +1,7 @@
 // The home page: the village, or one game's cover, the form to ask for an addon or mod, and the board of requests.
 
 import { el, slot } from "./lib/data.js";
-import { GAMES, gameBySlug } from "./lib/games.js";
+import { aWord, GAMES, gameBySlug } from "./lib/games.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
 import { month, placed } from "./lib/leaders.js";
 import { api, askedBy, day, latestWork, plural, progressOf, showError, signInUrl, versionIcon, voteButton, webUrl } from "./lib/requests.js";
@@ -13,7 +13,6 @@ const DRAFT = "request-draft";
 const QUESTIONS = { now: "What happens now", want: "What it should do", close: (word) => `${word[0].toUpperCase()}${word.slice(1)}s that come close` };
 // The games by name, for the pickers.
 const BY_NAME = [...GAMES].toSorted(([, a], [, b]) => a.name.localeCompare(b.name));
-const aWord = (word) => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
 const byId = (id) => document.getElementById(id);
 const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className, title: text, text });

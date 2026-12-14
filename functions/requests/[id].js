@@ -5,7 +5,7 @@
 import { report } from "../../lib/alerts.js";
 import { Refusal, visibleRequest } from "../../lib/board.js";
 import { requestMarkdown, wantsMarkdown } from "../../lib/board-markdown.js";
-import { GAMES } from "../../public/lib/games.js";
+import { aWord, GAMES } from "../../public/lib/games.js";
 import { VERSIONS } from "../../public/lib/versions.js";
 
 const versionHtml = (id) => {
@@ -31,11 +31,11 @@ export async function onRequestGet(context) {
   }
   const { game, title, body, versions } = found;
   const { name: gameName, word } = GAMES.get(game);
-  const aWord = `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+  const anItem = aWord(word);
   const url = new URL(`/requests/${id}`, request.url).href;
   const set = (value) => ({ element: (element) => void element.setAttribute("content", value) });
   const html = new HTMLRewriter()
-    .on("title", { element: (element) => void element.setInnerContent(`${title}, ${aWord} request on peon.gg`) })
+    .on("title", { element: (element) => void element.setInnerContent(`${title}, ${anItem} request on peon.gg`) })
     .on('meta[name="description"], meta[property="og:description"]', set(body.slice(0, 155) || `A ${gameName} ${word} request.`))
     .on('meta[property="og:title"]', set(title))
     .on('meta[property="og:url"]', set(url))
@@ -50,7 +50,7 @@ export async function onRequestGet(context) {
       element: (element) =>
         void element.setInnerContent(`For ${gameName}${versions.length ? `: ${versions.map(versionHtml).join(", ")}` : ""}`, { html: true }),
     })
-    .on('label[for="build-url"]', { element: (element) => void element.setInnerContent(`Know ${aWord} that does this?`) })
+    .on('label[for="build-url"]', { element: (element) => void element.setInnerContent(`Know ${anItem} that does this?`) })
     .on("#build-form button", { element: (element) => void element.setInnerContent(`Add this ${word}`) })
     .on("#build-rules", {
       element: (element) =>
@@ -60,7 +60,7 @@ export async function onRequestGet(context) {
     })
     .on("#build-sign-in", {
       element: (element) =>
-        void element.setInnerContent(`Know ${aWord} that does this? <a href="/api/login">Sign in with Discord</a> to add it.`, { html: true }),
+        void element.setInnerContent(`Know ${anItem} that does this? <a href="/api/login">Sign in with Discord</a> to add it.`, { html: true }),
     })
     .on("#request-body", { element: (element) => void element.setInnerContent(body) })
     .transform(await page("/requests/"));

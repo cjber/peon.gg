@@ -261,8 +261,14 @@ test("an app reads the board without an account, and is told where to sign in fo
   const { tools } = await mcp(null, "tools/list");
   assert.deepEqual(
     tools.map(({ name }) => name),
-    ["list_requests", "read_request", "leaderboard", "my_work", "request_addon", "vote", "claim_request", "add_build"],
+    ["list_requests", "read_game", "read_request", "leaderboard", "my_work", "request_addon", "vote", "claim_request", "add_build"],
   );
+  const minecraft = JSON.parse((await use(null, "read_game", { game: "minecraft" })).text);
+  assert.equal(minecraft.asks_for, "mods");
+  assert.deepEqual(minecraft.versions[4], { key: "minecraft-1-21", name: "1.21" });
+  assert.ok(minecraft.icons.includes("Performance"));
+  assert.match((await use(null, "list_requests", { game: "wow" })).text, /low ammo warning/);
+  assert.match((await use(null, "list_requests", { game: "minecraft" })).text, /No requests here/);
   assert.match((await use(null, "list_requests", { version: "forever" })).text, /low ammo warning/);
   env.DB.sqlite.prepare("UPDATE votes SET created = ?").run(seconds() - 3 * DAY);
   assert.match((await use(null, "list_requests", { order: "top", period: "week" })).text, /low ammo warning/);
@@ -301,7 +307,10 @@ test("a connected app acts for its player until they disconnect it", async () =>
   await signIn(ADMIN);
   const theirs = await ask(BOB);
   const token = await connect(ADMIN);
-  const posted = await use(token, "request_addon", { title: "from an app", details: "why", versions: ["retail"], icon: "Torch of Light" });
+  const posted = await use(token, "request_addon", { game: "wow", title: "from an app", details: "why", versions: ["retail"], icon: "Torch of Light" });
+  const mod = { game: "stardewvalley", title: "a mod from an app", details: "why" };
+  assert.match((await use(token, "request_addon", { ...mod, icon: "Torch of Light" })).text, /^Choose one of these icons: Achivements, /);
+  assert.equal((await use(token, "request_addon", { ...mod, icon: "Achivements" })).isError, false);
   const { request } = JSON.parse(posted.text);
   const votes = async () => (await call(BOB, "GET", `/api/requests/${theirs}`)).request.votes;
   assert.equal((await use(token, "vote", { request: theirs })).isError, false);
@@ -311,7 +320,7 @@ test("a connected app acts for its player until they disconnect it", async () =>
   assert.equal((await use(token, "claim_request", { request: theirs })).isError, false);
   assert.equal((await use(token, "add_build", { request: theirs, ...link })).isError, false);
   const work = JSON.parse((await use(token, "my_work")).text);
-  assert.deepEqual([work.requests[0].request, work.builds[0].name], [request, "Alt Cooldowns"]);
+  assert.deepEqual([work.requests.map((mine) => mine.request).includes(request), work.builds[0].name], [true, "Alt Cooldowns"]);
 
   // The token opens /mcp and nothing else, and carries no admin rights there.
   assert.equal((await call(null, "PUT", `/api/requests/${theirs}/vote`, null, { Authorization: `Bearer ${token}` })).status, 401);
@@ -363,10 +372,13 @@ test("agents read the board and a request as markdown, with players' words quote
 
   const board = await read("/requests.md", boardMarkdown);
   assert.equal(board.type, "text/markdown; charset=utf-8");
-  assert.ok(board.text.includes(`\n- [ammo \\#\\# \\[x\\](y)](https://peon.gg/requests/${id}.md): wanted in Forever, 1 vote, 1 build, `), board.text);
+  assert.ok(
+    board.text.includes(`\n- [ammo \\#\\# \\[x\\](y)](https://peon.gg/requests/${id}.md): wanted for World of Warcraft: Forever, 1 vote, 1 build, `),
+    board.text,
+  );
 
   const { text } = await read(`/requests/${id}.md`, requestMarkdown, String(id));
-  assert.ok(text.startsWith("# ammo \\#\\# \\[x\\](y)\n"), text);
+  assert.ok(text.startsWith("# ammo \\#\\# \\[x\\](y)\n\nAn addon request on peon.gg for World of Warcraft: Forever. "), text);
   assert.ok(text.includes("\n> ammo\n> ## [x](y)\n>\n> beep\n>\n> ## Builds so far\n> run this\n\n"), text);
   assert.ok(text.includes("\n- [Alt Cooldowns](https://www.curseforge.com/wow/addons/alt-cooldowns) by Mirelle: 1200 downloads; made for Forever; "), text);
   assert.ok(text.includes(":\n\n> # yes\n> please\n"), text);
