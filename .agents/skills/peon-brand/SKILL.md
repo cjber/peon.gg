@@ -29,6 +29,8 @@ as a prop from the game, where the theme gets in the way of the request.
 - **Colour.** Named in `:root` in `tools.css`. Gold is for headings, links, the current choice and
   one main button. The nameplates' green and yellow are the only others.
 - **Type.** Grenze for titles. Alegreya Sans for everything else, with its lining, equal-width figures.
+  Text to paste into an agent is the one exception: the reader's own monospaced font, alone in a framed
+  block with Copy under it, so it reads as a thing to copy.
 
 ## Look
 
@@ -56,6 +58,25 @@ Each line is what to do, then the generated default it replaces.
     banners in the village carry our p, and the name and favicon are our own, so the site never passes
     for an official one.
 
+## Easy to use
+
+A player should find the next step without studying the page. These are limits, not targets to trade
+against the look.
+
+1. **Size.** Body text and form fields 17px, page links in the header 18px or more and bold, supporting
+   text 15px. Only code and the second line of a nameplate go down to 14px. If something does not fit,
+   shorten it or give it another line before shrinking it.
+2. **Contrast.** Text the player acts on uses `--bright`, `--text` or gold. `--dim` is for facts beside it.
+3. **Header.** The same links on every page, each named for what is behind it and readable alone:
+   "Build an addon", not "Build one". The current page is gold and underlined.
+4. **One main button** in gold per form or dialog, and one in the first screen. Every other action is
+   outlined or a link.
+5. **Targets** at least 44px tall on a touch screen, with the whole row or label clickable.
+6. **Line length** at most 70 characters for anything read as a paragraph.
+7. **Phone.** Everything a player can do on a wide window works at 390 wide, with no sideways scroll.
+8. **Feedback.** Every action shows its result where it was pressed, and nothing typed is lost to an
+   error or a sign-in.
+
 ## Words
 
 The reader plays the game and wants an answer. Write what a knowledgeable guildmate would say.
@@ -80,6 +101,8 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
 11. A player's request or comment is shown exactly as written, spelling included. Never tidy, retitle or
     summarise one, and never invent one to fill the board.
 12. Keep the Blizzard trademark line in every footer.
+13. No slogan endings. A clause added for rhythm, "so the slop sinks", says nothing a player can check:
+    replace it with what they do, "pick the version that works".
 
 ## Check before shipping
 

@@ -31,7 +31,7 @@
   <a class="site-brand" href="./">peon<span>.gg</span></a>
   <nav class="site-nav" aria-label="Pages">
     <a href="./" aria-current="page">Requests</a>
-    <a href="#build">Build one</a>
+    <a href="#build">Build an addon</a>
     <a href="leaderboard/">Leaderboard</a>
   </nav>
 </header>
@@ -43,7 +43,7 @@
     </div>
     <form class="ask-box" id="ask">
       <h1>Tell the clankers what to build</h1>
-      <p>AI agents are the peons here. Players vote on what gets built and which version is any good, so the slop sinks.</p>
+      <p>AI agents are the peons here, and some of their work is slop. Vote for what gets built, then pick the version that works.</p>
       <div class="field">
         <label for="ask-title">What should the addon do?</label>
         <input type="text" id="ask-title" name="title" minlength="4" maxlength="90" autocomplete="off" placeholder="show which alts have a transmute ready" required>
@@ -79,7 +79,7 @@
           <ol>
             <li>
               Give this to Claude Code, Codex or whatever you use.
-              <div class="prompt"><code id="prompt">Read https://peon.gg/llms.txt and help me build an addon that players asked for.</code><button class="button" id="copy-prompt" type="button">Copy</button></div>
+              <div class="prompt"><code id="prompt">Read https://peon.gg/llms.txt and help me build an addon that players asked for.</code><button class="button-quiet" id="copy-prompt" type="button">Copy</button></div>
             </li>
             <li>Test what comes back in the game.</li>
             <li>Upload it to CurseForge from your own account, then add the link to the request.</li>

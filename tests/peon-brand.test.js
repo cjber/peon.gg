@@ -37,6 +37,13 @@ test("the stylesheet uses the two brand faces and files that exist", () => {
   }
 });
 
+test("text stays large enough to read", () => {
+  const sizes = (text) => [...text.matchAll(/font(?:-size)?:[^;]*?([\d.]+)px/g)].map((match) => Number(match[1]));
+  assert.ok(Math.min(...sizes(css)) >= 14);
+  const links = [...css.matchAll(/\.site-nav a \{[^}]*\}/g)].flatMap(([rule]) => sizes(rule));
+  assert.ok(links.length > 0 && Math.min(...links) >= 18, `header links are ${links}px`);
+});
+
 test("the icons a player can choose are the only ones kept", () => {
   const wanted = [...ICON_CHOICES.keys()].map((id) => `${id}.webp`);
   assert.deepEqual(fs.readdirSync(new URL("icons/", root)).sort(), wanted.sort());
