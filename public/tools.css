@@ -291,6 +291,7 @@ td:last-child { padding-right: 16px; }
    house being built stays in the middle of the room beside the form. */
 .village { position: absolute; right: min(0px, max(50vw - 762px, 100vw - 1354px)); bottom: 0; width: max(100%, calc(var(--yard) * 2.88)); aspect-ratio: 2.88; }
 .village img { display: block; width: 100%; height: 100%; }
+.village img.cover { object-fit: cover; }
 .orc { position: absolute; background-repeat: no-repeat; pointer-events: none; }
 /* Lettered like the names over heads and quests in the game. */
 .nameplate {
@@ -371,12 +372,18 @@ textarea {
 .points li:last-child { border-bottom: 0; }
 .points li > b { color: var(--gold); }
 .points .rep { grid-column: 1 / -1; }
-.filters { display: flex; gap: 8px 14px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .filters select { width: auto; }
+/* The longest game names would make the list of games wider than the panel. */
+#game { max-width: 150px; }
+/* A game's page has one list more, so the time and the order always take a second line and nothing moves when the time shows. */
+.filters:has(#version:not([hidden]))::before { content: ""; flex-basis: 100%; order: 1; }
+.filters:has(#version:not([hidden])) :is(#period, #order) { order: 2; }
+.filters:has(#version:not([hidden])) #order { margin-left: auto; }
 .panel-head > #search { flex: 1 0 100%; }
 /* Beside the heading there is no room for every filter, so they have a line of their own before one more shows. */
 .panel-head:has(.filters) { container-type: inline-size; }
-@container (max-width: 735px) {
+@container (max-width: 900px) {
   .filters { flex: 1 0 100%; }
   #order { margin-left: auto; }
 }
@@ -431,6 +438,7 @@ textarea {
 .row-builds small { color: var(--dim); font-size: 15px; }
 .row-builds a + small { margin-left: 10px; }
 .facts .unclaimed { color: var(--dim); font-weight: 400; }
+.facts .game-name, .facts .version-name { overflow: hidden; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
 .show-more { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 700; }
 .show-more:hover { background: var(--raise); }
 :is(.latest, .addons, .comments, .builders, .builds) > li { border-bottom: 1px solid var(--row); }
@@ -614,9 +622,12 @@ code { font: 14px/1.6 ui-monospace, monospace; }
 
 @media (max-width: 700px) {
   .filters { display: grid; flex: 1 0 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #game { max-width: none; }
+  .filters::before { display: none; }
   .filters select { width: 100%; padding: 0 26px 0 9px; background-position: right 14px center, right 9px center; }
   #order { grid-column: span 2; width: 100%; }
   #period:not([hidden]) + #order { grid-column: auto; }
+  #game:has(+ #version:not([hidden])) { grid-column: span 2; }
   #order label { flex: 1; justify-content: center; padding: 0 4px; }
   .site-head { display: block; height: auto; padding: 0; }
   .site-brand { display: block; padding: 11px 16px 5px; }

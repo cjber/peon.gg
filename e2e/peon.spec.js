@@ -81,7 +81,7 @@ test("a player posts a request and keeps it after a reload", async ({ page, base
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Low ammo warning");
   await expect(page.locator("#request-body")).toHaveText("What happens now: I run out in the middle of a dungeon. What it should do: A warning at 200 arrows.");
-  await expect(page.locator("#request-versions")).toHaveText(/^Wanted in\s+Forever,\s+Classic Era$/);
+  await expect(page.locator("#request-versions")).toHaveText(/^For World of Warcraft:\s+Forever,\s+Classic Era$/);
   await expect(page.locator("#vote")).toContainText("1");
   await page.getByRole("button", { name: "Remove this request" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
@@ -185,7 +185,7 @@ test("the admin adds one found idea and drops another, and nobody else sees them
 });
 
 test("a visitor reads more requests and earlier comments", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?game=wow");
   const more = page.getByRole("button", { name: "Show more requests" });
   await more.click();
   await expect(page.locator("#requests tr")).toHaveCount(30);
@@ -204,7 +204,7 @@ test("a visitor reads more requests and earlier comments", async ({ page }) => {
 });
 
 test("a visitor sees only the requests for their version of the game", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?game=wow");
   await page.getByLabel("Game version").selectOption("Retail");
   await expect(page.locator("#requests tr")).toHaveCount(1);
   await expect(requestRow(page, "Mail subject").getByRole("img", { name: "Forever" })).toBeVisible();
@@ -213,8 +213,28 @@ test("a visitor sees only the requests for their version of the game", async ({ 
   await expect(page.locator("#no-requests")).toHaveText("Nobody has asked for a Classic Era addon yet.");
 });
 
-test("a visitor finds the requests nobody is building", async ({ page }) => {
+test("a game's page has its cover, its requests and a form for its mods", async ({ page }) => {
   await page.goto("/");
+  await expect(requestRow(page, "Sort my chests")).toContainText("Minecraft");
+  await expect(page.getByLabel("Game version")).toBeHidden();
+  await page.getByLabel("Game", { exact: true }).selectOption("Minecraft");
+  await expect(page).toHaveURL("/?game=minecraft");
+  await expect(page.getByRole("img", { name: "Minecraft cover art" })).toBeVisible();
+  await expect(page.locator("#requests tr")).toHaveCount(1);
+  await expect(requestRow(page, "Sort my chests")).toContainText("1.21");
+  await page.getByLabel("Game version").selectOption("26.4");
+  await expect(page.locator("#no-requests")).toHaveText("Nobody has asked for a 26.4 mod yet.");
+  await page.locator("#ask [name=title]").fill("Show my coordinates");
+  await page.locator("#ask button").click();
+  await expect(page.locator("#post-heading")).toHaveText("Request a mod");
+  await expect(page.getByLabel("Which game is it for?")).toHaveValue("432");
+  await expect(page.getByRole("checkbox", { name: "26.4" })).toBeChecked();
+  await page.getByLabel("Which game is it for?").selectOption("Stardew Valley");
+  await expect(page.locator("#versions-field")).toBeHidden();
+});
+
+test("a visitor finds the requests nobody is building", async ({ page }) => {
+  await page.goto("/?game=wow");
   const row = requestRow(page, "Mail subject");
   await expect(row.getByRole("button", { name: "1 build, 1 building for Mail subject" })).toBeVisible();
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
@@ -281,6 +301,14 @@ test("the top requests can be those voted for since a chosen time", async ({ pag
     expect((await page.locator("table.requests").boundingBox()).y, `the top of the list at ${width}`).toBe(list.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(width);
   }
+  await page.goto("/?game=wow");
+  for (const width of [1440, 1100, 768, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.getByText("Hot", { exact: true }).click();
+    const list = await page.locator("table.requests").boundingBox();
+    await page.getByText("Top", { exact: true }).click();
+    expect((await page.locator("table.requests").boundingBox()).y, `the top of a game's list at ${width}`).toBe(list.y);
+  }
   await period.selectOption("This week");
   await expect(rows).toHaveCount(1);
   await page.getByText("New", { exact: true }).click();
@@ -298,7 +326,7 @@ test("a press on a request shows its builds, and its links still open", async ({
   await expect(builds).toContainText("1 pick · 12,840 downloads");
   await expect(button).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Show more requests" }).click();
-  await expect(page.locator("#requests tr")).toHaveCount(31);
+  await expect(page.locator("#requests tr")).toHaveCount(32);
   await expect(build).toBeVisible();
   await button.press("Enter");
   await expect(builds).toHaveCount(0);
@@ -359,7 +387,7 @@ test("a vote stays on the request when the order changes", async ({ page, baseUR
 });
 
 test("rows are one height and controls on a line are another, at every width", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?game=wow");
   await expect(page.locator("#requests tr")).toHaveCount(20);
   await page
     .locator("#requests .version")
@@ -373,7 +401,7 @@ test("rows are one height and controls on a line are another, at every width", a
     await expect(page.getByText("Unclaimed", { exact: true }).last(), `the progress at ${width}`).toBeVisible();
     const title = await requestRow(page, "Show which of my alts").locator(".ask").boundingBox();
     expect(title.width, `the title at ${width}`).toBeGreaterThan(150);
-    expect((await boxes("#version, #progress, #order, #ask input, #ask button")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40]);
+    expect((await boxes("#game, #version, #progress, #order, #ask input, #ask button")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40, 40]);
     const [version, progress] = await boxes("#version, #progress");
     expect(version.top, `the lists side by side at ${width}`).toBe(progress.top);
   }

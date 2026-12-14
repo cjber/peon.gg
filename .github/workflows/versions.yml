@@ -1,4 +1,4 @@
-name: Game versions
+name: Games and versions
 
 on:
   schedule:
@@ -23,6 +23,10 @@ jobs:
       - run: node scripts/check-versions.js
         env:
           GH_TOKEN: ${{ github.token }}
+      - if: ${{ !cancelled() }}
+        run: node scripts/update-games.js --check
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
 
   report:
     needs: check
@@ -34,7 +38,7 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TITLE: The game versions on peon.gg are out of date
+      TITLE: The games and versions on peon.gg are out of date
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,6 +46,6 @@ jobs:
           persist-credentials: false
       - if: needs.check.result != 'success'
         run: |
-          scripts/alert-issue.sh failed "scripts/check-versions.js found a version of World of Warcraft that public/lib/versions.js does not have, or one that moved to another expansion. The run's log names it. Compare with Wowhead's version menu and CurseForge's version types, then change the list."
+          scripts/alert-issue.sh failed "scripts/check-versions.js found a version of World of Warcraft that public/lib/versions.js does not have, or one that moved to another expansion, or scripts/update-games.js found a game's new version on CurseForge, or a change in its games, cover art or icons. The run's log names it. Change public/lib/versions.js, or run scripts/update-games.js with CURSEFORGE_API_KEY set, and commit what it writes."
       - if: needs.check.result == 'success'
         run: scripts/alert-issue.sh passed

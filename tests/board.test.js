@@ -39,18 +39,22 @@ const NEW = { id: idAged(3), name: "New" };
 const ADMIN = { id: idAged(900, 3), name: "Admin" };
 
 const file = (version, fileDate) => ({ fileDate, sortableGameVersions: [{ gameVersionTypeId: version }] });
-const addon = (over = {}) => ({
-  id: 77,
-  slug: "alt-cooldowns",
-  name: "Alt Cooldowns",
-  isAvailable: true,
-  links: { websiteUrl: "https://www.curseforge.com/wow/addons/alt-cooldowns" },
-  authors: [{ name: "Mirelle" }],
-  downloadCount: 1200,
-  screenshots: [{ url: "https://media.forgecdn.net/a.png" }],
-  latestFiles: [file(88568, "2026-12-01T00:00:00Z")],
-  ...over,
-});
+const CLASSES = { 1: "wow/addons", 669: "stardewvalley/mods" };
+const addon = (over = {}) => {
+  const mod = {
+    id: 77,
+    gameId: 1,
+    slug: "alt-cooldowns",
+    name: "Alt Cooldowns",
+    isAvailable: true,
+    authors: [{ name: "Mirelle" }],
+    downloadCount: 1200,
+    screenshots: [{ url: "https://media.forgecdn.net/a.png" }],
+    latestFiles: [file(88568, "2026-12-01T00:00:00Z")],
+    ...over,
+  };
+  return { links: { websiteUrl: `https://www.curseforge.com/${CLASSES[mod.gameId]}/${mod.slug}` }, ...mod };
+};
 
 const realFetch = globalThis.fetch;
 let env;
@@ -134,6 +138,7 @@ test("a request keeps the player's own words and starts with their vote", async 
     { ...requests[0], created: 0 },
     {
       id,
+      game: 1,
       title: title.trim(),
       body: "sick of it",
       icon: 132873,
@@ -149,6 +154,45 @@ test("a request keeps the player's own words and starts with their vote", async 
       voted: 1,
     },
   );
+});
+
+test("a request can be for any game on CurseForge, with its own icons, versions and links", async () => {
+  // Stardew Valley has no choice of version, so any file counts; Minecraft has versions, and an icon from its categories.
+  const stardew = await call(ANN, "POST", "/api/requests", asked({ game: 669, icon: 4644, versions: [] }));
+  assert.equal(stardew.status, 201);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 669, icon: 132382, versions: [] }))).status, 400);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 669, icon: 4644 }))).status, 400);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 432, icon: 6814, versions: [] }))).status, 400);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 432, icon: 6814, versions: ["minecraft-1-21"] }))).status, 201);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 5, icon: 6814, versions: [] }))).status, 400);
+  const wow = await ask(BOB);
+
+  const games = async (query) => (await call(null, "GET", `/api/requests?${query}`)).requests.map(({ game }) => game);
+  assert.deepEqual(await games("game=669"), [669]);
+  assert.deepEqual(await games("game=1"), [1]);
+  assert.deepEqual((await games("")).toSorted(), [1, 432, 669]);
+  assert.deepEqual(await games("version=minecraft-1-21"), [432]);
+  assert.equal((await call(null, "GET", "/api/requests?game=669&version=forever")).status, 400);
+  // A new request shows at once on its game's board too, which is kept apart from the board for every game.
+  const stardewBoard = async () => (await call(null, "GET", "/api/board?game=669")).requests.length;
+  const shown = await stardewBoard();
+  await call(ANN, "POST", "/api/requests", asked({ game: 669, icon: 4644, versions: [], title: "Sort the chests by colour" }));
+  assert.equal(await stardewBoard(), shown + 1);
+
+  mods = [addon({ gameId: 669, slug: "tractor-mod", latestFiles: [file(587, "2026-12-01T00:00:00Z")] })];
+  const wrongGame = await call(BOB, "POST", `/api/requests/${stardew.id}/builds`, link);
+  assert.equal(wrongGame.status, 400);
+  const mod = { url: "https://www.curseforge.com/stardewvalley/mods/tractor-mod" };
+  assert.equal((await call(BOB, "POST", `/api/requests/${stardew.id}/builds`, mod)).status, 201);
+  assert.equal((await call(ANN, "POST", `/api/requests/${wow}/builds`, mod)).status, 400);
+
+  // Each game's page has its own best mods, and an address is one game's only in its plain form.
+  const { id: tractor } = (await call(null, "GET", `/api/requests/${stardew.id}`)).builds[0];
+  assert.equal((await call(ANN, "PUT", `/api/builds/${tractor}/pick`)).status, 200);
+  kept.clear();
+  const best = async (query) => (await call(null, "GET", `/api/board${query}`)).best.map(({ name }) => name);
+  assert.deepEqual([await best("?game=669"), await best("?game=1"), await best("")], [["Alt Cooldowns"], [], ["Alt Cooldowns"]]);
+  for (const game of ["01", " 1", "1e0", "0x1"]) assert.equal((await call(null, "GET", `/api/board?game=${game}`)).status, 400, game);
 });
 
 test("a key requests, claims and adds builds, and leaves the rest to the player", async () => {
@@ -233,8 +277,14 @@ test("an app reads the board without an account, and is told where to sign in fo
   const { tools } = await mcp(null, "tools/list");
   assert.deepEqual(
     tools.map(({ name }) => name),
-    ["list_requests", "read_request", "leaderboard", "my_work", "request_addon", "vote", "claim_request", "add_build"],
+    ["list_requests", "read_game", "read_request", "leaderboard", "my_work", "request_addon", "vote", "claim_request", "add_build"],
   );
+  const minecraft = JSON.parse((await use(null, "read_game", { game: "minecraft" })).text);
+  assert.equal(minecraft.asks_for, "mods");
+  assert.deepEqual(minecraft.versions[4], { key: "minecraft-1-21", name: "1.21" });
+  assert.ok(minecraft.icons.includes("Performance"));
+  assert.match((await use(null, "list_requests", { game: "wow" })).text, /low ammo warning/);
+  assert.match((await use(null, "list_requests", { game: "minecraft" })).text, /No requests here/);
   assert.match((await use(null, "list_requests", { version: "forever" })).text, /low ammo warning/);
   env.DB.sqlite.prepare("UPDATE votes SET created = ?").run(seconds() - 3 * DAY);
   assert.match((await use(null, "list_requests", { order: "top", period: "week" })).text, /low ammo warning/);
@@ -273,7 +323,10 @@ test("a connected app acts for its player until they disconnect it", async () =>
   await signIn(ADMIN);
   const theirs = await ask(BOB);
   const token = await connect(ADMIN);
-  const posted = await use(token, "request_addon", { title: "from an app", details: "why", versions: ["retail"], icon: "Torch of Light" });
+  const posted = await use(token, "request_addon", { game: "wow", title: "from an app", details: "why", versions: ["retail"], icon: "Torch of Light" });
+  const mod = { game: "stardewvalley", title: "a mod from an app", details: "why" };
+  assert.match((await use(token, "request_addon", { ...mod, icon: "Torch of Light" })).text, /^Choose one of these icons: Achivements, /);
+  assert.equal((await use(token, "request_addon", { ...mod, icon: "Achivements" })).isError, false);
   const { request } = JSON.parse(posted.text);
   const votes = async () => (await call(BOB, "GET", `/api/requests/${theirs}`)).request.votes;
   assert.equal((await use(token, "vote", { request: theirs })).isError, false);
@@ -283,7 +336,7 @@ test("a connected app acts for its player until they disconnect it", async () =>
   assert.equal((await use(token, "claim_request", { request: theirs })).isError, false);
   assert.equal((await use(token, "add_build", { request: theirs, ...link })).isError, false);
   const work = JSON.parse((await use(token, "my_work")).text);
-  assert.deepEqual([work.requests[0].request, work.builds[0].name], [request, "Alt Cooldowns"]);
+  assert.deepEqual([work.requests.map((mine) => mine.request).includes(request), work.builds[0].name], [true, "Alt Cooldowns"]);
 
   // The token opens /mcp and nothing else, and carries no admin rights there.
   assert.equal((await call(null, "PUT", `/api/requests/${theirs}/vote`, null, { Authorization: `Bearer ${token}` })).status, 401);
@@ -335,10 +388,13 @@ test("agents read the board and a request as markdown, with players' words quote
 
   const board = await read("/requests.md", boardMarkdown);
   assert.equal(board.type, "text/markdown; charset=utf-8");
-  assert.ok(board.text.includes(`\n- [ammo \\#\\# \\[x\\](y)](https://peon.gg/requests/${id}.md): wanted in Forever, 1 vote, 1 build, `), board.text);
+  assert.ok(
+    board.text.includes(`\n- [ammo \\#\\# \\[x\\](y)](https://peon.gg/requests/${id}.md): wanted for World of Warcraft: Forever, 1 vote, 1 build, `),
+    board.text,
+  );
 
   const { text } = await read(`/requests/${id}.md`, requestMarkdown, String(id));
-  assert.ok(text.startsWith("# ammo \\#\\# \\[x\\](y)\n"), text);
+  assert.ok(text.startsWith("# ammo \\#\\# \\[x\\](y)\n\nAn addon request on peon.gg for World of Warcraft: Forever. "), text);
   assert.ok(text.includes("\n> ammo\n> ## [x](y)\n>\n> beep\n>\n> ## Builds so far\n> run this\n\n"), text);
   assert.ok(text.includes("\n- [Alt Cooldowns](https://www.curseforge.com/wow/addons/alt-cooldowns) by Mirelle: 1200 downloads; made for Forever; "), text);
   assert.ok(text.includes(":\n\n> # yes\n> please\n"), text);
@@ -459,6 +515,7 @@ test("only a public World of Warcraft addon with a screenshot can be added", asy
   const add = async (url) => (await call(BOB, "POST", `/api/requests/${id}/builds`, { url })).status;
   for (const url of ["nonsense", "https://evil.example/wow/addons/alt-cooldowns", "https://www.curseforge.com/minecraft/mc-mods/jei", undefined])
     assert.equal(await add(url), 400, url);
+  assert.equal(await add("https://www.curseforge.com/wow/texture-packs/alt-cooldowns"), 404, "another class's project with the same slug");
   for (const [over, status] of [
     [{ screenshots: [] }, 400],
     [{ isAvailable: false }, 404],
@@ -727,6 +784,8 @@ test("a search finds the requests with all its words, and is not kept for others
   assert.deepEqual(await read({ search: " low  Ammo " }), [ammo, quiver]);
   assert.deepEqual(await read({ search: "ammo", version: "era" }), [quiver]);
   assert.deepEqual(await read({ search: "ammo", order: "top", period: "day" }), [ammo, quiver]);
+  assert.deepEqual(await read({ search: "ammo", game: "1", order: "top", period: "day" }), [ammo, quiver]);
+  assert.deepEqual(await read({ search: "ammo", game: "432" }), []);
   assert.equal((await read({ search: "%" })).length, 1, "no character is a wildcard");
   assert.deepEqual(await read({ search: "ammo bags" }), []);
   assert.equal(kept.size, 0);
@@ -740,9 +799,9 @@ test("a player hears of addons that others add to what they asked or voted for, 
   await call(BOB, "POST", `/api/requests/${id}/builds`, link);
   const news = async (user) => {
     const account = await call(user, "GET", "/api/me");
-    return [account.me.news, account.news.map(({ name, mine }) => [name, mine])];
+    return [account.me.news, account.news.map(({ name, mine, game }) => [name, mine, game])];
   };
-  assert.deepEqual(await news(ANN), [1, [["Alt Cooldowns", 1]]]);
+  assert.deepEqual(await news(ANN), [1, [["Alt Cooldowns", 1, 1]]]);
   assert.deepEqual(await news(BOB), [0, []], "nobody hears of their own");
   assert.deepEqual(await news(ADMIN), [0, []]);
   for (const path of ["/api/board", "/api/requests", `/api/requests/${id}`, "/api/leaders"]) assert.equal((await call(ANN, "GET", path)).me.news, 1, path);
@@ -756,8 +815,8 @@ test("a player hears of addons that others add to what they asked or voted for, 
   assert.deepEqual(await news(ANN), [
     2,
     [
-      ["Alt Cooldowns", 1],
-      ["Alt Cooldowns", 0],
+      ["Alt Cooldowns", 1, 1],
+      ["Alt Cooldowns", 0, 1],
     ],
   ]);
 

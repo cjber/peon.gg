@@ -33,9 +33,11 @@ export function webUrl(text) {
 
 export const signInUrl = () => "/api/login?" + new URLSearchParams({ to: location.pathname });
 
-/** The game's own icon for a version. `alt` is its name, or nothing when the name is written beside it. */
+/** The game's own icon for a version, or its name where the game has none. `alt` is its name, or nothing when the name is written beside it. */
 export function versionIcon(id, alt) {
-  return el("img", { class: "version", src: `/versions/${id}.webp`, alt, title: alt || null, width: 22, height: 22 });
+  const { icon, name } = VERSIONS.get(id);
+  if (!icon) return alt && el("span", { class: "version-name", text: name });
+  return el("img", { class: "version", src: icon, alt, title: alt || null, width: 22, height: 22 });
 }
 
 /** "Forever, Retail", each with its icon. */
@@ -248,14 +250,14 @@ export const progressOf = ({ builds, builders, closed }) =>
   closed ? "Not needed" : [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
 
 /** A list item that is one link to a request: its icon, a title with a note under it, and a fact on the right. */
-export function requestItem({ request, icon }, title, note, fact) {
+export function requestItem({ request, icon, game }, title, note, fact) {
   return el(
     "li",
     {},
     el(
       "a",
       { href: `/requests/${request}` },
-      slot(icon),
+      slot(icon, undefined, game),
       el("span", {}, el("b", { class: "line", title, text: title }), note && el("small", { class: "line", title: note, text: note })),
       el("span", { class: "dim", text: fact }),
     ),

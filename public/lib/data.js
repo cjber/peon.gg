@@ -1,5 +1,7 @@
 // Shared helpers for the peon.gg pages.
 
+import { GAMES } from "./games.js";
+
 // Fetches one of the JSON files in ../data/, resolved from this module so every page can call it.
 export async function loadData(name) {
   const url = new URL("../data/" + name, import.meta.url);
@@ -35,8 +37,9 @@ export function el(tag, props, ...children) {
   return node;
 }
 
-// A framed game icon, by its file ID in the game. size is "large" or nothing.
-export function slot(icon, size) {
-  const src = new URL(`../icons/${icon}.webp`, import.meta.url).href;
+// A request's framed icon: World of Warcraft's own, by its file ID in the game, or a category's from CurseForge for any other
+// game. size is "large" or nothing.
+export function slot(icon, size, game = 1) {
+  const src = game === 1 ? new URL(`../icons/${icon}.webp`, import.meta.url).href : GAMES.get(game).icons.find(([id]) => id === icon)?.[2];
   return el("img", { class: size ? `slot ${size}` : "slot", src, alt: "", loading: "lazy" });
 }

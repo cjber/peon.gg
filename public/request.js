@@ -84,7 +84,7 @@ async function load() {
   thread = problemsOf ? await api("GET", `${path}/comments?build=${problemsOf}`) : page;
   const { me, request } = page;
   byId("vote").replaceChildren(voteButton(me, request, byId("page-error")));
-  byId("icon").replaceChildren(slot(request.icon, "large"));
+  byId("icon").replaceChildren(slot(request.icon, "large", request.game));
   byId("asked-by").replaceChildren(askedBy(request), request.source ? "" : `, ${day(request.created)}`);
   byId("request-actions").replaceChildren(
     itemActions({
@@ -276,7 +276,7 @@ function buildCard(build, picks, line) {
           {},
           el("h3", {}, el("a", { href: url, text: name })),
           el("p", { class: "dim", text: `${author}, ${plural(downloads, "download")}, updated ${day(released)}` }),
-          el("p", { class: "dim" }, "Made for ", versionList(versions)),
+          versions.length > 0 && el("p", { class: "dim" }, "Made for ", versionList(versions)),
         ),
         el("div", { class: "verdict" }, pick.node, slop.node),
       ),
