@@ -137,7 +137,8 @@ async function readPage(choice, page) {
     const { requests, more } = await api("GET", `/api/requests?${choice}&page=${page}`);
     return { requests: requests.map(know), choice, more, page };
   } catch (failure) {
-    showError(boardError, failure.message);
+    // Another choice may have been made, and read, since.
+    if (choice === chosen()) showError(boardError, failure.message);
   }
 }
 
