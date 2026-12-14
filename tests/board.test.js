@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test, { afterEach, beforeEach } from "node:test";
 
+import { onRequestGet as sitemap } from "../functions/sitemap.xml.js";
 import { handle } from "../lib/board-api.js";
 import { boardMarkdown, requestMarkdown } from "../lib/board-markdown.js";
 
@@ -496,6 +497,24 @@ test("new requests and reports reach the site's Discord channel without pinging 
     assert.deepEqual(post.allowed_mentions, { parse: [] });
     assert.equal(post.username, "peon.gg");
   }
+});
+
+test("the sitemap lists visible requests at the site's own address, whichever host is asked", async (t) => {
+  const shown = await ask(ANN, "Shown");
+  const hidden = await ask(ANN, "Hidden");
+  await call(ADMIN, "DELETE", `/api/requests/${hidden}`);
+  const get = () => sitemap({ request: new Request("https://www.peon.gg/sitemap.xml"), env, waitUntil: (work) => background.push(work) });
+  const listed = [...(await (await get()).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => address);
+  assert.deepEqual(
+    listed,
+    ["/", "/build/", "/leaderboard/", "/privacy/", `/requests/${shown}`].map((path) => SITE + path),
+  );
+
+  t.mock.method(console, "error", () => {});
+  env.DB.sqlite.exec("ALTER TABLE requests RENAME TO lost");
+  assert.equal((await get()).status, 500);
+  await Promise.all(background);
+  assert.match(JSON.parse(sent.at(-1).init.body).content, /sitemap/);
 });
 
 test("a failure reaches the Discord channel once in ten minutes, without what the player sent", async (t) => {
