@@ -2,4 +2,5 @@
 node_modules/
 e2e/results/
 .dev.vars
+public/release.json
 __pycache__/
