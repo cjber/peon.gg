@@ -362,8 +362,30 @@ th:last-child, td:last-child { padding-right: 16px; }
 
 /* Home */
 
-.yard { position: relative; height: 470px; overflow: hidden; border-bottom: 1px solid var(--line); }
-.yard canvas { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; }
+.yard { position: relative; --yard: clamp(470px, 34.7vw, 620px); height: var(--yard); overflow: hidden; border-bottom: 1px solid var(--line); }
+/* The picture keeps its shape and fills the yard from the bottom right. In a window too narrow for all of it, the
+   house being built stays in the middle of the room beside the form. */
+.village { position: absolute; right: min(0px, max(50vw - 762px, 100vw - 1354px)); bottom: 0; width: max(100%, calc(var(--yard) * 2.88)); aspect-ratio: 2.88; }
+.village img { display: block; width: 100%; height: 100%; }
+.orc { position: absolute; background-repeat: no-repeat; pointer-events: none; }
+/* Lettered like the names over heads and quests in the game. */
+.nameplate {
+  position: absolute;
+  max-width: min(300px, 100vw - 12px);
+  padding: 2px 4px;
+  overflow: hidden;
+  color: var(--skill-green);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  text-shadow: -1px -1px var(--black), 1px -1px var(--black), -1px 1px var(--black), 1px 1px var(--black), 0 0 5px var(--black);
+  white-space: nowrap;
+}
+.nameplate:hover { color: var(--bright); }
+.nameplate.is-site { color: var(--skill-yellow); }
+.nameplate small { display: block; font-size: 14px; font-weight: 500; }
 .ask-box {
   position: absolute;
   left: 28px;
@@ -635,7 +657,7 @@ textarea {
 }
 
 @media (max-width: 1060px) {
-  .builds > li { grid-template-columns: minmax(0, 1fr); }
+  .board, .builds > li { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 820px) {
@@ -665,12 +687,13 @@ textarea {
   .tool.is-planned #change { display: block; }
 
   .yard { height: auto; }
-  .yard canvas { height: 250px; object-position: 70% 50%; }
+  .village { position: relative; right: 0; width: 100%; aspect-ratio: 1.56; }
+  .nameplate { font-size: 14px; }
+  .nameplate small { font-size: 13px; }
   .ask-box { position: static; width: auto; padding: 16px; translate: none; border-width: 1px 0 0; border-radius: 0; }
   .ask-box h1 { font-size: 32px; }
   .leader { padding: 13px 16px; }
   .leader :last-child { margin-left: 0; }
-  .board { grid-template-columns: minmax(0, 1fr); }
   .when, #requests .slot { display: none; }
   .vote-cell { width: 76px; }
   .request-head { grid-template-columns: 66px minmax(0, 1fr); }

@@ -83,6 +83,14 @@ test("the home page's icons are the ones the tools show", () => {
   for (const [, icon, name] of nodeIcons) assert.equal(Number(icon), icons.nodes[nodes.find((node) => node.name === name).id], name);
 });
 
+test("the village has every picture it can ask for, and no other", () => {
+  const layout = JSON.parse(read("data/village.json"));
+  const wanted = Object.entries(layout).flatMap(([view, { plots, orcs }]) =>
+    [...Array(plots.length + 1).keys(), ...Object.keys(orcs)].map((name) => `${view}-${name}.webp`),
+  );
+  assert.deepEqual(fs.readdirSync(new URL("village/", root)).sort(), wanted.sort());
+});
+
 test("no page loads a third-party file or styles itself inline", () => {
   for (const page of PAGES) {
     const html = read(page);

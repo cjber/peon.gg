@@ -3,7 +3,7 @@
 import { el, slot } from "./lib/data.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
 import { accountLine, api, askedBy, day, latestWork, plural, showError, signInUrl, voteButton, webUrl } from "./lib/requests.js";
-import { drawVillage } from "./lib/village.js";
+import { openVillage } from "./lib/village.js";
 
 const FIRST_ROWS = 12;
 const DRAFT = "request-draft";
@@ -11,7 +11,6 @@ const DRAFT = "request-draft";
 const byId = (id) => document.getElementById(id);
 const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className ?? "", text });
 
-const village = byId("village");
 const ask = byId("ask");
 const post = byId("post");
 const postForm = byId("post-form");
@@ -21,7 +20,10 @@ const order = byId("order");
 let board = { me: null, requests: [], claims: [], builds: [] };
 let showAll = false;
 
-drawVillage(village);
+const village = openVillage(byId("village")).catch((failure) => {
+  console.error(failure);
+  return () => {};
+});
 fillIconPicker();
 ask.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -51,10 +53,7 @@ try {
 function render() {
   const { me, requests, claims, builds } = board;
   byId("account").replaceChildren(accountLine(me));
-  drawVillage(village, {
-    builders: [...new Set(claims.map(({ user }) => user))].slice(0, 4),
-    houses: [...new Set(builds.map(({ name }) => name))].slice(0, 6),
-  });
+  village.then((show) => show(villageBoard(board)));
   renderLeader(requests[0], claims);
   renderRequests();
   const work = latestWork(claims, builds);
@@ -65,7 +64,20 @@ function render() {
   byId("board-side").hidden = work.length === 0;
 }
 
-// The request most players want. Requests arrive with the most voted first.
+// The house being built is the request somebody claimed last, or the top one while nobody has claimed any.
+function villageBoard({ requests, claims, builds }) {
+  const href = (id) => `/requests/${id}`;
+  const [claim] = claims;
+  const [top] = requests;
+  const once = (list) => list.filter(({ name }, index) => list.findIndex((other) => other.name === name) === index);
+  return {
+    site: claim ? { name: claim.title, note: "Being built", href: href(claim.request) } : top && { name: top.title, note: "Needs a builder", href: href(top.id) },
+    builders: once(claims.map(({ user, request }) => ({ name: user, href: href(request) }))),
+    houses: once(builds.map(({ name, request }) => ({ name, href: href(request) }))),
+  };
+}
+
+// The request at the top of the board, which the server puts in order.
 function renderLeader(request, claims) {
   const bar = byId("leader");
   bar.hidden = !request?.votes;

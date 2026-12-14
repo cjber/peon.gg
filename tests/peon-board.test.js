@@ -121,6 +121,23 @@ test("a request keeps the player's own words and starts with their vote", async 
   assert.deepEqual({ ...requests[0], created: 0 }, { id, title: title.trim(), body: "sick of it", icon: 132873, created: 0, source: null, user: "Ann", votes: 1, builds: 0, voted: 1 });
 });
 
+test("players' own requests outrank found ideas until those have twice the votes", async () => {
+  const add = env.DB.sqlite.prepare("INSERT INTO requests (id, user_id, title, body, icon, created, source_url) VALUES (?, ?, ?, '', 132382, ?, ?)");
+  const vote = env.DB.sqlite.prepare("INSERT INTO votes (request_id, user_id) VALUES (?, ?)");
+  for (const player of [ANN, BOB, ADMIN]) await signIn(player);
+  const old = seconds() - 30 * DAY;
+  const put = (id, title, created, source, voters) => {
+    add.run(id, source ? null : ANN.id, title, created, source);
+    for (const { id: voter } of voters) vote.run(id, voter);
+  };
+  put(1, "found, three votes", old, "https://example.com/1", [ANN, BOB, ADMIN]);
+  put(2, "found, two votes", seconds(), "https://example.com/2", [ANN, BOB]);
+  put(3, "asked last month, one vote", old, null, [ANN]);
+  put(4, "asked today, one vote", seconds(), null, [ANN]);
+  const { requests } = await call(null, "GET", "/api/board");
+  assert.deepEqual(requests.map(({ id }) => id), [4, 1, 3, 2]);
+});
+
 test("votes count once per player and order the board", async () => {
   const first = await ask(ANN, "first one");
   const second = await ask(ANN, "second one");

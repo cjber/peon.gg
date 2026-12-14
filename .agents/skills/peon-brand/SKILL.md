@@ -17,8 +17,13 @@ as a prop from the game, where the theme gets in the way of the answer.
   relief in each zone's own colour, roads, and a sea that glows at the coast.
   `scripts/tools-data/map.py` draws it and `lib/map.js` letters it. It shows real journeys and real
   positions from `peon/data/`.
-- **Village.** The home page's picture, drawn by `lib/village.js`: a house for each released addon and
-  a builder for each player building one, with their names. It says who is at work before anyone reads.
+- **Village.** The home page's picture: an orc village in Durotar at dusk, rendered in Blender
+  from the game's own models and brought to life by `lib/village.js`. Each thing in it means something:
+  a house for each released addon, an orc for each player building one, and the half-built house for
+  the request they work on. It has one low camera, one light and one ground, so a new building or orc
+  is rendered in that scene and never drawn or pasted on top.
+- **Nameplate.** Bold text with a black outline and no box, as over heads in the game: green for a
+  player or a finished addon, yellow for the request that is being built. Each one is a link.
 - **Journey.** A gold line with a numbered pin where each step starts and a solid gold pin at the
   end. Step numbers in the list match the pins.
 - **Slot.** An item, profession or node appears as a framed icon beside its name, the way a bag shows
@@ -56,8 +61,9 @@ Each line is what to do, then the generated default it replaces.
 11. Leave out parchment, scrolls, wax seals, bevels and blackletter: an old-map version of this site
     was built and rejected as too far.
 12. Other pictures are captures of the site or drawings of its data, and nothing is made by an image
-    model. Blizzard's art stays inside the tools, as icons beside the things they stand for. The name,
-    favicon and share image are our own, so the site never passes for an official one.
+    model. Blizzard's art appears as the village and as icons beside the things they stand for. The
+    banners in the village carry our p, and the name and favicon are our own, so the site never passes
+    for an official one.
 
 ## Words
 
