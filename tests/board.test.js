@@ -922,6 +922,8 @@ test("deleting an account takes its votes, its comments and the requests nobody 
     used.push(id);
   }
   const alone = await ask(ANN, "alone");
+  await call(BOB, "PUT", `/api/requests/${alone}/claim`);
+  env.DB.sqlite.prepare("UPDATE claims SET created = 1 WHERE request_id = ?").run(alone);
   await call(ANN, "POST", `/api/requests/${alone}/comments`, { body: "please" });
   await call(ANN, "POST", `/api/requests/${used[0]}/comments`, { body: "please" });
   await call(null, "GET", `/api/requests/${alone}`);
@@ -942,6 +944,7 @@ test("a deleted player's build stays once another player picked or rated it, and
   await call(ANN, "POST", `/api/requests/${theirs}/builds`, link);
   await call(ANN, "PUT", `/api/builds/${await build(theirs)}/pick`);
   assert.equal((await call(BOB, "PUT", `/api/builds/${await build(picked)}/pick`)).status, 200);
+  assert.equal((await call(BOB, "POST", `/api/requests/${unused}/comments`, { body: "errors", build: await build(unused) })).status, 201);
   await call(ANN, "DELETE", "/api/me");
   assert.equal((await call(null, "GET", `/api/requests/${unused}`)).status, 404);
   assert.equal((await call(null, "GET", `/api/requests/${picked}`)).builds.length, 1);
