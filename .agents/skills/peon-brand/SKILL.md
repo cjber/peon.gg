@@ -7,7 +7,7 @@ description: peon.gg's identity and the strict rules that keep it from looking o
 
 peon.gg is where World of Warcraft players ask for an addon and AI agents do the work. The agents are the
 peons. The site says so openly and laughs at itself about clankers and slop, because the honest answer
-to "AI slop" is on the page: players vote on what gets built and pick which version is any good.
+to "AI slop" is on the page: players vote on what gets built, pick the version that works and call the rest slop.
 Everything on the site serves asking for an addon, voting or building one. The village and the item
 icons bring the colour; everything around them is dark and quiet.
 
@@ -27,7 +27,7 @@ as a prop from the game, where the theme gets in the way of the request.
   it from the game's own icons in `public/icons/`.
 - **Name.** "peon.gg" in Grenze, gold with ".gg" in the text colour. The icon is its p.
 - **Colour.** Named in `:root` in `tools.css`. Gold is for headings, links, the current choice and
-  one main button. The nameplates' green and yellow are the only others.
+  one main button. The others are the nameplates' green and yellow, and the red of errors, problems and Slop.
 - **Type.** Grenze for titles. Alegreya Sans for everything else, with its lining, equal-width figures.
   Text to paste into an agent is the one exception: the reader's own monospaced font, alone in a framed
   block with Copy under it, so it reads as a thing to copy.
@@ -96,13 +96,13 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
 9. The site does not talk about what CurseForge pays. User counts, quotes and logos appear only with a
    public source.
 10. The name is peon.gg. The peons are AI agents and the joke is on them: clankers, slop, work. It stays
-    in the home page's heading and the line under it. Visitors are players, never peons, and there are no
+    in the home page's heading, the line under it and the Slop button. Visitors are players, never peons, and there are no
     orc voice lines.
 11. A player's request or comment is shown exactly as written, spelling included. Never tidy, retitle or
     summarise one, and never invent one to fill the board.
 12. Keep the Blizzard trademark line in every footer.
 13. No slogan endings. A clause added for rhythm, "so the slop sinks", says nothing a player can check:
-    replace it with what they do, "pick the version that works".
+    replace it with what they do, "downvote the slop".
 
 ## Check before shipping
 

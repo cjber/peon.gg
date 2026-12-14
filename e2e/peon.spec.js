@@ -96,6 +96,44 @@ test("a player votes, claims and comments", async ({ page, baseURL }) => {
   await expect(page.locator("#builders")).toContainText("Ann");
 });
 
+test("a player calls a build slop, which takes back their pick", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.ann, baseURL);
+  await page.goto("/requests/1");
+  const pick = page.getByRole("button", { name: "Pick: Example Mail" });
+  const slop = page.getByRole("button", { name: "Slop: Example Mail" });
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  const saved = page.waitForResponse((response) => response.url().endsWith("/slop"));
+  await slop.click();
+  await expect(slop).toHaveAttribute("aria-pressed", "true");
+  await expect(pick).toHaveAttribute("aria-pressed", "false");
+  await saved;
+  await page.reload();
+  await expect(slop).toHaveText(/^1/);
+  await expect(pick).toHaveText(/^0/);
+});
+
+test("a press on Slop waits until the pick is saved", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.goto("/requests/1");
+  const pick = page.getByRole("button", { name: "Pick: Example Mail" });
+  const slop = page.getByRole("button", { name: "Slop: Example Mail" });
+  let answer;
+  const held = new Promise((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/pick", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const saved = page.waitForResponse((response) => response.url().endsWith("/pick"));
+  await pick.click();
+  await slop.click();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  await expect(slop).toHaveAttribute("aria-pressed", "false");
+  answer();
+  expect((await saved).ok()).toBe(true);
+});
+
 test("a key lets an agent claim and not vote, and a new key ends it", async ({ page, baseURL, playwright }) => {
   await signIn(page, PLAYERS.bob, baseURL);
   await page.goto("/");

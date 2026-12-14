@@ -1,6 +1,7 @@
 // One request: its builds to try, the comments, and who is building it. The title and text are already in the page.
 
 import { el, slot } from "./lib/data.js";
+import { SLOP_ICON } from "./lib/icon-choices.js";
 import {
   accountLine,
   api,
@@ -103,12 +104,23 @@ async function send(action, error, change) {
 
 function renderBuilds() {
   const picks = [];
-  byId("builds").replaceChildren(...page.builds.map((build) => buildCard(build, picks)));
+  const line = { busy: false };
+  byId("builds").replaceChildren(...page.builds.map((build) => buildCard(build, picks, line)));
   byId("no-builds").hidden = page.builds.length > 0;
 }
 
-// A player has one pick for a request, so `picks` holds the pick button of every build.
-function buildCard(build, picks) {
+// Turns off the buttons that are on, and gives the way back.
+function turnOff(buttons) {
+  const on = buttons.filter((button) => button.on);
+  for (const button of on) button.set(false);
+  return () => {
+    for (const button of on) button.set(true);
+  };
+}
+
+// A player has one pick for a request, so `picks` holds the pick button of every build. They cannot
+// pick a build and call it slop.
+function buildCard(build, picks, line) {
   const { me } = page;
   const { id, name, author, image, downloads, released, versions, problems, gone } = build;
   const url = webUrl(build.url)?.href;
@@ -123,13 +135,24 @@ function buildCard(build, picks) {
     on: build.picked,
     count: build.picks,
     error,
-    changed: (on) => {
-      const other = on && picks.find((button) => button !== pick && button.on);
-      other?.set(false);
-      return () => other?.set(true);
-    },
+    line,
+    changed: (on) => turnOff(on ? [slop, ...picks.filter((button) => button !== pick)] : []),
+  });
+  const slop = countButton({
+    me,
+    path: `/api/builds/${id}/slop`,
+    action: "downvote it",
+    words: ["Slop", "Slop"],
+    name,
+    on: build.slopped,
+    count: build.slops,
+    error,
+    line,
+    changed: (on) => turnOff(on ? [pick] : []),
   });
   pick.node.className = "vote";
+  slop.node.className = "vote slop";
+  slop.node.prepend(slot(SLOP_ICON));
   picks.push(pick);
   const ratings = RATINGS.map(([kind, word]) =>
     countButton({
@@ -160,7 +183,7 @@ function buildCard(build, picks) {
           el("p", { class: "dim", text: `${author}, ${plural(downloads, "download")}, updated ${day(released)}` }),
           el("p", { class: "dim", text: `Made for ${versionNames(versions)}` }),
         ),
-        pick.node,
+        el("div", { class: "verdict" }, pick.node, slop.node),
       ),
       el(
         "div",

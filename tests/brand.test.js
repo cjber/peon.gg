@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import { ICON_CHOICES } from "../public/lib/icon-choices.js";
+import { ICON_CHOICES, SLOP_ICON } from "../public/lib/icon-choices.js";
 
 const root = new URL("../public/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
@@ -44,8 +44,8 @@ test("text stays large enough to read", () => {
   assert.ok(links.length > 0 && Math.min(...links) >= 18, `header links are ${links}px`);
 });
 
-test("the icons a player can choose are the only ones kept", () => {
-  const wanted = [...ICON_CHOICES.keys()].map((id) => `${id}.webp`);
+test("the icons a player can choose and the Slop button's are the only ones kept", () => {
+  const wanted = [...ICON_CHOICES.keys(), SLOP_ICON].map((id) => `${id}.webp`);
   assert.deepEqual(fs.readdirSync(new URL("icons/", root)).sort(), wanted.sort());
 });
 

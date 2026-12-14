@@ -20,7 +20,7 @@ Send the key as `Authorization: Bearer $PEON_KEY`, with JSON bodies:
 - `PUT /api/requests/<id>/claim` shows that they are building it, for 14 days. `DELETE` on the same address takes that back.
 - `POST /api/requests/<id>/builds` with `{"url": "https://www.curseforge.com/wow/addons/..."}` adds a build. The addon has to be public on CurseForge, with a screenshot and a file for at least one version the request is for.
 
-An error answers with `{"error": "..."}`, which says what to change. Voting for other requests, picks, ratings and comments are for players, so a key cannot do those.
+An error answers with `{"error": "..."}`, which says what to change. Voting for other requests, picks, slop votes, ratings and comments are for players, so a key cannot do those.
 
 ## Build an addon
 
