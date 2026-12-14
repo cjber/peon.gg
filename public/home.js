@@ -1,15 +1,19 @@
-// The home page: the village, the form to ask for an addon, and the board of requests.
+// The home page: the village, or one game's cover, the form to ask for an addon or mod, and the board of requests.
 
 import { el, slot } from "./lib/data.js";
+import { GAMES, gameBySlug } from "./lib/games.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
 import { month, placed } from "./lib/leaders.js";
 import { api, askedBy, day, latestWork, plural, progressOf, showError, signInUrl, versionIcon, voteButton, webUrl } from "./lib/requests.js";
-import { VERSIONS } from "./lib/versions.js";
+import { VERSIONS, versionsOf } from "./lib/versions.js";
 import { openVillage } from "./lib/village.js";
 
 const DRAFT = "request-draft";
 // The optional questions of the request form, and what each answer is called in the request.
-const QUESTIONS = { now: "What happens now", want: "What it should do", close: "Addons that come close" };
+const QUESTIONS = { now: "What happens now", want: "What it should do", close: (word) => `${word[0].toUpperCase()}${word.slice(1)}s that come close` };
+// The games by name, for the pickers.
+const BY_NAME = [...GAMES].toSorted(([, a], [, b]) => a.name.localeCompare(b.name));
+const aWord = (word) => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
 const byId = (id) => document.getElementById(id);
 const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className, title: text, text });
@@ -22,6 +26,9 @@ const order = byId("order");
 const period = byId("period");
 const version = byId("version");
 const progress = byId("progress");
+const gamePick = byId("game");
+// The game this page is for, by the slug in ?game=, or 0 for every game.
+const game = gameBySlug(new URLSearchParams(location.search).get("game")) ?? 0;
 
 let board = { me: null, requests: [], claims: [], builds: [], best: [] };
 // The requests in the list, the choices it was read with, whether the server has more, and how many of its pages are here.
@@ -29,15 +36,18 @@ let list = { requests: [], choice: "", more: false, page: 1 };
 // One object for each request, so a vote stays on it when the list changes.
 const known = new Map();
 
-const village = openVillage(byId("village")).catch((failure) => {
-  console.error(failure);
-  return () => {};
-});
+const village = game
+  ? showCover()
+  : openVillage(byId("village")).catch((failure) => {
+      console.error(failure);
+      return () => {};
+    });
+fillGames();
 fillVersions();
 ask.addEventListener("submit", (event) => {
   event.preventDefault();
   const answers = readPost();
-  if (!answers.versions.length) answers.versions.push(version.value || "forever");
+  if (!answers.versions.length) answers.versions.push(version.value || versionsOf(answers.game)[0]);
   openPost({ ...answers, title: ask.elements.title.value });
 });
 postForm.addEventListener("submit", sendPost);
@@ -47,11 +57,11 @@ byId("post-sign-in").addEventListener("click", () => sessionStorage.setItem(DRAF
 const signInAnswer = new URLSearchParams(location.search).get("sign-in");
 if (signInAnswer) {
   showError(boardError, signInAnswer === "banned" ? "This Discord account is banned from peon.gg." : "Discord could not sign you in. Try again.");
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", location.pathname + (game ? `?game=${GAMES.get(game).slug}` : ""));
 }
 const leaders = api("GET", "/api/leaders").catch(console.error);
 try {
-  board = await api("GET", "/api/board");
+  board = await api("GET", game ? `/api/board?game=${game}` : "/api/board");
   board.requests = board.requests.map(know);
   list = { ...list, requests: board.requests, more: board.more };
   render();
@@ -117,7 +127,13 @@ function know(request) {
 }
 
 const chosen = () =>
-  new URLSearchParams({ order: order.elements.order.value, period: period.value, version: version.value, progress: progress.value }).toString();
+  new URLSearchParams({
+    ...(game && { game }),
+    order: order.elements.order.value,
+    period: period.value,
+    version: version.value,
+    progress: progress.value,
+  }).toString();
 
 // One page of a list, or nothing when it could not be read.
 async function readPage(choice, page) {
@@ -160,19 +176,20 @@ function renderRequests() {
   byId("no-requests").textContent =
     progress.value || (period.value && !period.hidden)
       ? "No requests match."
-      : version.value
-        ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.`
+      : game
+        ? `Nobody has asked for ${aWord(`${VERSIONS.get(version.value)?.name ?? GAMES.get(game).name} ${GAMES.get(game).word}`)} yet.`
         : "No requests yet.";
 }
 
 function requestRow(request) {
   const { id, title, body, icon, source, created, versions } = request;
+  const { name: gameName } = GAMES.get(request.game);
   const text = el("span", {}, requestLink(id, title, "ask line"), body && el("small", { class: "line", text: body }));
   return el(
     "tr",
     { role: "row", onclick: opens(request) && ((event) => toggleBuilds(event, request)) },
     el("td", { class: "vote-cell", role: "cell" }, voteButton(board.me, request, boardError)),
-    el("td", { role: "cell" }, el("span", { class: "item" }, slot(icon), text)),
+    el("td", { role: "cell" }, el("span", { class: "item" }, slot(icon, undefined, request.game), text)),
     el(
       "td",
       { class: "when", role: "cell" },
@@ -180,6 +197,7 @@ function requestRow(request) {
       el(
         "span",
         { class: "facts" },
+        !game && el("span", { class: "game-name", text: gameName }),
         versions.map((id) => versionIcon(id, VERSIONS.get(id).name)),
         progressCell(request),
       ),
@@ -279,38 +297,73 @@ function addonRow({ request, name, author, image, downloads, picks }) {
   );
 }
 
-function fillIconPicker() {
-  const first = Math.floor(Math.random() * ICON_CHOICES.size);
-  byId("icons").replaceChildren(
-    ...[...ICON_CHOICES].map(([id, name], index) =>
-      el("label", { title: name }, el("input", { type: "radio", name: "icon", value: id, "aria-label": name, checked: index === first }), slot(id)),
-    ),
-  );
+// One game's cover above its requests, never stretched. A game without one keeps the village's still picture.
+function showCover() {
+  const { name, cover } = GAMES.get(game);
+  document.title = `peon.gg: request ${aWord(`${name} ${GAMES.get(game).word}`)}`;
+  if (cover) byId("village").replaceChildren(el("img", { class: "cover", src: cover, alt: `${name} cover art` }));
+  return Promise.resolve(() => {});
 }
 
+// Every game, with this page's chosen. Choosing another opens its page.
+function fillGames() {
+  gamePick.append(...BY_NAME.map(([id, { slug, name }]) => el("option", { value: slug, text: name, selected: id === game })));
+  gamePick.addEventListener("change", () => location.assign(gamePick.value ? `/?game=${gamePick.value}` : "/"));
+  byId("post-game").append(...BY_NAME.map(([id, { name }]) => el("option", { value: id, text: name })));
+  byId("post-game").value = game || 1;
+  byId("post-game").addEventListener("change", () => fillPostGame(Number(byId("post-game").value)));
+  const word = game ? GAMES.get(game).word : "addon or mod";
+  byId("ask-label").textContent = `What should the ${word} do?`;
+  if (game && game !== 1) ask.elements.title.placeholder = "";
+}
+
+// The version filter, for a game that has versions.
 function fillVersions() {
-  const choices = [...VERSIONS].map(([id, { name }]) => ({ id, name }));
-  version.append(...choices.map(({ id, name }) => el("option", { value: id, text: name })));
+  version.append(...versionsOf(game).map((id) => el("option", { value: id, text: VERSIONS.get(id).name })));
+  version.hidden = version.options.length === 1;
+}
+
+// The request form's versions, icons and words for a game.
+function fillPostGame(chosen) {
+  const { word } = GAMES.get(chosen);
+  byId("post-game").value = chosen;
+  byId("post-heading").textContent = `Request ${aWord(word)}`;
+  byId("post-close-label").textContent = `Which ${word}s come close, and what do they get wrong?`;
+  const versions = versionsOf(chosen);
+  byId("versions-field").hidden = versions.length === 0;
   byId("versions").replaceChildren(
-    ...choices.map(({ id, name }) => el("label", {}, el("input", { type: "checkbox", name: "versions", value: id }), versionIcon(id, ""), name)),
+    ...versions.map((id) => el("label", {}, el("input", { type: "checkbox", name: "versions", value: id }), versionIcon(id, ""), VERSIONS.get(id).name)),
   );
+  const icons = chosen === 1 ? [...ICON_CHOICES] : GAMES.get(chosen).icons;
+  const first = Math.floor(Math.random() * icons.length);
+  byId("icons").replaceChildren(
+    ...icons.map(([id, name], index) =>
+      el(
+        "label",
+        { title: name },
+        el("input", { type: "radio", name: "icon", value: id, "aria-label": name, checked: index === first }),
+        slot(id, undefined, chosen),
+      ),
+    ),
+  );
+  for (const field of postForm.querySelectorAll(".wow-only")) field.placeholder = chosen === 1 ? field.dataset.placeholder : "";
 }
 
 function readPost() {
   const data = new FormData(postForm);
-  return { ...Object.fromEntries(data), versions: data.getAll("versions") };
+  return { ...Object.fromEntries(data), game: Number(data.get("game") ?? (game || 1)), versions: data.getAll("versions") };
 }
 
-function openPost({ versions, ...answers }) {
-  if (!byId("icons").children.length) fillIconPicker();
-  for (const box of postForm.elements.versions) box.checked = versions.includes(box.value);
+function openPost({ versions, game: chosen, ...answers }) {
+  if (Number(byId("post-game").value) !== chosen || !byId("icons").children.length) fillPostGame(chosen);
+  for (const box of postForm.querySelectorAll('[name="versions"]')) box.checked = versions.includes(box.value);
   for (const [name, value] of Object.entries(answers)) postForm.elements[name].value = value;
   byId("post-submit").hidden = !board.me;
   byId("post-sign-in").hidden = Boolean(board.me);
   byId("post-sign-in").href = signInUrl();
   showError(byId("post-error"), "");
   post.showModal();
-  postForm.elements.versions[0].focus();
+  (postForm.querySelector('[name="versions"]') ?? byId("post-game")).focus();
   postForm.querySelector("#icons :checked").scrollIntoView({ block: "nearest" });
 }
 
@@ -329,12 +382,12 @@ async function sendPost(event) {
   const submit = byId("post-submit");
   submit.disabled = true;
   try {
-    const { title, icon, versions, ...answers } = readPost();
+    const { title, icon, versions, game: chosen, ...answers } = readPost();
     const body = Object.entries(QUESTIONS)
       .filter(([name]) => answers[name].trim())
-      .map(([name, heading]) => `${heading}: ${answers[name].trim()}`)
+      .map(([name, heading]) => `${typeof heading === "function" ? heading(GAMES.get(chosen).word) : heading}: ${answers[name].trim()}`)
       .join("\n\n");
-    const { id } = await api("POST", "/api/requests", { title, body, versions, icon: Number(icon) });
+    const { id } = await api("POST", "/api/requests", { game: chosen, title, body, versions, icon: Number(icon) });
     location.href = `/requests/${id}`;
   } catch (failure) {
     showError(byId("post-error"), failure.message);

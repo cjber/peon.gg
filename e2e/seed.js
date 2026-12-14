@@ -51,6 +51,8 @@ export const SQL = [
     { length: 60 },
     (_, n) => `INSERT INTO comments (request_id, user_id, body, created) VALUES (3, '${ann.id}', 'Comment ${n + 1}', ${now - DAY + n});`,
   ),
+  // A request for another game, older than the rest so the World of Warcraft lists stay as they were.
+  `INSERT INTO requests (id, user_id, game, title, body, icon, versions, created) VALUES (6, '${ann.id}', 432, 'Sort my chests by item type', '', 420, '["minecraft-1-21"]', ${now - 90 * DAY});`,
   // Somebody for the admin to ban.
   "INSERT INTO users VALUES ('80351110224678915', 'Spammer');",
   `INSERT INTO comments (request_id, user_id, body, created) VALUES (5, '80351110224678915', 'Buy gold here', ${now});`,
