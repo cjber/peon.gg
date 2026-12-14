@@ -7,6 +7,7 @@ import { versionNames } from "../lib/versions.js";
 const SHOWN = 8;
 const byId = (id) => document.getElementById(id);
 
+copyOnClick(byId("copy-address"), byId("address"));
 copyOnClick(byId("copy-prompt"), byId("prompt"));
 try {
   const { me, requests } = await api("GET", "/api/requests?progress=unclaimed");

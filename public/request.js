@@ -40,7 +40,7 @@ copyOnClick(byId("copy-prompt"), byId("prompt"));
 byId("claim").addEventListener("click", () => send("build it", byId("claim-error"), () => api(myClaim() ? "DELETE" : "PUT", path + "/claim")));
 buildForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  send("add a build", byId("build-error"), async () => {
+  send("add an addon", byId("build-error"), async () => {
     await api("POST", path + "/builds", { url: buildForm.elements.url.value });
     buildForm.reset();
   });
@@ -107,6 +107,9 @@ function renderBuilds() {
   const line = { busy: false };
   byId("builds").replaceChildren(...page.builds.map((build) => buildCard(build, picks, line)));
   byId("no-builds").hidden = page.builds.length > 0;
+  buildForm.hidden = !page.me;
+  byId("build-sign-in").hidden = Boolean(page.me);
+  byId("build-sign-in").querySelector("a").href = signInUrl();
 }
 
 // Turns off the buttons that are on, and gives the way back.

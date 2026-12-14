@@ -76,7 +76,7 @@ h3 { font-size: 20px; }
 
 a { color: var(--gold); text-decoration: none; }
 a:hover { text-decoration: underline; }
-:is(p, .latest) a { text-decoration: underline; text-underline-offset: 2px; }
+:is(p, .build-how li, .latest) a { text-decoration: underline; text-underline-offset: 2px; }
 
 button, input, select { font: inherit; color: inherit; }
 button, select, label:has(input) { cursor: pointer; }
@@ -502,7 +502,8 @@ tr:first-child .place { color: var(--gold); }
 .comment-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; padding: 14px 16px 16px; border-top: 1px solid var(--line); }
 .comment-form > :is(:first-child, .error) { grid-column: 1 / -1; }
 .build-it { display: grid; gap: 12px; padding: 14px 16px 16px; }
-.build-it .form { gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.add-build { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 16px 16px; border-top: 1px solid var(--line); }
+.add-build > :is(label, p) { grid-column: 1 / -1; }
 .builders li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; }
 .builders > li > .dim { flex: none; }
 .app { min-width: 0; }
