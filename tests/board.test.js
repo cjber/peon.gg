@@ -1,5 +1,6 @@
 // The requests API of peon.gg, run whole against SQLite with the real migrations. Only Discord, CurseForge and the edge cache are faked.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test, { afterEach, beforeEach } from "node:test";
 
 import { onRequestGet as sitemap } from "../functions/sitemap.xml.js";
@@ -640,6 +641,20 @@ test("a copy that is no longer new is given out once more while one visitor has 
   assert.equal(await votes(), 2);
 });
 
+test("a list read before a request was removed is not kept after it", async () => {
+  await ask();
+  await call(null, "GET", "/api/board");
+  const [key, copy] = [...kept].find(([path]) => path.includes("/api/board"));
+  kept.set(key, new Response(copy.clone().body, { headers: { "X-Read": seconds() - 61 } }));
+  const { prepare } = env.DB;
+  env.DB.prepare = (sql) => {
+    if (sql.includes("FROM claims c JOIN users")) kept.delete(key);
+    return prepare.call(env.DB, sql);
+  };
+  await call(null, "GET", "/api/board");
+  assert.equal(kept.has(key), false);
+});
+
 test("a request's own count of votes follows every way a vote comes and goes", async () => {
   const id = await ask();
   await call(BOB, "PUT", `/api/requests/${id}/vote`);
@@ -654,6 +669,11 @@ test("a request's own count of votes follows every way a vote comes and goes", a
   const [one, cooler] = counted();
   assert.deepEqual([two, one], [2, 1]);
   assert.ok(Math.abs(warm / cooler - 7 / 5) < 1e-6, "three to start with and two for each vote");
+
+  env.DB.sqlite.prepare("UPDATE requests SET votes = 0, heat = 0").run();
+  const migration = fs.readFileSync(new URL("../db/migrations/0004_counts.sql", import.meta.url), "utf8");
+  env.DB.sqlite.exec(migration.match(/^UPDATE requests SET\n[^;]+;/m)[0]);
+  assert.deepEqual(counted(), [one, cooler], "the migration counts the votes from before it the same way");
 });
 
 test("requests come a page at a time, in every order, and only those asked for", async () => {

@@ -5,11 +5,6 @@
 ALTER TABLE requests ADD COLUMN votes INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE requests ADD COLUMN heat REAL NOT NULL DEFAULT 0;
 
-UPDATE requests SET
-  votes = (SELECT COUNT(*) FROM votes v WHERE v.request_id = requests.id),
-  heat = IIF(source_url IS NULL, 3 * POW(2, (created - 1767225600) / 604800.0), 0)
-    + IIF(source_url IS NULL, 2, 1) * (SELECT COALESCE(SUM(POW(2, (v.created - 1767225600) / 604800.0)), 0) FROM votes v WHERE v.request_id = requests.id);
-
 CREATE TRIGGER request_added AFTER INSERT ON requests WHEN NEW.source_url IS NULL BEGIN
   UPDATE requests SET heat = heat + 3 * POW(2, (NEW.created - 1767225600) / 604800.0) WHERE id = NEW.id;
 END;
@@ -23,6 +18,12 @@ CREATE TRIGGER vote_removed AFTER DELETE ON votes BEGIN
       + IIF(source_url IS NULL, 2, 1) * (SELECT COALESCE(SUM(POW(2, (v.created - 1767225600) / 604800.0)), 0) FROM votes v WHERE v.request_id = OLD.request_id)
   WHERE id = OLD.request_id;
 END;
+
+-- After the triggers, so that no vote falls between them.
+UPDATE requests SET
+  votes = (SELECT COUNT(*) FROM votes v WHERE v.request_id = requests.id),
+  heat = IIF(source_url IS NULL, 3 * POW(2, (created - 1767225600) / 604800.0), 0)
+    + IIF(source_url IS NULL, 2, 1) * (SELECT COALESCE(SUM(POW(2, (v.created - 1767225600) / 604800.0)), 0) FROM votes v WHERE v.request_id = requests.id);
 
 -- The three orders of the list.
 CREATE INDEX requests_hot ON requests (heat DESC, created DESC, id DESC) WHERE hidden = 0;
