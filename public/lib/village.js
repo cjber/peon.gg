@@ -12,11 +12,6 @@ const STRIDE = 1066;
 const PACE = 6.9;
 const AWAY = 5;
 const BUILDERS = ["w0", "w1", "w2", "w3"];
-const ADDONS = [
-  { house: "hall", name: "SkillUp Forever", href: "https://wow.cjber.dev/#skillup-forever" },
-  { house: "tower", name: "Shortest Path Forever", href: "https://wow.cjber.dev/#shortest-path-forever" },
-  { house: "two", name: "Legacy Forever", href: "https://wow.cjber.dev/#legacy-forever" },
-];
 
 const percent = (share) => `${share * 100}%`;
 
@@ -33,7 +28,7 @@ export async function openVillage(root) {
 
   function show() {
     const view = phone.matches ? "phone" : "wide";
-    const { orcs, names, plots, yard } = layout[view];
+    const { orcs, site, plots, yard } = layout[view];
     const houses = board.houses.slice(0, plots.length).reverse();
     const builders = board.builders.slice(0, BUILDERS.length);
     const orc = (name, time) => sprite(`village/${view}-${name}.webp`, orcs[name].rect, still.matches ? 0 : time);
@@ -46,9 +41,8 @@ export async function openVillage(root) {
       orc("guard", BREATH),
       ...(still.matches ? [] : walkers(orc("right", STRIDE), orc("left", STRIDE), orcs, yard)),
       // In the order they keep their place when two would overlap.
-      ...(board.site ? [nameplate({ ...board.site, className: "is-site" }, names.site)] : []),
+      ...(board.site ? [nameplate({ ...board.site, className: "is-site" }, site)] : []),
       ...builders.map((builder, index) => nameplate(builder, orcs[BUILDERS[index]].head)),
-      ...ADDONS.map((addon) => nameplate(addon, names[addon.house])),
       ...houses.map((house, index) => nameplate(house, plots[index])),
     );
     placeNames(root);

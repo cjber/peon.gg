@@ -30,6 +30,7 @@ test("a visitor reads the board and a request, and is asked to sign in to vote",
   await page.goto("/");
   await expect(page.locator("#requests tr")).toHaveCount(4);
   await expect(page.locator("#requests tr").first()).toContainText("Mail subject from the item");
+  await expect(page.locator("#village a")).toHaveText(["Mail subject from the itemBeing built", "Bob", "Example Mail"]);
   await page.locator("#requests tr").first().getByRole("button").click();
   await expect(page.getByRole("dialog")).toContainText("Sign in with Discord to vote");
   await page.getByRole("button", { name: "Cancel" }).click();

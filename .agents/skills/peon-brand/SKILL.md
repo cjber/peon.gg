@@ -19,7 +19,8 @@ as a prop from the game, where the theme gets in the way of the request.
 - **Village.** The home page's picture: an orc village in Durotar at dusk, rendered in Blender
   from the game's own models and brought to life by `lib/village.js`. Each thing in it means something:
   a house for each released addon, an orc for each player building one, and the half-built house for
-  the request they work on. It has one low camera, one light and one ground, so a new building or orc
+  the request they work on. A name comes from the board and never from the code, so the houses that
+  are always there have none. It has one low camera, one light and one ground, so a new building or orc
   is rendered in that scene and never drawn or pasted on top.
 - **Nameplate.** Bold text with a black outline and no box, as over heads in the game: green for a
   player or a finished addon, yellow for the request that is being built. Each one is a link.
