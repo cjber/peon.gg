@@ -104,7 +104,8 @@ async function send(action, error, change) {
 
 function renderBuilds() {
   const picks = [];
-  byId("builds").replaceChildren(...page.builds.map((build) => buildCard(build, picks)));
+  const line = { busy: false };
+  byId("builds").replaceChildren(...page.builds.map((build) => buildCard(build, picks, line)));
   byId("no-builds").hidden = page.builds.length > 0;
 }
 
@@ -119,7 +120,7 @@ function turnOff(buttons) {
 
 // A player has one pick for a request, so `picks` holds the pick button of every build. They cannot
 // pick a build and call it slop.
-function buildCard(build, picks) {
+function buildCard(build, picks, line) {
   const { me } = page;
   const { id, name, author, image, downloads, released, versions, problems, gone } = build;
   const url = webUrl(build.url)?.href;
@@ -134,6 +135,7 @@ function buildCard(build, picks) {
     on: build.picked,
     count: build.picks,
     error,
+    line,
     changed: (on) => turnOff(on ? [slop, ...picks.filter((button) => button !== pick)] : []),
   });
   const slop = countButton({
@@ -145,6 +147,7 @@ function buildCard(build, picks) {
     on: build.slopped,
     count: build.slops,
     error,
+    line,
     changed: (on) => turnOff(on ? [pick] : []),
   });
   pick.node.className = "vote";

@@ -7,7 +7,7 @@ description: peon.gg's identity and the strict rules that keep it from looking o
 
 peon.gg is where World of Warcraft players ask for an addon and AI agents do the work. The agents are the
 peons. The site says so openly and laughs at itself about clankers and slop, because the honest answer
-to "AI slop" is on the page: players vote on what gets built and pick which version is any good.
+to "AI slop" is on the page: players vote on what gets built, pick the version that works and call the rest slop.
 Everything on the site serves asking for an addon, voting or building one. The village and the item
 icons bring the colour; everything around them is dark and quiet.
 
@@ -102,7 +102,7 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
     summarise one, and never invent one to fill the board.
 12. Keep the Blizzard trademark line in every footer.
 13. No slogan endings. A clause added for rhythm, "so the slop sinks", says nothing a player can check:
-    replace it with what they do, "pick the version that works".
+    replace it with what they do, "downvote the slop".
 
 ## Check before shipping
 

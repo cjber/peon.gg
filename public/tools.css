@@ -417,9 +417,11 @@ tr:first-child .place { color: var(--gold); }
 .builds > li { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; padding: 16px; }
 .builds .shot { height: 270px; }
 .build-info { display: flex; flex-direction: column; gap: 14px; }
-.build-top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
-.build-top h3 { font-size: 25px; overflow-wrap: anywhere; }
-.verdict { display: grid; grid-template-columns: repeat(2, 84px); gap: 6px; }
+/* The buttons sit beside the name, or fill a row of their own when the name would get less than 180px. */
+.build-top { display: flex; flex-wrap: wrap; align-items: start; gap: 12px; overflow-wrap: anywhere; }
+.build-top > :first-child { flex: 999 1 180px; min-width: 0; }
+.build-top h3 { font-size: 25px; }
+.verdict { display: grid; flex: 1 0 174px; grid-template-columns: 1fr 1fr; gap: 6px; }
 .verdict .vote { width: auto; }
 .slop { grid-template-columns: auto auto; place-content: center; align-items: center; column-gap: 8px; }
 .slop .slot { grid-row: span 2; width: 32px; height: 32px; border: 0; }
@@ -521,8 +523,6 @@ tr:first-child .place { color: var(--gold); }
 }
 
 @media (max-width: 540px) {
-  .build-top { display: grid; }
-  .verdict { grid-template-columns: 1fr 1fr; }
   .site-head { display: block; height: auto; padding: 0; }
   .site-brand { display: block; padding: 11px 16px 5px; }
   .site-nav { justify-content: space-between; gap: 0; height: 46px; padding: 0 10px; }

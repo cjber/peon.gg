@@ -132,13 +132,13 @@ export function itemActions({ me, kind, item, name, removed }) {
 
 /**
  * A button that is on or off for this player, with how many players have it on. A press shows at once and goes
- * back if the server refuses it. `words` are its labels when off and on, `name` is what it is about.
+ * back if the server refuses it. `words` are its labels when off and on, `name` is what it is about. Buttons that
+ * take back each other share one `line`, so one press is saved before the next counts.
  */
-export function countButton({ me, path, action, words, name, on, count, error, changed }) {
+export function countButton({ me, path, action, words, name, on, count, error, changed, line = { busy: false } }) {
   const number = el("b");
   const word = el("span", { "aria-hidden": "true" });
   const node = el("button", { type: "button" }, number, word, el("span", { class: "visually-hidden", text: ` ${words[0]}: ${name}` }));
-  let busy = false;
   const button = {
     node,
     on: Boolean(on),
@@ -153,8 +153,8 @@ export function countButton({ me, path, action, words, name, on, count, error, c
   button.set(button.on);
   node.addEventListener("click", async () => {
     if (!me) return askToSignIn(action);
-    if (busy) return;
-    busy = true;
+    if (line.busy) return;
+    line.busy = true;
     showError(error, "");
     const next = !button.on;
     button.set(next);
@@ -166,7 +166,7 @@ export function countButton({ me, path, action, words, name, on, count, error, c
       undo?.();
       showError(error, failure.message);
     }
-    busy = false;
+    line.busy = false;
   });
   return button;
 }
