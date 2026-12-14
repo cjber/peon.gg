@@ -214,7 +214,7 @@ export function countButton({ me, path, action, words, name, on, count, error, c
 }
 
 /** `changed` runs when the request's votes change, and again if the server refuses. */
-export function voteButton(me, request, error, changed) {
+export function voteButton(me, request, error) {
   const { node } = countButton({
     me,
     path: `/api/requests/${request.id}/vote`,
@@ -227,12 +227,8 @@ export function voteButton(me, request, error, changed) {
     // The list is drawn again from these when its order changes.
     changed(on) {
       const before = { voted: request.voted, votes: request.votes };
-      const set = (votes) => {
-        Object.assign(request, votes);
-        changed?.();
-      };
-      set({ voted: Number(on), votes: request.votes + (on ? 1 : -1) });
-      return () => set(before);
+      Object.assign(request, { voted: Number(on), votes: request.votes + (on ? 1 : -1) });
+      return () => Object.assign(request, before);
     },
   });
   node.className = "vote";

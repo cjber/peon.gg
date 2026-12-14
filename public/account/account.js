@@ -76,10 +76,10 @@ async function settle(list, row, method, path, answer) {
 }
 
 // For a button that settles a row at once. The list's heading takes the focus.
-async function settleNow(list, row, method, path) {
+async function settleNow(list, row, method, path, answer) {
   showError(byId(`${list}-error`), "");
   try {
-    await settle(list, row, method, path);
+    await settle(list, row, method, path, answer);
     byId(`${list}-title`).focus();
   } catch (failure) {
     showError(byId(`${list}-error`), failure.message);
@@ -91,7 +91,7 @@ function rowButton(text, title, onclick) {
 }
 
 // A request that players say is not needed any more. The admin can change the reason and link before everybody sees them.
-function unneededRow({ request, title, said, reasons }) {
+function unneededRow({ request, title, said, last, reasons }) {
   const accept = () => {
     const reason = el("input", { type: "text", id: "reason", required: true, minlength: 3, maxlength: 200, autocomplete: "off", value: reasons[0].reason });
     const link = el("input", { type: "url", id: "link", maxlength: 500, autocomplete: "off", value: reasons[0].link ?? "" });
@@ -100,7 +100,7 @@ function unneededRow({ request, title, said, reasons }) {
       return () => byId("unneeded-title").focus();
     });
   };
-  const dismiss = () => settleNow("unneeded", row, "POST", `/api/requests/${request}/kept`);
+  const dismiss = () => settleNow("unneeded", row, "POST", `/api/requests/${request}/kept`, { last });
   const row = el(
     "li",
     {},

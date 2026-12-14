@@ -312,19 +312,6 @@ td:last-child { padding-right: 16px; }
   border: 1px solid var(--line);
 }
 .ask-box h1 { font-size: 36px; }
-.leader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 26px;
-  padding: 13px 28px;
-  color: var(--dim);
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-  min-height: 54px;
-}
-.leader a { color: var(--bright); }
-.leader :last-child { margin-left: auto; }
 
 /* Requests */
 
@@ -398,9 +385,13 @@ textarea {
 .ask { color: var(--bright); font-weight: 700; }
 .requests .item small { font-size: 16px; }
 .when { color: var(--dim); font-size: 16px; }
-.facts { display: flex; align-items: center; gap: 5px; height: 26px; }
-.facts b { margin-left: 5px; min-width: 0; color: var(--text); }
-.facts .more { flex: none; }
+.facts { position: relative; display: flex; align-items: center; gap: 5px; height: 26px; }
+.facts b { margin-left: 5px; color: var(--text); white-space: nowrap; }
+.has-tip { position: relative; padding: 0; border: 0; background: none; font-weight: 700; text-underline-offset: 3px; }
+.has-tip:is(:hover, :focus) { text-decoration: underline dotted; }
+/* As wide as the line it belongs to, so it never leaves the window. It touches the line, so the pointer can reach it. */
+.tip { position: absolute; z-index: 2; bottom: 100%; left: 0; width: 100%; display: none; padding: 7px 11px; color: var(--text); background: var(--raise); border: 1px solid var(--edge); }
+.tip:hover, .facts:has(.has-tip:is(:hover, :focus)) .tip { display: grid; }
 .facts .unclaimed { color: var(--dim); font-weight: 400; }
 .show-more { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 700; }
 .show-more:hover { background: var(--raise); }
@@ -548,8 +539,6 @@ code { font: 14px/1.6 ui-monospace, monospace; }
   .nameplate { font-size: 15px; }
   .ask-box { position: static; width: auto; padding: 16px; border-width: 1px 0 0; }
   .ask-box h1 { font-size: 32px; }
-  .leader { padding: 13px 16px; }
-  .leader :last-child { margin-left: 0; }
   /* The title gets two lines, with the versions under it. */
   .requests, .requests tbody { display: block; }
   .requests tr { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-content: center; height: 98px; border-bottom: 1px solid var(--row); }
@@ -595,5 +584,7 @@ code { font: 14px/1.6 ui-monospace, monospace; }
 @media (pointer: coarse) {
   :root { --control: 44px; }
   .checks label { min-height: 44px; }
+  .has-tip::after { position: absolute; inset: -11px; content: ""; }
+  .has-tip { text-decoration: underline dotted; }
   .link-button, .quiet-action, .asked { min-height: 44px; }
 }

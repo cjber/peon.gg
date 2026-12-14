@@ -50,7 +50,7 @@ test("a visitor reads the board and a request, and is asked to sign in to vote",
   await expect(page.locator("#requests tr")).toHaveCount(20);
   await expect(page.locator("#requests tr").first()).toContainText("Mail subject from the item");
   await expect(page.locator("#village a")).toHaveText(["Mail subject from the itemBeing built", "Bob", "Example Mail"]);
-  await page.locator("#requests tr").first().getByRole("button").click();
+  await page.locator("#requests .vote").first().click();
   await expect(page.getByRole("dialog")).toContainText("Sign in with Discord to vote");
   await page.getByRole("button", { name: "Cancel" }).click();
   await requestRow(page, "Mail subject").getByRole("link", { name: "Mail subject from the item" }).click();
@@ -215,7 +215,11 @@ test("a visitor sees only the requests for their version of the game", async ({ 
 
 test("a visitor finds the requests nobody is building", async ({ page }) => {
   await page.goto("/");
-  await expect(requestRow(page, "Mail subject")).toContainText("Example Mail1 building");
+  const row = requestRow(page, "Mail subject");
+  await expect(row.locator(".facts b")).toHaveText("1 build, 1 building");
+  await expect(row.getByRole("tooltip")).toBeHidden();
+  await row.getByRole("button", { name: "1 build" }).hover();
+  await expect(row.getByRole("tooltip")).toHaveText("Example Mail");
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
   await page.getByLabel("Game version").selectOption("Forever");
   const progress = page.getByLabel("Progress");
@@ -237,13 +241,6 @@ test("a vote stays on the request when the order changes", async ({ page, baseUR
   await expect(vote).toHaveAttribute("aria-pressed", "true");
   await vote.click();
   await expect(vote).toContainText("0");
-  const top = requestRow(page, "Mail subject from the item").getByRole("button");
-  for (const _ of ["press", "press again"]) {
-    const saved = page.waitForResponse((response) => response.url().endsWith("/vote"));
-    await top.click();
-    await expect(page.locator("#leader")).toContainText(`${await top.locator("b").textContent()} vote`);
-    await saved;
-  }
 });
 
 test("rows are one height and controls on a line are another, at every width", async ({ page }) => {

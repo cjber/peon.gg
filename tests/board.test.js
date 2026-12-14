@@ -144,7 +144,7 @@ test("a request keeps the player's own words and starts with their vote", async 
       votes: 1,
       builds: 0,
       builders: 0,
-      build: null,
+      best: [],
       voted: 1,
     },
   );
@@ -477,7 +477,7 @@ test("a player has one pick per request and may tick each rating", async () => {
   assert.equal((await call(ANN, "PUT", `/api/builds/${two.id}/marks/nonsense`)).status, 404);
   const [top, other] = await read();
   const [listed] = (await call(ANN, "GET", "/api/board")).requests;
-  assert.deepEqual([listed.build, listed.builds], [top.name, 2], "the list names the build that the page puts first");
+  assert.deepEqual([listed.best, listed.builds], [[top.name, other.name], 2], "the list names the builds in the page's order");
   assert.deepEqual([top.id, top.picks, top.picked, top.looks, top.my_looks, top.works], [two.id, 1, 1, 1, 1, 0]);
   assert.equal(other.picks, 0);
 });
@@ -772,13 +772,23 @@ test("players say a request is not needed, the channel hears once, and the admin
   assert.deepEqual([seen.request.unneeded, seen.request.closed], [2, null]);
   assert.doesNotMatch(JSON.stringify(seen), /patched|example\.com/, "reasons wait for the admin");
   assert.deepEqual((await call(BOB, "GET", "/api/me")).unneeded, []);
-  const [{ request, said, reasons }] = await waiting();
+  const [{ request, said, last, reasons }] = await waiting();
   assert.deepEqual([request, said, reasons.map(({ user }) => user).sort()], [id, 2, ["Bob", "Cat"]]);
 
-  assert.equal((await call(BOB, "POST", `${path}/kept`)).status, 404);
-  assert.equal((await call(ADMIN, "POST", `${path}/kept`)).status, 200);
+  assert.equal((await call(BOB, "POST", `${path}/kept`, { last })).status, 404);
+  assert.equal((await call(ADMIN, "POST", `${path}/kept`, { last: last - 1 })).status, 200);
+  assert.equal((await waiting())[0].said, 2, "what the admin has not seen waits");
+  assert.equal((await call(ADMIN, "POST", `${path}/kept`, { last })).status, 200);
   assert.deepEqual(await waiting(), []);
-  assert.equal((await say(BOB, "again")).status, 409);
+  await call(BOB, "DELETE", "/api/me");
+  assert.equal((await say(BOB, "again")).status, 409, "a new account on the same Discord login");
+  assert.deepEqual(
+    env.DB.sqlite
+      .prepare("SELECT DISTINCT reason, url FROM unneeded")
+      .all()
+      .map((row) => ({ ...row })),
+    [{ reason: null, url: null }],
+  );
 
   await call(NEW, "GET", path);
   await say(ANN, "I found one");

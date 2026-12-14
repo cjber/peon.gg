@@ -105,6 +105,9 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
 12. Keep the Blizzard trademark line in every footer.
 13. No slogan endings. A clause added for rhythm, "so the slop sinks", says nothing a player can check:
     replace it with what they do, "downvote the slop".
+14. No comma splices: two full statements, or two commands, are never joined by a comma alone. Join them with a
+    word or make two sentences: "Upvote the good ones and downvote the slop", not "Upvote the good ones, downvote
+    the slop". The clipped pair is a rhythm that generated copy falls into.
 
 ## Check before shipping
 
