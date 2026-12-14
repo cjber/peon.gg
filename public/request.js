@@ -1,6 +1,7 @@
 // One request: its builds to try, the comments, and who is building it. The title and text are already in the page.
 
 import { el, slot } from "./lib/data.js";
+import { SLOP_ICON } from "./lib/icon-choices.js";
 import {
   accountLine,
   api,
@@ -148,6 +149,7 @@ function buildCard(build, picks) {
   });
   pick.node.className = "vote";
   slop.node.className = "vote slop";
+  slop.node.prepend(slot(SLOP_ICON));
   picks.push(pick);
   const ratings = RATINGS.map(([kind, word]) =>
     countButton({
