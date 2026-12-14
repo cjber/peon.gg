@@ -354,6 +354,12 @@ textarea {
 .points .rep { grid-column: 1 / -1; }
 .filters { display: flex; gap: 8px 14px; }
 .filters select { width: auto; }
+/* Beside the heading there is no room for every filter, so they have a line of their own before one more shows. */
+.panel-head:has(.filters) { container-type: inline-size; }
+@container (max-width: 735px) {
+  .filters { flex: 1 0 100%; }
+  #order { margin-left: auto; }
+}
 .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .checks label { display: flex; align-items: center; gap: 7px; min-height: 30px; }
 .version { flex: none; }
@@ -566,14 +572,12 @@ code { font: 14px/1.6 ui-monospace, monospace; }
   .site-foot { padding: 20px 16px; }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .filters { display: grid; flex: 1 0 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .filters select { width: 100%; padding: 0 26px 0 9px; background-position: right 14px center, right 9px center; }
   #order { grid-column: span 2; width: 100%; }
-  #order label { flex: 1; justify-content: center; }
-}
-
-@media (max-width: 700px) {
+  #period:not([hidden]) + #order { grid-column: auto; }
+  #order label { flex: 1; justify-content: center; padding: 0 4px; }
   .site-head { display: block; height: auto; padding: 0; }
   .site-brand { display: block; padding: 11px 16px 5px; }
   .site-nav { justify-content: space-between; gap: 0; height: 46px; padding: 0 10px; }

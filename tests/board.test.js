@@ -646,13 +646,19 @@ test("requests come a page at a time, in every order, and only those asked for",
   assert.deepEqual(await read("order=new&page=2"), { status: 200, more: true, ids: down(25, 20) });
   assert.deepEqual(await read("order=new&page=3"), { status: 200, more: false, ids: down(5, 5) });
   assert.deepEqual((await read("order=top")).ids.slice(0, 3), [3, 5, 45]);
+  vote.run(11, ANN.id, seconds() - 3 * DAY);
+  vote.run(11, BOB.id, seconds() - 3 * DAY);
+  assert.deepEqual((await read("order=top&period=day")).ids, [5]);
+  assert.deepEqual((await read("order=top&period=week")).ids, [11, 5]);
+  assert.equal((await read("order=new&period=day")).ids.length, 20, "only top has a period");
+  env.DB.sqlite.prepare("DELETE FROM votes WHERE request_id = 11").run();
   assert.deepEqual((await read("")).ids.slice(0, 2), [5, 45], "old votes don't make a request hot");
   assert.deepEqual((await read("version=era&order=new")).ids, down(44, 20, 2));
   assert.deepEqual((await read("progress=building")).ids, [7]);
   assert.deepEqual((await read("progress=built")).ids, [2]);
   const unclaimed = (await read("progress=unclaimed&size=100")).ids;
   assert.deepEqual([unclaimed.length, unclaimed.includes(7), unclaimed.includes(2), unclaimed.includes(9)], [43, false, false, true]);
-  for (const query of ["order=constructor", "version=wod", "progress=x", "size=5000", "page=0", "page=1e3"])
+  for (const query of ["order=constructor", "order=top&period=constructor", "version=wod", "progress=x", "size=5000", "page=0", "page=1e3"])
     assert.equal((await read(query)).status, 400, query);
 });
 
