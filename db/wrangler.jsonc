@@ -1,7 +1,0 @@
-// The database behind the requests on peon.gg. The Pages project "peon" binds it as DB.
-// Apply migrations with: wrangler d1 migrations apply peon --config db/wrangler.jsonc [--local | --remote]
-{
-  "name": "peon-db",
-  "compatibility_date": "2026-09-01",
-  "d1_databases": [{ "binding": "DB", "database_name": "peon", "database_id": "0c5b5e8a-24a8-4930-a503-8f1bb0bdec2c", "migrations_dir": "migrations" }]
-}

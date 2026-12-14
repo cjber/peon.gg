@@ -1,6 +1,6 @@
-// Fails when the versions in peon/lib/versions.js are no longer the ones people play: a version moved to another
+// Fails when the versions in public/lib/versions.js are no longer the ones people play: a version moved to another
 // expansion, or a new one appeared. Both show in the branches of the game's interface code, one for each version.
-import { VERSIONS } from "../peon/lib/versions.js";
+import { VERSIONS } from "../public/lib/versions.js";
 
 const REPO = "Gethe/wow-ui-source";
 // How the patch numbers of each version start. Retail is whatever is newest.

@@ -1,4 +1,4 @@
-// Asks the live sites for the things they must always answer. Exits 1 and names what failed.
+// Asks the live site for the things it must always answer. Exits 1 and names what failed.
 // node scripts/smoke.js [peon.gg's origin, such as a preview's]
 
 const peon = new URL(process.argv[2] ?? "https://peon.gg").origin;
@@ -26,8 +26,6 @@ const CHECKS = {
   [`${peon}/api/leaders`]: async (url) => ok((await (await get(url)).json()).month, "has no leaderboard"),
   [`${peon}/requests.md`]: async (url) => ok((await (await get(url)).text()).includes("/requests/"), "lists no requests"),
   [`${peon}/llms.txt`]: get,
-  "https://wow.cjber.dev/": get,
-  "https://wow.cjber.dev/stats.json": async (url) => ok((await (await get(url)).json()).total > 0, "has no download count"),
 };
 
 // A single slow answer is not an outage, so a check fails only when every try does.

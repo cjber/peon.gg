@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { day, latestWork, plural, webUrl } from "../peon/lib/requests.js";
+import { day, latestWork, plural, webUrl } from "../public/lib/requests.js";
 
 test("a date shows its year only when it is not this year", () => {
   const today = new Date(2026, 11, 14);

@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 
-import { ICON_CHOICES } from "../peon/lib/icon-choices.js";
+import { ICON_CHOICES } from "../public/lib/icon-choices.js";
 
-const root = new URL("../peon/", import.meta.url);
+const root = new URL("../public/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
 
 test("the skill index matches the skill it points at", () => {

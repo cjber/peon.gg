@@ -5,16 +5,15 @@ import fs from "node:fs";
 import { SQL } from "./seed.js";
 
 const path = (name) => new URL(name, import.meta.url).pathname;
+const root = path("..");
 const [port] = process.argv.slice(2);
 const state = path("results/state");
-const config = path("../db/wrangler.jsonc");
-const [, database] = fs.readFileSync(config, "utf8").match(/"database_id": "([^"]+)"/);
-const wrangler = (...args) => execFileSync("npx", ["--no-install", "wrangler", ...args], { stdio: "inherit", env: { ...process.env, CI: "1" } });
+const wrangler = (...args) => execFileSync("npx", ["--no-install", "wrangler", ...args], { cwd: root, stdio: "inherit", env: { ...process.env, CI: "1" } });
 
 fs.rmSync(state, { recursive: true, force: true });
 fs.mkdirSync(state, { recursive: true });
 fs.writeFileSync(`${state}/seed.sql`, SQL);
-const local = ["--local", "--config", config, "--persist-to", state];
+const local = ["--local", "--persist-to", state];
 wrangler("d1", "migrations", "apply", "peon", ...local);
 wrangler("d1", "execute", "peon", "--file", `${state}/seed.sql`, ...local);
 
@@ -22,10 +21,10 @@ wrangler("d1", "execute", "peon", "--file", `${state}/seed.sql`, ...local);
 const log = fs.openSync(path("results/server.log"), "w");
 const site = spawn(
   "npx",
-  ["--no-install", "wrangler", "pages", "dev", ".", "--port", port, "--local-protocol", "https", "--d1", `DB=${database}`, "--persist-to", state]
-    .concat(["--compatibility-date", "2026-09-01", "--show-interactive-dev-session=false"])
+  ["--no-install", "wrangler", "pages", "dev", "--port", port, "--local-protocol", "https", "--persist-to", state]
+    .concat(["--show-interactive-dev-session=false"])
     .concat(["--binding", "DISCORD_CLIENT_ID=client", "--binding", "DISCORD_WEBHOOK_URL=http://127.0.0.1:9/"]),
-  { cwd: path("../peon"), stdio: ["ignore", log, log] },
+  { cwd: root, stdio: ["ignore", log, log] },
 );
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => site.kill(signal));
 site.on("exit", (code) => process.exit(code ?? 0));

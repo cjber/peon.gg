@@ -35,7 +35,7 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TITLE: A live site is down
+      TITLE: peon.gg is down
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +43,6 @@ jobs:
           persist-credentials: false
       - if: needs.check.result != 'success'
         run: |
-          scripts/alert-issue.sh failed "scripts/smoke.js could not get what it needs from peon.gg or wow.cjber.dev. The run's log names each address that failed. Start with docs/operations.md."
+          scripts/alert-issue.sh failed "scripts/smoke.js could not get what it needs from peon.gg. The run's log names each address that failed. Start with docs/operations.md."
       - if: needs.check.result == 'success'
         run: scripts/alert-issue.sh passed

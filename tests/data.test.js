@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { el, loadData } from "../peon/lib/data.js";
+import { el, loadData } from "../public/lib/data.js";
 
 class FakeElement {
   constructor(tag) {
@@ -46,7 +46,7 @@ test("loadData fetches the data file beside the module", async (t) => {
 
   assert.deepEqual(await loadData("village.json"), { wide: { plots: [] } });
   assert.equal(requested.length, 1);
-  assert.match(requested[0], /\/peon\/data\/village\.json$/);
+  assert.match(requested[0], /\/public\/data\/village\.json$/);
 });
 
 test("loadData throws on a bad status", async (t) => {
