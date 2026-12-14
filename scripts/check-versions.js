@@ -17,12 +17,12 @@ async function get(url) {
 }
 
 const wrong = [];
-for (const [version, { name, branch }] of VERSIONS) {
+for (const [version, { name, branch }] of [...VERSIONS].filter(([, { branch }]) => branch)) {
   const patch = (await (await get(`https://raw.githubusercontent.com/${REPO}/${branch}/version.txt`)).text()).trim();
   console.log(name, patch);
   if (!patch.startsWith(PATCHES[version])) wrong.push(`${name} is now ${patch}`);
 }
-const known = [...VERSIONS.values()].map(({ branch }) => branch);
+const known = [...VERSIONS.values()].map(({ branch }) => branch).filter(Boolean);
 for (const { name } of await (await get(`https://api.github.com/repos/${REPO}/branches?per_page=100`)).json()) {
   if (!known.includes(name) && !LEFT_OUT.test(name)) wrong.push(`${name} is a new version`);
 }

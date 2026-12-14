@@ -66,7 +66,7 @@ test("the icons a player can choose are the only ones kept", () => {
 });
 
 test("every game version has its icon", () => {
-  const wanted = [...VERSIONS.keys()].map((id) => `${id}.webp`);
+  const wanted = [...VERSIONS.values()].filter(({ icon }) => icon).map(({ icon }) => icon.replace("/versions/", ""));
   assert.deepEqual(fs.readdirSync(new URL("versions/", root)).sort(), wanted.sort());
 });
 

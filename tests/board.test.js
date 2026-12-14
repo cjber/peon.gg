@@ -41,6 +41,7 @@ const ADMIN = { id: idAged(900, 3), name: "Admin" };
 const file = (version, fileDate) => ({ fileDate, sortableGameVersions: [{ gameVersionTypeId: version }] });
 const addon = (over = {}) => ({
   id: 77,
+  gameId: 1,
   slug: "alt-cooldowns",
   name: "Alt Cooldowns",
   isAvailable: true,
@@ -134,6 +135,7 @@ test("a request keeps the player's own words and starts with their vote", async 
     { ...requests[0], created: 0 },
     {
       id,
+      game: 1,
       title: title.trim(),
       body: "sick of it",
       icon: 132873,
@@ -149,6 +151,32 @@ test("a request keeps the player's own words and starts with their vote", async 
       voted: 1,
     },
   );
+});
+
+test("a request can be for any game on CurseForge, with its own icons, versions and links", async () => {
+  // Stardew Valley has no choice of version, so any file counts; Minecraft has versions, and an icon from its categories.
+  const stardew = await call(ANN, "POST", "/api/requests", asked({ game: 669, icon: 4644, versions: [] }));
+  assert.equal(stardew.status, 201);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 669, icon: 132382, versions: [] }))).status, 400);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 669, icon: 4644 }))).status, 400);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 432, icon: 6814, versions: [] }))).status, 400);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 432, icon: 6814, versions: ["minecraft-1-21"] }))).status, 201);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ game: 5, icon: 6814, versions: [] }))).status, 400);
+  const wow = await ask(BOB);
+
+  const games = async (query) => (await call(null, "GET", `/api/requests?${query}`)).requests.map(({ game }) => game);
+  assert.deepEqual(await games("game=669"), [669]);
+  assert.deepEqual(await games("game=1"), [1]);
+  assert.deepEqual((await games("")).toSorted(), [1, 432, 669]);
+  assert.deepEqual(await games("version=minecraft-1-21"), [432]);
+  assert.equal((await call(null, "GET", "/api/requests?game=669&version=forever")).status, 400);
+
+  mods = [addon({ gameId: 669, slug: "tractor-mod", latestFiles: [file(587, "2026-12-01T00:00:00Z")] })];
+  const wrongGame = await call(BOB, "POST", `/api/requests/${stardew.id}/builds`, link);
+  assert.equal(wrongGame.status, 400);
+  const mod = { url: "https://www.curseforge.com/stardewvalley/mods/tractor-mod" };
+  assert.equal((await call(BOB, "POST", `/api/requests/${stardew.id}/builds`, mod)).status, 201);
+  assert.equal((await call(ANN, "POST", `/api/requests/${wow}/builds`, mod)).status, 400);
 });
 
 test("a key requests, claims and adds builds, and leaves the rest to the player", async () => {
