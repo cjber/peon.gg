@@ -27,7 +27,7 @@ export async function onRequestGet(context) {
   const set = (value) => ({ element: (element) => void element.setAttribute("content", value) });
   const html = new HTMLRewriter()
     .on("title", { element: (element) => void element.setInnerContent(`${title}, an addon request on peon.gg`) })
-    .on('meta[name="description"], meta[property="og:description"]', set(body.slice(0, 155) || "An addon request for WoW: Forever."))
+    .on('meta[name="description"], meta[property="og:description"]', set(body.slice(0, 155) || "An addon request for World of Warcraft."))
     .on('meta[property="og:title"]', set(title))
     .on('meta[property="og:url"]', set(url))
     .on('link[rel="canonical"], link[rel="alternate"]', {

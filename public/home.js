@@ -2,6 +2,7 @@
 
 import { el, slot } from "./lib/data.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
+import { month, placed } from "./lib/leaders.js";
 import {
   accountLine,
   api,
@@ -18,6 +19,7 @@ import {
   voteButton,
   webUrl,
 } from "./lib/requests.js";
+import { VERSIONS, versionNames } from "./lib/versions.js";
 import { openVillage } from "./lib/village.js";
 
 const FIRST_ROWS = 12;
@@ -33,6 +35,7 @@ const post = byId("post");
 const postForm = byId("post-form");
 const boardError = byId("board-error");
 const order = byId("order");
+const version = byId("version");
 
 let board = { me: null, requests: [], claims: [], builds: [] };
 let showAll = false;
@@ -42,9 +45,12 @@ const village = openVillage(byId("village")).catch((failure) => {
   return () => {};
 });
 fillIconPicker();
+fillVersions();
 ask.addEventListener("submit", (event) => {
   event.preventDefault();
-  openPost({ ...readPost(), title: ask.elements.title.value });
+  const answers = readPost();
+  if (!answers.versions.length) answers.versions.push(version.value || "forever");
+  openPost({ ...answers, title: ask.elements.title.value });
 });
 postForm.addEventListener("submit", sendPost);
 byId("post-cancel").addEventListener("click", () => post.close());
@@ -52,6 +58,7 @@ byId("post-sign-in").addEventListener("click", () => sessionStorage.setItem(DRAF
 copyOnClick(byId("copy-prompt"), byId("prompt"));
 byId("get-key").addEventListener("click", getKey);
 order.addEventListener("change", renderRequests);
+version.addEventListener("change", renderRequests);
 byId("show-all").addEventListener("click", () => {
   showAll = true;
   renderRequests();
@@ -61,6 +68,7 @@ if (new URLSearchParams(location.search).has("sign-in")) {
   showError(boardError, "Discord could not sign you in. Try again.");
   history.replaceState(null, "", "/");
 }
+api("GET", "/api/leaders").then(renderBest, console.error);
 try {
   board = await api("GET", "/api/board");
   render();
@@ -112,25 +120,46 @@ function renderLeader(request, claims) {
   );
 }
 
+// The three best of this month in each list.
+function renderBest({ month: best }) {
+  byId("best-title").textContent = `${month()}'s best`;
+  for (const [list, leaders] of Object.entries(best)) {
+    byId(`best-${list}`).replaceChildren(
+      ...placed(leaders.slice(0, 3)).map(({ place, name, score }) => el("li", {}, el("span", { text: place }), name, el("b", { text: score }))),
+    );
+    byId(`best-${list}-title`).hidden = byId(`best-${list}`).hidden = leaders.length === 0;
+  }
+  byId("best-panel").hidden = !best.requests.length && !best.builds.length;
+}
+
 function renderRequests() {
   const newest = order.elements.order.value === "new";
-  const sorted = newest ? board.requests.toSorted((a, b) => b.created - a.created || b.id - a.id) : board.requests;
+  const wanted = board.requests.filter(({ versions }) => !version.value || versions.includes(version.value));
+  const sorted = newest ? wanted.toSorted((a, b) => b.created - a.created || b.id - a.id) : wanted;
   const shown = showAll ? sorted : sorted.slice(0, FIRST_ROWS);
   byId("requests").replaceChildren(...shown.map(requestRow));
   byId("no-requests").hidden = sorted.length > 0;
+  byId("no-requests").textContent = version.value ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.` : "No requests yet.";
   byId("show-all").hidden = shown.length === sorted.length;
   byId("show-all").textContent = `Show all ${sorted.length} requests`;
 }
 
 function requestRow(request) {
-  const { id, title, body, icon, source, created, builds } = request;
+  const { id, title, body, icon, source, created, builds, versions } = request;
   const text = el("span", {}, requestLink(id, title, "ask"), body && el("small", { text: body }));
   return el(
     "tr",
     {},
     el("td", { class: "vote-cell" }, voteButton(board.me, request, boardError)),
     el("td", {}, el("span", { class: "item" }, slot(icon), text)),
-    el("td", { class: "when" }, askedBy(request), !source && `, ${day(created)}`, builds > 0 && el("b", { text: plural(builds, "build") })),
+    el(
+      "td",
+      { class: "when" },
+      askedBy(request),
+      !source && `, ${day(created)}`,
+      el("small", { text: versionNames(versions) }),
+      builds > 0 && el("b", { text: plural(builds, "build") }),
+    ),
   );
 }
 
@@ -190,18 +219,26 @@ function fillIconPicker() {
   );
 }
 
-function readPost() {
-  return Object.fromEntries(new FormData(postForm));
+function fillVersions() {
+  const choices = [...VERSIONS].map(([id, { name }]) => ({ id, name }));
+  version.append(...choices.map(({ id, name }) => el("option", { value: id, text: name })));
+  byId("versions").replaceChildren(...choices.map(({ id, name }) => el("label", {}, el("input", { type: "checkbox", name: "versions", value: id }), name)));
 }
 
-function openPost(answers) {
+function readPost() {
+  const data = new FormData(postForm);
+  return { ...Object.fromEntries(data), versions: data.getAll("versions") };
+}
+
+function openPost({ versions, ...answers }) {
+  for (const box of postForm.elements.versions) box.checked = versions.includes(box.value);
   for (const [name, value] of Object.entries(answers)) postForm.elements[name].value = value;
   byId("post-submit").hidden = !board.me;
   byId("post-sign-in").hidden = Boolean(board.me);
   byId("post-sign-in").href = signInUrl();
   showError(byId("post-error"), "");
   post.showModal();
-  postForm.elements.now.focus();
+  postForm.elements.versions[0].focus();
   postForm.querySelector("#icons :checked").scrollIntoView({ block: "nearest" });
 }
 
@@ -220,12 +257,12 @@ async function sendPost(event) {
   const submit = byId("post-submit");
   submit.disabled = true;
   try {
-    const { title, icon, ...answers } = readPost();
+    const { title, icon, versions, ...answers } = readPost();
     const body = Object.entries(QUESTIONS)
       .filter(([name]) => answers[name].trim())
       .map(([name, heading]) => `${heading}: ${answers[name].trim()}`)
       .join("\n\n");
-    const { id } = await api("POST", "/api/requests", { title, body, icon: Number(icon) });
+    const { id } = await api("POST", "/api/requests", { title, body, versions, icon: Number(icon) });
     location.href = `/requests/${id}`;
   } catch (failure) {
     showError(byId("post-error"), failure.message);

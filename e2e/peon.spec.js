@@ -50,12 +50,34 @@ test("a player posts a request and keeps it after a reload", async ({ page, base
   await page.locator("#ask button").click();
   await page.locator("#post-form [name=now]").fill("I run out in the middle of a dungeon.");
   await page.locator("#post-form [name=want]").fill("A warning at 200 arrows.");
+  await page.getByRole("checkbox", { name: "Classic Era" }).check();
   await page.locator("#post-submit").click();
   await expect(page).toHaveURL(/\/requests\/\d+$/);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Low ammo warning");
   await expect(page.locator("#request-body")).toHaveText("What happens now: I run out in the middle of a dungeon. What it should do: A warning at 200 arrows.");
+  await expect(page.locator("#request-versions")).toHaveText("Wanted in Forever, Classic Era");
   await expect(page.locator("#vote")).toContainText("1");
+});
+
+test("a visitor sees only the requests for their version of the game", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Game version").selectOption("Retail");
+  await expect(page.locator("#requests tr")).toHaveCount(1);
+  await expect(requestRow(page, "Mail subject")).toContainText("Forever, Retail");
+  await page.getByLabel("Game version").selectOption("Classic Era");
+  await expect(page.locator("#no-requests")).toHaveText("Nobody has asked for a Classic Era addon yet.");
+});
+
+test("the leaderboard shows who earned points", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#best-requests")).toContainText("Ann");
+  await page.getByRole("navigation").getByRole("link", { name: "Leaderboard" }).click();
+  await expect(page.locator("#requests")).toContainText("Mail subject from the item");
+  await expect(page.locator("#builds")).toContainText("Example Author");
+  await expect(page.locator("#builds")).toContainText("Friendly");
+  await page.getByText("All time").click();
+  await expect(page.locator("#requests")).toContainText("Ann");
 });
 
 test("a player votes, claims and comments", async ({ page, baseURL }) => {
@@ -128,7 +150,7 @@ test("the request form keeps what was typed, has no accessibility failures and f
   expect(await page.locator("#post").evaluate((form) => form.scrollWidth - form.clientWidth)).toBe(0);
 });
 
-for (const path of ["/", "/requests/1", "/privacy/"]) {
+for (const path of ["/", "/requests/1", "/leaderboard/", "/privacy/"]) {
   test(`${path} has no accessibility failures and fits a phone`, async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

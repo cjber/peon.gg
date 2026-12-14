@@ -23,6 +23,7 @@ const CHECKS = {
   },
   // Reads the database, so it fails when a migration is missing too.
   [`${peon}/api/board`]: async (url) => ok((await (await get(url)).json()).requests.length > 0, "lists no requests"),
+  [`${peon}/api/leaders`]: async (url) => ok((await (await get(url)).json()).month, "has no leaderboard"),
   [`${peon}/requests.md`]: async (url) => ok((await (await get(url)).text()).includes("/requests/"), "lists no requests"),
   [`${peon}/llms.txt`]: get,
   "https://wow.cjber.dev/": get,

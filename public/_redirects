@@ -5,3 +5,6 @@
 /professions/* / 302
 /gathering / 302
 /gathering/* / 302
+
+# The skill's first name.
+/.well-known/agent-skills/build-wow-forever-addon/* /.well-known/agent-skills/build-wow-addon/:splat 301

@@ -29,8 +29,10 @@ export const SQL = [
     ([id, user, source, title, body]) =>
       `INSERT INTO requests (id, user_id, source_url, title, body, icon, created) VALUES (${id}, ${user}, ${source && text(source)}, ${text(title)}, ${text(body)}, 136243, ${now - id * 60});`,
   ),
-  ...[ann.id, bob.id].map((id) => `INSERT INTO votes VALUES (1, '${id}');`),
+  ...[ann.id, bob.id].map((id) => `INSERT INTO votes (request_id, user_id, created) VALUES (1, '${id}', ${now});`),
   `INSERT INTO claims VALUES (1, '${bob.id}', ${now - 60});`,
   `INSERT INTO builds (id, request_id, user_id, project_id, url, name, author, image, downloads, released, checked, created)
    VALUES (1, 1, '${bob.id}', 77, 'https://www.curseforge.com/wow/addons/example-mail', 'Example Mail', 'Example Author', 'https://media.forgecdn.net/example.png', 12840, ${now - DAY}, ${now}, ${now - 3600});`,
+  `INSERT INTO picks (request_id, user_id, build_id, created) VALUES (1, '${ann.id}', 1, ${now});`,
+  `UPDATE requests SET versions = '["forever","retail"]' WHERE id = 1;`,
 ].join("\n");

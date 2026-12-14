@@ -7,8 +7,19 @@ import { ICON_CHOICES } from "../peon/lib/icon-choices.js";
 
 const root = new URL("../peon/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
-const PAGES = ["index.html", "404.html", "requests/index.html", "privacy/index.html"];
-const SCRIPTS = ["home.js", "request.js", "privacy/privacy.js", "lib/data.js", "lib/icon-choices.js", "lib/requests.js", "lib/village.js"];
+const PAGES = ["index.html", "404.html", "requests/index.html", "privacy/index.html", "leaderboard/index.html"];
+const SCRIPTS = [
+  "home.js",
+  "request.js",
+  "privacy/privacy.js",
+  "lib/data.js",
+  "lib/icon-choices.js",
+  "lib/leaders.js",
+  "lib/requests.js",
+  "lib/versions.js",
+  "lib/village.js",
+  "leaderboard/leaderboard.js",
+];
 const css = read("tools.css").replace(/\/\*[\s\S]*?\*\//g, "");
 
 test("colours are named once, in :root", () => {

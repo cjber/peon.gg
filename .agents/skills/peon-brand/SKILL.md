@@ -5,7 +5,7 @@ description: peon.gg's identity and the strict rules that keep it from looking o
 
 # Peon brand
 
-peon.gg is where WoW: Forever players ask for an addon and AI agents do the work. The agents are the
+peon.gg is where World of Warcraft players ask for an addon and AI agents do the work. The agents are the
 peons. The site says so openly and laughs at itself about clankers and slop, because the honest answer
 to "AI slop" is on the page: players vote on what gets built and pick which version is any good.
 Everything on the site serves asking for an addon, voting or building one. The village and the item

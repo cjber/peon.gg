@@ -18,7 +18,7 @@ A change to the database goes first, because Pages does not run migrations:
 Two things report a failure:
 
 - **The private Discord channel** gets every unexpected error in peon.gg's functions, at most once in ten minutes per route and data centre, along with each new post and report.
-- **A GitHub issue, "A live site is down"**, opens when `uptime.yml` cannot get a page or the list of requests after three tries, and closes itself. The workflow is scheduled every 15 minutes and GitHub can start it late. GitHub also turns schedules off after 60 days without a commit: enable it again under Actions.
+- **A GitHub issue, "A live site is down"**, opens when `uptime.yml` cannot get a page or the list of requests after three tries, and closes itself. The workflow is scheduled every 15 minutes and GitHub can start it late. GitHub also turns schedules off after 60 days without a commit: enable it again under Actions. `versions.yml` does the same weekly with "The game versions on peon.gg are out of date".
 
 Then:
 

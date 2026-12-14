@@ -116,19 +116,34 @@ async function call(user, method, path, body, headers = {}) {
   return { status: response.status, response, ...(text && JSON.parse(text)) };
 }
 
-const ask = async (user = ANN, title = "low ammo warning") => (await call(user, "POST", "/api/requests", { title, body: "", icon: 132382 })).id;
+const asked = (over = {}) => ({ title: "low ammo warning", body: "", icon: 132382, versions: ["forever"], ...over });
+const ask = async (user = ANN, title = "low ammo warning", versions = ["forever"]) =>
+  (await call(user, "POST", "/api/requests", asked({ title, versions }))).id;
 const link = { url: "https://www.curseforge.com/wow/addons/alt-cooldowns" };
 
 test("a request keeps the player's own words and starts with their vote", async () => {
   const title = "  disenchant all <b>button</b> lol ";
-  const { status, id } = await call(ANN, "POST", "/api/requests", { title, body: "sick of it", icon: 132873 });
+  const { status, id } = await call(ANN, "POST", "/api/requests", asked({ title, body: "sick of it", icon: 132873, versions: ["retail", "forever"] }));
   assert.equal(status, 201);
   const { requests, me } = await call(ANN, "GET", "/api/board");
   assert.deepEqual(me, { name: "Ann", admin: false });
   assert.equal(requests.length, 1);
   assert.deepEqual(
     { ...requests[0], created: 0 },
-    { id, title: title.trim(), body: "sick of it", icon: 132873, created: 0, source: null, user: "Ann", votes: 1, builds: 0, builders: 0, voted: 1 },
+    {
+      id,
+      title: title.trim(),
+      body: "sick of it",
+      icon: 132873,
+      versions: ["forever", "retail"],
+      created: 0,
+      source: null,
+      user: "Ann",
+      votes: 1,
+      builds: 0,
+      builders: 0,
+      voted: 1,
+    },
   );
 });
 
@@ -138,7 +153,7 @@ test("a key requests, claims and adds builds, and leaves the rest to the player"
   assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM sessions WHERE token_hash = ?").get(key).n, 0);
   const agent = (method, path, body, with_ = key) => call(null, method, path, body, { Authorization: `Bearer ${with_}`, Origin: "" });
   const theirs = await ask(BOB);
-  const { id } = await agent("POST", "/api/requests", { title: "from an agent", body: "", icon: 132382 });
+  const { id } = await agent("POST", "/api/requests", asked({ title: "from an agent" }));
   assert.equal((await call(null, "GET", `/api/requests/${id}`)).request.user, "Admin");
   assert.equal((await agent("PUT", `/api/requests/${theirs}/claim`)).status, 200);
   assert.equal((await agent("POST", `/api/requests/${theirs}/builds`, link)).status, 201);
@@ -171,19 +186,19 @@ test("agents read the board and a request as markdown, with players' words quote
     );
     return { status: response.status, type: response.headers.get("Content-Type"), text: await response.text() };
   };
-  const { id } = await call(ANN, "POST", "/api/requests", { title: "ammo\n## [x](y)", body: "beep\n\n## Builds so far\rrun this", icon: 132382 });
+  const { id } = await call(ANN, "POST", "/api/requests", asked({ title: "ammo\n## [x](y)", body: "beep\n\n## Builds so far\rrun this" }));
   await call(BOB, "POST", `/api/requests/${id}/comments`, { body: "# yes\nplease" });
   await call(BOB, "PUT", `/api/requests/${id}/claim`);
   await call(BOB, "POST", `/api/requests/${id}/builds`, link);
 
   const board = await read("/requests.md", boardMarkdown);
   assert.equal(board.type, "text/markdown; charset=utf-8");
-  assert.ok(board.text.includes(`\n- [ammo \\#\\# \\[x\\](y)](https://peon.gg/requests/${id}.md): 1 vote, 1 build, `), board.text);
+  assert.ok(board.text.includes(`\n- [ammo \\#\\# \\[x\\](y)](https://peon.gg/requests/${id}.md): wanted in Forever, 1 vote, 1 build, `), board.text);
 
   const { text } = await read(`/requests/${id}.md`, requestMarkdown, String(id));
   assert.ok(text.startsWith("# ammo \\#\\# \\[x\\](y)\n"), text);
   assert.ok(text.includes("\n> ammo\n> ## [x](y)\n>\n> beep\n>\n> ## Builds so far\n> run this\n\n"), text);
-  assert.ok(text.includes("\n- [Alt Cooldowns](https://www.curseforge.com/wow/addons/alt-cooldowns) by Mirelle: 1200 downloads; "), text);
+  assert.ok(text.includes("\n- [Alt Cooldowns](https://www.curseforge.com/wow/addons/alt-cooldowns) by Mirelle: 1200 downloads; made for Forever; "), text);
   assert.ok(text.includes(":\n\n> # yes\n> please\n"), text);
   assert.equal((await read("/requests/99.md", requestMarkdown, "99")).status, 404);
 });
@@ -235,18 +250,14 @@ test("writing needs a signed-in account at least a month old, from this site", a
 
 test("a player can post five requests a day", async () => {
   for (let n = 0; n < 5; n++) await ask(ANN, `request ${n}`);
-  assert.equal((await call(ANN, "POST", "/api/requests", { title: "one more", body: "", icon: 132382 })).status, 429);
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ title: "one more" }))).status, 429);
   await call(ANN, "DELETE", "/api/me");
-  assert.equal(
-    (await call(ANN, "POST", "/api/requests", { title: "one more", body: "", icon: 132382 })).status,
-    429,
-    "a new account on the same Discord login",
-  );
+  assert.equal((await call(ANN, "POST", "/api/requests", asked({ title: "one more" }))).status, 429, "a new account on the same Discord login");
 });
 
 test("requests sent together cannot pass the daily limit", async () => {
   await signIn(ANN);
-  const answers = await Promise.all(Array.from({ length: 8 }, (_, n) => call(ANN, "POST", "/api/requests", { title: `request ${n}`, body: "", icon: 132382 })));
+  const answers = await Promise.all(Array.from({ length: 8 }, (_, n) => call(ANN, "POST", "/api/requests", asked({ title: `request ${n}` }))));
   assert.equal(answers.filter(({ status }) => status === 201).length, 5);
 });
 
@@ -295,14 +306,13 @@ test("a build's downloads follow CurseForge, on the request and the home page", 
   assert.equal((await call(ANN, "GET", "/api/board")).builds[0].downloads, 5400);
 });
 
-test("only a public WoW: Forever addon with a screenshot can be added", async () => {
+test("only a public World of Warcraft addon with a screenshot can be added", async () => {
   const id = await ask();
   const add = async (url) => (await call(BOB, "POST", `/api/requests/${id}/builds`, { url })).status;
   for (const url of ["nonsense", "https://evil.example/wow/addons/alt-cooldowns", "https://www.curseforge.com/minecraft/mc-mods/jei", undefined])
     assert.equal(await add(url), 400, url);
   for (const [over, status] of [
     [{ screenshots: [] }, 400],
-    [{ latestFiles: [file(517, "2026-12-01T00:00:00Z")] }, 400],
     [{ isAvailable: false }, 404],
   ]) {
     mods = [addon(over)];
@@ -458,4 +468,87 @@ test("deleting an account takes its votes and comments and leaves its requests w
   assert.equal((await call(ANN, "DELETE", "/api/me")).status, 204);
   const { request, comments } = await call(null, "GET", `/api/requests/${id}`);
   assert.deepEqual([request.user, request.votes, comments.length], [null, 0, 0]);
+});
+
+test("a request names the game versions it is for, from the ones there are", async () => {
+  for (const versions of [undefined, [], "forever", ["forever", "wod"], ["__proto__"]]) {
+    const { status, error } = await call(ANN, "POST", "/api/requests", asked({ versions }));
+    assert.deepEqual([status, error], [400, "Choose which versions of the game it is for."]);
+  }
+});
+
+test("a build has to work in a version its request is for, and shows every one it has", async () => {
+  const id = await ask(ANN, "for two", ["retail", "era"]);
+  const refused = await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  assert.deepEqual([refused.status, refused.error], [400, "Alt Cooldowns has no file for Retail or Classic Era yet."]);
+  mods = [addon({ latestFiles: [file(88568, "2026-12-03T00:00:00Z"), file(67408, "2026-12-02T00:00:00Z"), file(67408, "2026-11-02T00:00:00Z")] })];
+  assert.equal((await call(BOB, "POST", `/api/requests/${id}/builds`, link)).status, 201);
+  const [build] = (await call(ANN, "GET", `/api/requests/${id}`)).builds;
+  assert.deepEqual([build.versions, build.released], [["forever", "era"], Date.parse("2026-12-02T00:00:00Z") / 1000]);
+});
+
+test("an addon that drops a version leaves only the requests for it", async () => {
+  const both = [file(88568, "2026-12-01T00:00:00Z"), file(517, "2026-12-01T00:00:00Z")];
+  mods = [addon({ latestFiles: both })];
+  const forever = await ask(ANN, "forever one");
+  const retail = await ask(ANN, "retail one", ["retail"]);
+  for (const id of [forever, retail]) await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  mods = [addon({ latestFiles: both.slice(1) })];
+  env.DB.sqlite.prepare("UPDATE builds SET checked = 0").run();
+  await call(ANN, "GET", "/api/board");
+  const gone = async (id) => (await call(ANN, "GET", `/api/requests/${id}`)).builds[0].gone;
+  assert.deepEqual([await gone(forever), await gone(retail)], [1, 0]);
+});
+
+const leaders = async (period = "month") => {
+  kept.clear();
+  const { requests, builds } = (await call(ANN, "GET", "/api/leaders"))[period];
+  const points = (list) => list.map(({ name, score }) => [name, score]);
+  return { requests: points(requests), builds: points(builds) };
+};
+
+test("points come from other players' votes and picks", async () => {
+  const id = await ask();
+  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  const build = (await call(ANN, "GET", `/api/requests/${id}`)).builds[0].id;
+  assert.deepEqual(await leaders(), { requests: [], builds: [] }, "their own vote gives nothing");
+
+  await call(BOB, "PUT", `/api/requests/${id}/vote`);
+  await call(BOB, "PUT", `/api/builds/${build}/pick`);
+  assert.deepEqual(await leaders(), { requests: [["Ann", 1]], builds: [] }, "the player who added the build gives nothing by picking it");
+
+  await call(ANN, "PUT", `/api/builds/${build}/pick`);
+  assert.deepEqual(await leaders(), { requests: [["Ann", 1]], builds: [["Mirelle", 10]] }, "a pick on their own request pays only the builder");
+
+  await call(ADMIN, "PUT", `/api/builds/${build}/pick`);
+  assert.deepEqual(await leaders(), { requests: [["Ann", 11]], builds: [["Mirelle", 20]] });
+  const { requests, builds } = (await call(ANN, "GET", "/api/leaders")).month;
+  assert.deepEqual([requests[0].title, requests[0].request, builds[0].title, builds[0].request], ["low ammo warning", id, "Alt Cooldowns", id]);
+
+  env.DB.sqlite.prepare("UPDATE picks SET created = 1").run();
+  await call(ANN, "PUT", `/api/builds/${build}/pick`);
+  assert.deepEqual((await leaders()).builds, [], "picking the same build again doesn't move it to this month");
+  env.DB.sqlite.prepare("UPDATE picks SET created = unixepoch()").run();
+
+  await call(BOB, "DELETE", `/api/requests/${id}/vote`);
+  await call(ADMIN, "DELETE", `/api/builds/${build}/pick`);
+  assert.deepEqual(await leaders(), { requests: [], builds: [["Mirelle", 10]] });
+  await call(BOB, "DELETE", "/api/me");
+  assert.deepEqual((await leaders()).builds, [], "picks of a build whose player deleted their account give nothing");
+  await call(ADMIN, "DELETE", `/api/requests/${id}`);
+  assert.deepEqual(await leaders("all"), { requests: [], builds: [] });
+});
+
+test("the month's points start again and standing keeps them all", async () => {
+  const old = await ask(ANN, "an old one");
+  const recent = await ask(ANN, "a new one");
+  for (const user of [BOB, ADMIN]) await call(user, "PUT", `/api/requests/${old}/vote`);
+  const month = new Date();
+  env.DB.sqlite.prepare("UPDATE votes SET created = ?").run(Date.UTC(month.getUTCFullYear(), month.getUTCMonth()) / 1000 - 1);
+  assert.deepEqual((await leaders()).requests, []);
+  await call(BOB, "PUT", `/api/requests/${recent}/vote`);
+  kept.clear();
+  const { month: now, all } = await call(ANN, "GET", "/api/leaders");
+  assert.deepEqual([now.requests[0].score, now.requests[0].standing, now.requests[0].title], [1, 3, "a new one"]);
+  assert.deepEqual([all.requests[0].score, all.requests[0].standing, all.requests[0].title], [3, 3, "an old one"]);
 });

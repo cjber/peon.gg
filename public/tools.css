@@ -28,6 +28,8 @@
   --black: #000000;
   --skill-yellow: #ffe04a;
   --skill-green: #54cf54;
+  --rep-top: #2f7a2f;
+  --rep-bottom: #1d541d;
 
   --title: "Grenze", Georgia, serif;
   --head: 58px;
@@ -229,7 +231,8 @@ a.button { display: grid; place-items: center; }
   padding: 13px 16px 11px;
   border-bottom: 1px solid var(--line);
 }
-.panel-head > :nth-child(2) { margin-left: auto; color: var(--dim); font-size: 15px; }
+.panel-head > :nth-child(2) { margin-left: auto; font-size: 15px; }
+.panel-head > span { color: var(--dim); }
 
 table { width: 100%; border-collapse: collapse; }
 td { padding: 7px 10px; border-bottom: 1px solid var(--row); }
@@ -318,7 +321,11 @@ textarea {
 .build-how ol { display: grid; gap: 8px; padding-left: 20px; list-style: decimal; }
 .build-how li::marker { color: var(--gold); font-weight: 700; }
 .panel-note { padding: 14px 16px; }
-#order { align-self: center; }
+#order, #version { align-self: center; }
+#version { width: auto; height: 34px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.checks label { display: flex; align-items: center; gap: 7px; min-height: 30px; }
+.checks input { width: 18px; height: 18px; margin: 0; accent-color: var(--gold); }
 #requests { font-size: 18px; }
 .vote-cell { width: 88px; }
 .vote {
@@ -347,6 +354,7 @@ textarea {
 }
 .when { color: var(--dim); font-size: 17px; white-space: nowrap; }
 .when b { display: block; color: var(--text); }
+.when small { display: block; font-size: 15px; }
 .show-all { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 500; }
 .show-all:hover { background: var(--raise); }
 :is(.latest, .released, .comments, .builders, .builds) > li { border-bottom: 1px solid var(--row); }
@@ -359,6 +367,36 @@ textarea {
 .released small { display: block; color: var(--dim); font-size: 15px; }
 .shot { display: block; overflow: hidden; background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
 .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; }
+
+/* Leaderboard */
+
+.lead-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; margin-bottom: 18px; }
+.lead-head p { max-width: 70ch; margin-top: 6px; color: var(--dim); }
+.lead { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.lead table { table-layout: fixed; }
+.lead th { padding: 0; }
+.place { width: 52px; color: var(--dim); font: 700 25px/1 var(--title); }
+tr:first-child .place { color: var(--gold); }
+.lead td :is(.who, a) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who { color: var(--bright); font-size: 18px; }
+.lead td a { font-size: 15px; }
+.stand { width: 158px; }
+.pts { width: 78px; text-align: right; }
+.pts b { color: var(--gold); font-size: 20px; }
+/* A reputation bar, as the game draws one. */
+.rep { position: relative; display: grid; place-items: center; height: 24px; overflow: hidden; background: var(--field); border: 1px solid var(--edge); border-radius: 3px; }
+.rep progress { position: absolute; inset: 0; width: 100%; height: 100%; appearance: none; border: 0; background: none; }
+.rep progress::-webkit-progress-bar { background: none; }
+.rep progress::-webkit-progress-value { background: linear-gradient(var(--rep-top), var(--rep-bottom)); }
+.rep progress::-moz-progress-bar { background: linear-gradient(var(--rep-top), var(--rep-bottom)); }
+.rep b { position: relative; color: var(--bright); font-size: 14px; font-weight: 500; text-shadow: 1px 1px 0 var(--black); }
+#best-panel h3 { padding: 12px 16px 4px; font-size: 18px; }
+.best li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; padding: 9px 16px; overflow-wrap: anywhere; border-bottom: 1px solid var(--row); }
+.best:last-child li:last-child { border-bottom: 0; }
+.best span { color: var(--dim); }
+.best b { color: var(--gold); }
+
+/* One request */
 
 .request-head { display: grid; grid-template-columns: 66px 52px minmax(0, 1fr); gap: 16px; align-items: start; min-height: 110px; margin-bottom: 22px; }
 .request-head h1 { margin-bottom: 4px; color: var(--bright); font-size: 38px; overflow-wrap: anywhere; }
@@ -439,7 +477,7 @@ textarea {
 /* Narrower windows */
 
 @media (max-width: 1060px) {
-  .board, .builds > li { grid-template-columns: minmax(0, 1fr); }
+  .board, .lead, .builds > li { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 820px) {
@@ -457,6 +495,11 @@ textarea {
   .leader :last-child { margin-left: 0; }
   .when, #requests .slot { display: none; }
   .vote-cell { width: 76px; }
+  .lead td:not(:first-child) { padding-left: 6px; }
+  .lead td:not(:last-child) { padding-right: 6px; }
+  .stand { width: 92px; }
+  .pts { width: 76px; }
+  .place { width: 50px; }
   .request-head { grid-template-columns: 66px minmax(0, 1fr); }
   .request-head #icon { display: none; }
   .request-head h1 { font-size: 30px; }
@@ -468,7 +511,15 @@ textarea {
   .site-foot { padding: 20px 16px; }
 }
 
+@media (max-width: 440px) {
+  .site-head { gap: 8px; padding: 0 12px; }
+  .site-brand { font-size: 25px; }
+  .site-nav { gap: 0; }
+  .site-nav a { padding-inline: 6px; font-size: 15px; white-space: nowrap; }
+}
+
 @media (pointer: coarse) {
-  input[type="text"], select, .button, .seg > label { height: 44px; }
+  input[type="text"], select, #version, .button, .seg > label { height: 44px; }
+  .checks label { min-height: 44px; }
   .button-quiet, .link-button, .quiet-action, .ratings button { min-height: 44px; }
 }

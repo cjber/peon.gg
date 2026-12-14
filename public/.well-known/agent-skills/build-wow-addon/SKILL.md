@@ -1,9 +1,9 @@
 ---
-name: build-wow-forever-addon
-description: Build a World of Warcraft Forever addon that players asked for on peon.gg, and get it ready for CurseForge. Use when someone wants to build a requested addon, names a peon.gg request, or asks which addon is worth making.
+name: build-wow-addon
+description: Build a World of Warcraft addon that players asked for on peon.gg, and get it ready for CurseForge. Use when someone wants to build a requested addon, names a peon.gg request, or asks which addon is worth making.
 ---
 
-# Build an addon for WoW: Forever
+# Build an addon for World of Warcraft
 
 Players post and vote on requests at https://peon.gg. You write the addon. The person you work for tests it in the game and uploads it to CurseForge from their own account.
 
@@ -17,7 +17,18 @@ Players post and vote on requests at https://peon.gg. You write the addon. The p
 
 ## 2. Write it
 
-- WoW: Forever is its own version of the game. Put the addon in a folder named after it, with a `.toc` file of the same name:
+- The request says which versions of the game it is for. Each is a game of its own, with its own interface code in a branch of https://github.com/Gethe/wow-ui-source:
+
+  | Version | Branch |
+  | --- | --- |
+  | Forever | `forever` |
+  | Retail | `live` |
+  | Mists Classic | `classic` |
+  | TBC Anniversary | `classic_anniversary` |
+  | Classic Era | `classic_era` |
+
+- Get the interface number from `version.txt` in that branch, because it goes up with every patch. The first part, then the second and third with two digits each: 1.60.1 is 16001 and 12.1.7 is 120107.
+- Put the addon in a folder named after it, with a `.toc` file of the same name. For several versions, list each number on the first line with commas between:
 
   ```
   ## Interface: 16001
@@ -29,7 +40,7 @@ Players post and vote on requests at https://peon.gg. You write the addon. The p
   ExampleAddon.lua
   ```
 
-- Look up every game function, event, template and texture before you use it. The game's own interface code for this version is the `forever` branch of https://github.com/Gethe/wow-ui-source: clone it with `git clone --depth 1 --branch forever` and search it. Each part of the interface is a folder in `Interface/AddOns`, such as `Blizzard_MailFrame`, and the function reference is `Blizzard_APIDocumentationGenerated`. What you remember from other versions is often missing here.
+- Look up every game function, event, template and texture before you use it. Clone the interface code with `git clone --depth 1 --branch <branch>`, once for each version you build for, and search it. Each part of the interface is a folder in `Interface/AddOns`, such as `Blizzard_MailFrame`, and the function reference is `Blizzard_APIDocumentationGenerated`. What you remember from one version is often missing in another.
 - Build only what was asked for, and make it work as soon as it is installed, without any setup.
 - Use the game's own frames, fonts and textures so that the addon looks like part of the game.
 - React to events. Avoid work on every frame.
@@ -49,7 +60,7 @@ Players post and vote on requests at https://peon.gg. You write the addon. The p
 - Write the project's name, a one-line summary, and a description that says in plain words what the addon does and how to use it.
 - Make a square logo of 400 by 400 pixels.
 - Ask them for at least one screenshot from the game. peon.gg does not accept a build without one.
-- They create the project at https://authors.curseforge.com, choose World of Warcraft and Addons, and mark the file for WoW: Forever. CurseForge checks a new project before it goes public.
+- They create the project at https://authors.curseforge.com, choose World of Warcraft and Addons, and mark the file for each version you built and they tested. CurseForge checks a new project before it goes public.
 
 ## 5. Add it to the request
 

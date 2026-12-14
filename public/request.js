@@ -16,6 +16,7 @@ import {
   voteButton,
   webUrl,
 } from "./lib/requests.js";
+import { versionNames } from "./lib/versions.js";
 
 const RATINGS = [
   ["works", "Works"],
@@ -65,6 +66,7 @@ async function load() {
   byId("vote").replaceChildren(voteButton(me, request, byId("page-error")));
   byId("icon").replaceChildren(slot(request.icon, "large"));
   byId("asked-by").replaceChildren(askedBy(request), request.source ? "" : `, ${day(request.created)}`);
+  byId("request-versions").textContent = `Wanted in ${versionNames(request.versions)}`;
   byId("request-actions").replaceChildren(itemActions({ me, kind: "requests", item: request, name: "this request", removed: () => location.assign("/") }));
   renderBuilds();
   renderComments();
@@ -108,7 +110,7 @@ function renderBuilds() {
 // A player has one pick for a request, so `picks` holds the pick button of every build.
 function buildCard(build, picks) {
   const { me } = page;
-  const { id, name, author, image, downloads, released, problems, gone } = build;
+  const { id, name, author, image, downloads, released, versions, problems, gone } = build;
   const url = webUrl(build.url)?.href;
   const src = webUrl(image)?.href;
   const error = el("p", { class: "error", role: "alert", hidden: true });
@@ -156,6 +158,7 @@ function buildCard(build, picks) {
           {},
           el("h3", {}, el("a", { href: url, text: name })),
           el("p", { class: "dim", text: `${author}, ${plural(downloads, "download")}, updated ${day(released)}` }),
+          el("p", { class: "dim", text: `Made for ${versionNames(versions)}` }),
         ),
         pick.node,
       ),

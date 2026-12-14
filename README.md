@@ -12,7 +12,7 @@ The icons in `peon/icons/` are the game's own, named by their file ID and fetche
 
 ![The home page with a form to request an addon beside a village where a house is being built](docs/screenshots/home.webp)
 
-![The request form, with optional questions about what happens now and what the player wants instead](docs/screenshots/request.webp)
+![The request form, with the versions of the game and optional questions about what happens now and what the player wants instead](docs/screenshots/request.webp)
 
 Screenshots under `site/img/` are copies of each addon's `docs/screenshots/<name>.png`. After an addon's screenshots change, run `scripts/sync-screenshots.sh` (needs `gh` and ImageMagick) to replace the stale ones and their `<img>` sizes; `--check` exits 1 while any copy is stale, and the weekly Screenshots workflow runs it.
 

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaderboard | peon.gg</title>
+<meta name="description" content="Whose addon requests get the most votes, and whose builds players pick, this month and of all time.">
+<link rel="canonical" href="https://peon.gg/leaderboard/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tools.css">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the content</a>
+
+<header class="site-head">
+  <a class="site-brand" href="/">peon<span>.gg</span></a>
+  <nav class="site-nav" aria-label="Pages">
+    <a href="/">Requests</a>
+    <a href="/#build">Build one</a>
+    <a href="/leaderboard/" aria-current="page">Leaderboard</a>
+  </nav>
+</header>
+
+<main class="page" id="content">
+  <div class="lead-head">
+    <div>
+      <h1>Leaderboard</h1>
+      <p>A vote on your request is worth 1. Each player who picks a build gives 10 to whoever built it and 10 to whoever asked for it. Your own votes and picks give you nothing, and a pick by the player who added the build doesn't count.</p>
+    </div>
+    <form class="seg" id="period" role="radiogroup" aria-label="Period">
+      <label><input type="radio" name="period" value="month" checked><span id="month">This month</span></label>
+      <label><input type="radio" name="period" value="all">All time</label>
+    </form>
+  </div>
+  <p class="error" id="lead-error" role="alert" hidden></p>
+  <div class="lead" id="lead" hidden>
+    <section class="panel" aria-labelledby="requests-title">
+      <div class="panel-head"><h2 id="requests-title">Requests</h2></div>
+      <table aria-labelledby="requests-title">
+        <colgroup><col class="place"><col><col class="stand"><col class="pts"></colgroup>
+        <thead><tr><th scope="col"><span class="visually-hidden">Place</span></th><th scope="col"><span class="visually-hidden">Name</span></th><th scope="col"><span class="visually-hidden">Standing</span></th><th scope="col"><span class="visually-hidden">Points</span></th></tr></thead>
+        <tbody id="requests"></tbody>
+      </table>
+      <p class="dim panel-note" id="no-requests" hidden>No points yet. <a href="/">Request an addon</a>.</p>
+    </section>
+    <section class="panel" aria-labelledby="builds-title">
+      <div class="panel-head"><h2 id="builds-title">Builds</h2></div>
+      <table aria-labelledby="builds-title">
+        <colgroup><col class="place"><col><col class="stand"><col class="pts"></colgroup>
+        <thead><tr><th scope="col"><span class="visually-hidden">Place</span></th><th scope="col"><span class="visually-hidden">Name</span></th><th scope="col"><span class="visually-hidden">Standing</span></th><th scope="col"><span class="visually-hidden">Points</span></th></tr></thead>
+        <tbody id="builds"></tbody>
+      </table>
+      <p class="dim panel-note" id="no-builds" hidden>No points yet. <a href="/#build">Build an addon</a> that somebody asked for.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <p>Made by Cillian Berragan, along with <a href="https://wow.cjber.dev/">these WoW: Forever addons</a>. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/wow.cjber.dev">read the source on GitHub</a>. <a href="/privacy/">Privacy</a></p>
+  <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
+</footer>
+
+<script type="module" src="/leaderboard/leaderboard.js"></script>
+</body>
+</html>
