@@ -23,6 +23,7 @@
   --gold-text: #1a1405;
   --gold-dark: #3a2f14;
   --warn: #ff9d8a;
+  --warn-dark: #3a1c17;
   --box: #11151afa;
   --shade: #000000b3;
   --black: #000000;
@@ -345,6 +346,10 @@ textarea {
 .vote:hover { border-color: var(--gold); }
 .vote[aria-pressed="true"] { background: var(--gold-dark); border-color: var(--gold); }
 .vote[aria-pressed="true"] b { color: var(--gold); }
+.slop:hover { border-color: var(--warn); }
+.slop span { color: var(--warn); }
+.slop[aria-pressed="true"] { background: var(--warn-dark); border-color: var(--warn); }
+.slop[aria-pressed="true"] b { color: var(--warn); }
 .ask { color: var(--bright); font-weight: 700; overflow-wrap: anywhere; }
 #requests .item small {
   display: -webkit-box;
@@ -414,6 +419,7 @@ tr:first-child .place { color: var(--gold); }
 .build-info { display: flex; flex-direction: column; gap: 14px; }
 .build-top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .build-top h3 { font-size: 25px; overflow-wrap: anywhere; }
+.verdict { display: flex; gap: 6px; }
 .ratings { display: grid; }
 .ratings button {
   display: flex;

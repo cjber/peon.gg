@@ -162,6 +162,7 @@ test("a key requests, claims and adds builds, and leaves the rest to the player"
   for (const [method, path, body] of [
     ["PUT", `/api/requests/${theirs}/vote`],
     ["PUT", `/api/builds/${build}/pick`],
+    ["PUT", `/api/builds/${build}/slop`],
     ["POST", `/api/requests/${theirs}/comments`, { body: "hi" }],
     ["DELETE", `/api/requests/${theirs}`],
     ["DELETE", "/api/me"],
@@ -334,6 +335,30 @@ test("a player has one pick per request and may tick each rating", async () => {
   const [top, other] = await read();
   assert.deepEqual([top.id, top.picks, top.picked, top.looks, top.my_looks, top.works], [two.id, 1, 1, 1, 1, 0]);
   assert.equal(other.picks, 0);
+});
+
+test("a player calls a build slop instead of picking it, and more slop than picks puts it last", async () => {
+  const id = await ask();
+  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  mods = [addon({ id: 78, slug: "cooldownbook", name: "CooldownBook" })];
+  await call(BOB, "POST", `/api/requests/${id}/builds`, { url: "https://www.curseforge.com/wow/addons/cooldownbook" });
+  const read = async () =>
+    (await call(ANN, "GET", `/api/requests/${id}`)).builds.map(({ name, picks, picked, slops, slopped }) => [name, picks, picked, slops, slopped]);
+  const first = (await call(ANN, "GET", `/api/requests/${id}`)).builds[0].id;
+  await call(ANN, "PUT", `/api/builds/${first}/pick`);
+  await call(ANN, "PUT", `/api/builds/${first}/slop`);
+  await call(ANN, "PUT", `/api/builds/${first}/slop`);
+  assert.deepEqual(await read(), [
+    ["CooldownBook", 0, 0, 0, 0],
+    ["Alt Cooldowns", 0, 0, 1, 1],
+  ]);
+  await call(BOB, "PUT", `/api/builds/${first}/pick`);
+  assert.deepEqual((await read())[0], ["Alt Cooldowns", 1, 0, 1, 1], "as many picks as slop votes is enough");
+  await call(ANN, "PUT", `/api/builds/${first}/pick`);
+  assert.deepEqual((await read())[0], ["Alt Cooldowns", 2, 1, 0, 0]);
+  await call(ANN, "PUT", `/api/builds/${first}/slop`);
+  await call(ANN, "DELETE", `/api/builds/${first}/slop`);
+  assert.deepEqual((await read())[0], ["Alt Cooldowns", 1, 0, 0, 0]);
 });
 
 test("a problem counts against a build until its next release", async () => {
