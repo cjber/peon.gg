@@ -1,0 +1,25 @@
+// Every page a search engine should find: the site's own and one for each request.
+
+import { report } from "../lib/alerts.js";
+
+const PAGES = ["/", "/build/", "/leaderboard/", "/privacy/"];
+
+export async function onRequestGet({ request, env, waitUntil }) {
+  const url = new URL(request.url);
+  let requests;
+  try {
+    ({ results: requests } = await env.DB.prepare("SELECT id FROM requests WHERE hidden = 0 ORDER BY id").all());
+  } catch (error) {
+    waitUntil(report({ env, url }, "GET /sitemap.xml", error));
+    return new Response(null, { status: 500 });
+  }
+  const paths = [...PAGES, ...requests.map(({ id }) => `/requests/${id}`)];
+  return new Response(
+    `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${paths.map((path) => `  <url><loc>${url.origin}${path}</loc></url>`).join("\n")}
+</urlset>
+`,
+    { headers: { "Content-Type": "application/xml; charset=utf-8", "X-Content-Type-Options": "nosniff" } },
+  );
+}

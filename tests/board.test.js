@@ -492,7 +492,10 @@ test("new requests and reports reach the site's Discord channel without pinging 
     posts[1].content,
     new RegExp(`^Report from Bob.*: spam \\\\# \\\\\\[see\\\\\\]\\\\\\(https://evil.example\\\\\\)\\n<https://peon.gg/requests/${id}>$`),
   );
-  for (const post of posts) assert.deepEqual(post.allowed_mentions, { parse: [] });
+  for (const post of posts) {
+    assert.deepEqual(post.allowed_mentions, { parse: [] });
+    assert.equal(post.username, "peon.gg");
+  }
 });
 
 test("a failure reaches the Discord channel once in ten minutes, without what the player sent", async (t) => {
