@@ -46,6 +46,14 @@ export function versionList(versions) {
   return el("span", {}, ...named);
 }
 
+/** Puts the number of new addons for this player before "Account" in the header, where it moves nothing. */
+export function showNews(me) {
+  if (me?.news)
+    document
+      .querySelector('.site-nav a[href="/account/"]')
+      .prepend(el("span", { class: "count", text: me.news }), el("span", { class: "visually-hidden", text: ` new ${me.news === 1 ? "addon" : "addons"}, ` }));
+}
+
 /** Who asked: a player, or the thread an idea was found in. */
 export function askedBy({ user, source }) {
   const url = source && webUrl(source);

@@ -2,7 +2,7 @@
 
 import { GAMES } from "../lib/games.js";
 import { getKey } from "../lib/key.js";
-import { api, copyOnClick, plural, requestItem, showError } from "../lib/requests.js";
+import { api, copyOnClick, plural, requestItem, showError, showNews } from "../lib/requests.js";
 import { versionNames } from "../lib/versions.js";
 
 const SHOWN = 8;
@@ -12,6 +12,7 @@ copyOnClick(byId("copy-address"), byId("address"));
 copyOnClick(byId("copy-prompt"), byId("prompt"));
 try {
   const { me, requests } = await api("GET", "/api/requests?progress=unclaimed");
+  showNews(me);
   byId("get-key").addEventListener("click", () => getKey(me));
   byId("get-key").disabled = false;
   byId("unclaimed").replaceChildren(

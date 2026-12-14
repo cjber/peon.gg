@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 8799;
+// Another worktree may be testing on the usual port.
+const PORT = process.env.E2E_PORT || 8799;
 const origin = `https://localhost:${PORT}`;
 
 // One server and one database, so the tests take turns.

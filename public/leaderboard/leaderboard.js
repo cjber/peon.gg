@@ -2,13 +2,14 @@
 
 import { el } from "../lib/data.js";
 import { placed, standingBar } from "../lib/leaders.js";
-import { api, showError } from "../lib/requests.js";
+import { api, showError, showNews } from "../lib/requests.js";
 
 const byId = (id) => document.getElementById(id);
 const period = byId("period");
 
 try {
   const leaders = await api("GET", "/api/leaders");
+  showNews(leaders.me);
   const render = () => {
     for (const [board, list] of Object.entries(leaders[period.elements.period.value])) {
       byId(board).replaceChildren(...placed(list).map(leaderRow));

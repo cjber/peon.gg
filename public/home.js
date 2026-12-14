@@ -4,7 +4,7 @@ import { el, slot } from "./lib/data.js";
 import { aWord, GAMES, gameBySlug } from "./lib/games.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
 import { month, placed } from "./lib/leaders.js";
-import { api, askedBy, day, latestWork, plural, progressOf, showError, signInUrl, versionIcon, voteButton, webUrl } from "./lib/requests.js";
+import { api, askedBy, day, latestWork, plural, progressOf, showError, showNews, signInUrl, versionIcon, voteButton, webUrl } from "./lib/requests.js";
 import { VERSIONS, versionsOf } from "./lib/versions.js";
 import { openVillage } from "./lib/village.js";
 
@@ -28,6 +28,7 @@ const progress = byId("progress");
 const gamePick = byId("game");
 // The game this page is for, by the slug in ?game=, or 0 for every game.
 const game = gameBySlug(new URLSearchParams(location.search).get("game")) ?? 0;
+const search = byId("search");
 
 let board = { me: null, requests: [], claims: [], builds: [], best: [] };
 // The requests in the list, the choices it was read with, whether the server has more, and how many of its pages are here.
@@ -45,9 +46,7 @@ fillGames();
 fillVersions();
 ask.addEventListener("submit", (event) => {
   event.preventDefault();
-  const answers = readPost();
-  if (!answers.versions.length) answers.versions.push(version.value || versionsOf(answers.game)[0]);
-  openPost({ ...answers, title: ask.elements.title.value });
+  startPost(ask.elements.title.value);
 });
 postForm.addEventListener("submit", sendPost);
 byId("post-cancel").addEventListener("click", () => post.close());
@@ -61,13 +60,19 @@ if (signInAnswer) {
 const leaders = api("GET", "/api/leaders").catch(console.error);
 try {
   board = await api("GET", game ? `/api/board?game=${game}` : "/api/board");
+  showNews(board.me);
   board.requests = board.requests.map(know);
   list = { ...list, requests: board.requests, more: board.more };
   render();
   for (const choice of [order, period, version, progress]) choice.addEventListener("change", changeList);
+  let typing;
+  search.addEventListener("input", () => {
+    clearTimeout(typing);
+    typing = setTimeout(changeList, 250);
+  });
   byId("show-more").addEventListener("click", showMore);
   // A browser that reloads a page keeps what was chosen on it.
-  if (order.elements.order.value !== "hot" || version.value || progress.value) changeList();
+  if (order.elements.order.value !== "hot" || version.value || progress.value || search.value) changeList();
   restoreDraft();
   renderColumn(await leaders);
 } catch (failure) {
@@ -132,6 +137,7 @@ const chosen = () =>
     period: period.value,
     version: version.value,
     progress: progress.value,
+    search: search.value,
   }).toString();
 
 // One page of a list, or nothing when it could not be read.
@@ -141,7 +147,8 @@ async function readPage(choice, page) {
     const { requests, more } = await api("GET", `/api/requests?${choice}&page=${page}`);
     return { requests: requests.map(know), choice, more, page };
   } catch (failure) {
-    showError(boardError, failure.message);
+    // Another choice may have been made, and read, since.
+    if (choice === chosen()) showError(boardError, failure.message);
   }
 }
 
@@ -172,12 +179,16 @@ function renderRequests() {
   byId("requests").replaceChildren(...list.requests.map(requestRow));
   byId("show-more").hidden = !list.more;
   byId("no-requests").hidden = list.requests.length > 0;
-  byId("no-requests").textContent =
-    progress.value || (period.value && !period.hidden)
-      ? "No requests match."
-      : game
-        ? `Nobody has asked for ${aWord(`${VERSIONS.get(version.value)?.name ?? GAMES.get(game).name} ${GAMES.get(game).word}`)} yet.`
-        : "No requests yet.";
+  byId("no-requests").replaceChildren(...nothingFound(search.value.trim()));
+}
+
+// A search that finds nothing can be posted as a request.
+function nothingFound(searched) {
+  if (searched)
+    return ["No requests match. ", el("button", { type: "button", class: "link-button", text: `Request "${searched}"`, onclick: () => startPost(searched) })];
+  if (progress.value || (period.value && !period.hidden)) return ["No requests match."];
+  if (!game) return ["No requests yet."];
+  return [`Nobody has asked for ${aWord(`${VERSIONS.get(version.value)?.name ?? GAMES.get(game).name} ${GAMES.get(game).word}`)} yet.`];
 }
 
 function requestRow(request) {
@@ -351,6 +362,13 @@ function fillPostGame(chosen) {
 function readPost() {
   const data = new FormData(postForm);
   return { ...Object.fromEntries(data), game: Number(data.get("game") ?? (game || 1)), versions: data.getAll("versions") };
+}
+
+function startPost(title) {
+  const answers = readPost();
+  const fallback = version.value || versionsOf(answers.game)[0];
+  if (!answers.versions.length && fallback) answers.versions.push(fallback);
+  openPost({ ...answers, title });
 }
 
 function openPost({ versions, game: chosen, ...answers }) {

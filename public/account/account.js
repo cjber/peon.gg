@@ -36,13 +36,16 @@ function showSignedOut(text) {
   byId("mine").hidden = true;
 }
 
-function render({ me, requests, claims, builds, points, key, ideas, unneeded }, { apps }) {
+function render({ me, news, requests, claims, builds, points, key, ideas, unneeded }, { apps }) {
   byId("name").textContent = me.name;
   byId("account").textContent = "Signed in with Discord.";
   byId("sign-out").hidden = false;
   fill("unneeded", unneeded, unneededRow);
   fill("ideas", ideas, ideaRow);
   for (const id of ["unneeded-panel", "ideas-panel"]) byId(id).hidden = !me.admin;
+  fill("news", news, (addon) => requestItem(addon, addon.name, `You ${addon.mine ? "asked" : "voted"} for ${addon.title}`, day(addon.created)));
+  // They are in view now, so the other pages stop counting them.
+  if (me.news) api("PUT", "/api/me/news", { until: news[0].created }).catch(console.error);
   fill("requests", requests, (request) => requestItem(request, request.title, progressOf(request) || "Unclaimed", plural(request.votes, "vote")));
   fill("claims", claims, (claim) => requestItem(claim, claim.title, "", `Until ${day(claim.ends)}`));
   fill("builds", builds, (build) => requestItem(build, build.name, `For ${build.title}`, build.gone ? "Not on CurseForge" : verdict(build)));
