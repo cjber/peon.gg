@@ -696,7 +696,11 @@ test("a request that is not needed any more leaves the lists, says why, and can 
   const id = await ask();
   const path = `/api/requests/${id}`;
   const reason = { reason: "Blizzard added it <in> a patch", link: "https://us.forums.blizzard.com/en/wow/t/1" };
+  await call(BOB, "POST", `${path}/builds`, link);
+  await call(ANN, "PUT", `/api/builds/${(await call(null, "GET", path)).builds[0].id}/pick`);
   await call(BOB, "PUT", `${path}/claim`);
+  const before = await call(null, "GET", "/api/board");
+  assert.deepEqual([before.claims.length, before.builds.length, before.best.length], [1, 1, 1]);
   assert.equal((await call(BOB, "PUT", `${path}/closed`, reason)).status, 403);
   assert.equal((await call(ANN, "PUT", `${path}/closed`, { ...reason, link: "http://example.com" })).status, 400);
   assert.equal((await call(ANN, "PUT", `${path}/closed`, { reason: "", link: "" })).status, 400);
@@ -705,7 +709,7 @@ test("a request that is not needed any more leaves the lists, says why, and can 
   const { request } = await call(null, "GET", path);
   assert.deepEqual([request.closed > 0, request.reason, request.settled], [true, reason.reason, reason.link]);
   const board = await call(null, "GET", "/api/board");
-  assert.deepEqual([board.requests, board.claims], [[], []]);
+  assert.deepEqual([board.requests, board.claims, board.builds, board.best], [[], [], [], []]);
   for (const progress of ["unclaimed", "building", "built"])
     assert.deepEqual((await call(null, "GET", `/api/requests?progress=${progress}`)).requests, [], progress);
   assert.equal((await call(null, "GET", "/api/requests?progress=closed")).requests[0].id, id);

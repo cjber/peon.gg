@@ -53,7 +53,7 @@ The rest are encrypted variables on the Pages project, set only by the owner. To
 
 `lib/finder.js` reads new threads on Blizzard's forums for every version of the game, with a model on Workers AI (`@cf/openai/gpt-oss-120b`). It runs after the home page's list is read, so it needs visitors or the uptime check. Each idea it finds arrives in the private channel and waits on the admin's account page: Add puts it on the board with a link to its thread, Drop forgets it.
 
-It reads at most 20 threads a day to stay inside the free plan's 10,000 neurons, where a request past the limit fails and costs nothing. On the Workers Paid plan the same request would be billed. To turn it off, remove `ai` from `wrangler.jsonc`. What it has seen: `SELECT state, COUNT(*) FROM ideas GROUP BY state`.
+It reads at most 20 threads a day to stay inside the free plan's 10,000 neurons, which everything on the account shares and where a request past the limit fails and costs nothing. A thread that fails is tried again 12 hours later, three times in all. It sees the newest 30 threads of each forum every six hours and reads the newest first, so a busy forum is sampled, not covered. On the Workers Paid plan the same request would be billed. To turn it off, remove `ai` from `wrangler.jsonc`. What it has seen: `SELECT state, COUNT(*) FROM ideas GROUP BY state`.
 
 ## Moderation
 

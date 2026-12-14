@@ -107,7 +107,7 @@ test("a thread that fails is tried three times, and one that is gone is not", as
     env.DB.sqlite.prepare("UPDATE forums SET checked = ?").run(Math.floor(clock / 1000));
     env.DB.sqlite.prepare("INSERT OR IGNORE INTO forums (id, checked) SELECT value, ? FROM json_each('[347,171,254,335,172]')").run(Math.floor(clock / 1000));
     await step();
-    clock += 301_000;
+    clock += 12 * 3_600_000 + 1000;
   }
   assert.deepEqual([idea().state, idea().tries], ["new", 3]);
   assert.ok(alerts.some((alert) => alert.includes("Looking for ideas")));
