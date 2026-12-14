@@ -210,20 +210,22 @@ test("new requests and recent votes come first, and a player's own request befor
   );
   const vote = env.DB.sqlite.prepare("INSERT INTO votes (request_id, user_id, created) VALUES (?, ?, ?)");
   for (const player of [ANN, BOB, ADMIN]) await signIn(player);
-  const old = seconds() - 30 * DAY;
-  const put = (id, title, created, source, voters, voted = seconds()) => {
+  const today = seconds();
+  const old = today - 30 * DAY;
+  const put = (id, title, created, source, voters, voted = today) => {
     add.run(id, source ? null : ANN.id, title, created, source);
     for (const { id: voter } of voters) vote.run(id, voter, voted);
   };
   put(1, "found, three votes", old, "https://example.com/1", [ANN, BOB, ADMIN]);
-  put(2, "found, two votes", seconds(), "https://example.com/2", [ANN, BOB]);
+  put(2, "found, two votes", today, "https://example.com/2", [ANN, BOB]);
   put(3, "asked last month, one vote", old, null, [ANN]);
-  put(4, "asked today, one vote", seconds(), null, [ANN]);
+  put(4, "asked today, one vote", today, null, [ANN]);
   put(5, "asked last month, three old votes", old, null, [ANN, BOB, ADMIN], old);
+  put(6, "found today, one vote", today, "https://example.com/6", [ANN]);
   const { requests } = await call(null, "GET", "/api/board");
   assert.deepEqual(
     requests.map(({ id }) => id),
-    [4, 1, 2, 3, 5],
+    [4, 1, 2, 3, 6, 5],
   );
 });
 
@@ -339,6 +341,46 @@ test("a player has one pick per request and may tick each rating", async () => {
   const [top, other] = await read();
   assert.deepEqual([top.id, top.picks, top.picked, top.looks, top.my_looks, top.works], [two.id, 1, 1, 1, 1, 0]);
   assert.equal(other.picks, 0);
+});
+
+test("the best addons are three, each once, on the request where players picked it", async () => {
+  const run = (sql, ...values) =>
+    env.DB.prepare(sql)
+      .bind(...values)
+      .run();
+  const people = [ANN, BOB, ADMIN, NEW];
+  for (const { id, name } of people) await run("INSERT INTO users VALUES (?, ?)", id, name);
+  for (const id of [1, 2])
+    await run("INSERT INTO requests (id, user_id, title, body, icon, versions, created) VALUES (?, ?, 'A', '', 1, '[]', ?)", id, ANN.id, id);
+  const put = async (id, request, project, by, picks, slops = []) => {
+    await run(
+      "INSERT INTO builds (id, request_id, user_id, project_id, url, name, author, image, downloads, versions, released, checked, created) VALUES (?, ?, ?, ?, '', ?, '', '', 1, '[]', 1, ?, ?)",
+      id,
+      request,
+      by,
+      project,
+      `Addon ${project}`,
+      seconds(),
+      id,
+    );
+    for (const { id: user } of picks) await run("INSERT INTO picks (request_id, user_id, build_id, created) VALUES (?, ?, ?, 1)", request, user, id);
+    for (const { id: user } of slops) await run("INSERT INTO slops (build_id, user_id) VALUES (?, ?)", id, user);
+  };
+  await put(1, 1, 71, NEW.id, [ANN, BOB]);
+  await put(2, 2, 71, NEW.id, []);
+  await put(3, 2, 72, NEW.id, [ANN], [BOB, ADMIN]);
+  await put(4, 2, 73, null, [BOB]);
+  const best = async () => (await call(ANN, "GET", "/api/board")).best.map(({ project, request, picks }) => [project, request, picks]);
+  assert.deepEqual(await best(), [[71, 1, 2]], "not the one with more slop votes than picks, nor one picked only where nobody knows who added it");
+  await put(5, 2, 74, ANN.id, [ADMIN]);
+  for (const [id, project] of [
+    [6, 75],
+    [7, 76],
+  ]) {
+    await run("INSERT INTO requests (id, user_id, title, body, icon, versions, created) VALUES (?, ?, 'A', '', 1, '[]', 1)", id, ANN.id);
+    await put(id, id, project, NEW.id, [BOB]);
+  }
+  assert.equal((await best()).length, 3);
 });
 
 test("a player calls a build slop instead of picking it, and more slop than picks puts it last", async () => {

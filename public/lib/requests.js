@@ -193,6 +193,12 @@ export function voteButton(me, request, error) {
     on: request.voted,
     count: request.votes,
     error,
+    // The list is drawn again from these when its order changes.
+    changed(on) {
+      const before = { voted: request.voted, votes: request.votes };
+      Object.assign(request, { voted: Number(on), votes: request.votes + (on ? 1 : -1) });
+      return () => Object.assign(request, before);
+    },
   });
   node.className = "vote";
   return node;
@@ -205,5 +211,10 @@ export function accountLine(me) {
     await api("POST", "/api/logout").catch(() => {});
     location.reload();
   };
-  return el("span", {}, me.name + " ", el("button", { type: "button", class: "link-button", text: "Sign out", onclick: signOut }));
+  return el(
+    "span",
+    { class: "account" },
+    el("span", { class: "line", title: me.name, text: me.name }),
+    el("button", { type: "button", class: "link-button", text: "Sign out", onclick: signOut }),
+  );
 }

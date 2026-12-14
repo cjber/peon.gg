@@ -27,6 +27,12 @@ const FIRST_ROWS = 12;
 const DRAFT = "request-draft";
 // The optional questions of the request form, and what each answer is called in the request.
 const QUESTIONS = { now: "What happens now", want: "What it should do", close: "Addons that come close" };
+// What each choice of the progress list shows.
+const PROGRESS = {
+  unclaimed: ({ builds, builders }) => !builds && !builders,
+  building: ({ builders }) => builders > 0,
+  built: ({ builds }) => builds > 0,
+};
 
 const byId = (id) => document.getElementById(id);
 const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className, title: text, text });
@@ -37,6 +43,7 @@ const postForm = byId("post-form");
 const boardError = byId("board-error");
 const order = byId("order");
 const version = byId("version");
+const progress = byId("progress");
 
 let board = { me: null, requests: [], claims: [], builds: [], best: [] };
 let showAll = false;
@@ -60,6 +67,7 @@ copyOnClick(byId("copy-prompt"), byId("prompt"));
 byId("get-key").addEventListener("click", getKey);
 order.addEventListener("change", renderRequests);
 version.addEventListener("change", renderRequests);
+progress.addEventListener("change", renderRequests);
 byId("show-all").addEventListener("click", () => {
   showAll = true;
   renderRequests();
@@ -136,35 +144,46 @@ function renderBest({ month: best }) {
 }
 
 function renderRequests() {
-  const wanted = board.requests.filter(({ versions }) => !version.value || versions.includes(version.value));
+  const wanted = board.requests.filter(
+    (request) => (!version.value || request.versions.includes(version.value)) && (!progress.value || PROGRESS[progress.value](request)),
+  );
   const newer = (a, b) => b.created - a.created || b.id - a.id;
   const orders = { hot: wanted, new: wanted.toSorted(newer), top: wanted.toSorted((a, b) => b.votes - a.votes || newer(a, b)) };
   const sorted = orders[order.elements.order.value];
   const shown = showAll ? sorted : sorted.slice(0, FIRST_ROWS);
   byId("requests").replaceChildren(...shown.map(requestRow));
   byId("no-requests").hidden = sorted.length > 0;
-  byId("no-requests").textContent = version.value ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.` : "No requests yet.";
+  byId("no-requests").textContent = progress.value
+    ? "No requests match."
+    : version.value
+      ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.`
+      : "No requests yet.";
   byId("show-all").hidden = shown.length === sorted.length;
   byId("show-all").textContent = `Show all ${sorted.length} requests`;
 }
 
+function progressOf({ builds, builders }) {
+  return [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
+}
+
 function requestRow(request) {
-  const { id, title, body, icon, source, created, builds, versions } = request;
+  const { id, title, body, icon, source, created, versions } = request;
+  const status = progressOf(request);
   const text = el("span", {}, requestLink(id, title, "ask line"), body && el("small", { class: "line", text: body }));
   return el(
     "tr",
-    {},
-    el("td", { class: "vote-cell" }, voteButton(board.me, request, boardError)),
-    el("td", {}, el("span", { class: "item" }, slot(icon), text)),
+    { role: "row" },
+    el("td", { class: "vote-cell", role: "cell" }, voteButton(board.me, request, boardError)),
+    el("td", { role: "cell" }, el("span", { class: "item" }, slot(icon), text)),
     el(
       "td",
-      { class: "when" },
-      el("span", { class: "line" }, askedBy(request), !source && `, ${day(created)}`),
+      { class: "when", role: "cell" },
+      el("span", { class: "line", title: source ? "" : (request.user ?? "") }, askedBy(request), !source && `, ${day(created)}`),
       el(
         "span",
         { class: "facts" },
         versions.map((id) => versionIcon(id, VERSIONS.get(id).name)),
-        builds > 0 && el("b", { text: plural(builds, "build") }),
+        el("b", { class: status ? "line" : "line unclaimed", title: status, text: status || "Unclaimed" }),
       ),
     ),
   );
@@ -195,7 +214,7 @@ function addonRow({ request, name, author, image, downloads, picks }) {
       "span",
       {},
       el("a", { class: "line", href, title: name, text: name }),
-      el("small", { class: "line", text: author }),
+      el("small", { class: "line", title: author, text: author }),
       el("small", { class: "line", text: `${plural(picks, "pick")}, ${plural(downloads, "download")}` }),
     ),
   );

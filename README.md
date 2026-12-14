@@ -38,4 +38,4 @@ See [CONTRIBUTING](https://github.com/cjber/.github/blob/main/CONTRIBUTING.md) b
 
 [FSL-1.1-MIT](LICENSE.md): read it, run it, change it and contribute, but don't offer it as a competing product or service. Each version becomes MIT two years after it is published. Addons built from requests on peon.gg belong to whoever built them.
 
-The icons in `public/icons/` are the game's own, named by their file ID and fetched from [wago.tools](https://wago.tools/), and the village in `public/village/` is rendered from the game's models. Both belong to Blizzard Entertainment and are outside this licence.
+The icons in `public/icons/` and `public/versions/` are the game's own, named by their file ID and fetched from [wago.tools](https://wago.tools/), and the village in `public/village/` is rendered from the game's models. Both belong to Blizzard Entertainment and are outside this licence.

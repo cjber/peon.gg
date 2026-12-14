@@ -55,22 +55,30 @@
 
   <div class="page board">
     <section class="panel" aria-labelledby="requests-title">
-      <div class="panel-head list-head">
+      <div class="panel-head">
         <h2 id="requests-title">Requests</h2>
         <span id="account"></span>
-        <select id="version" aria-label="Game version"><option value="">Every version</option></select>
-        <form class="seg" id="order">
-          <label title="Votes from the last month, with new requests near the top"><input type="radio" name="order" value="hot" checked>Hot</label>
-          <label title="Newest first"><input type="radio" name="order" value="new">New</label>
-          <label title="Most votes of all time"><input type="radio" name="order" value="top">Top</label>
-        </form>
+        <div class="filters">
+          <select id="version" aria-label="Game version"><option value="">Every version</option></select>
+          <select id="progress" aria-label="Progress">
+            <option value="">Any progress</option>
+            <option value="unclaimed">Unclaimed</option>
+            <option value="building">Being built</option>
+            <option value="built">Has builds</option>
+          </select>
+          <form class="seg" id="order" role="radiogroup" aria-label="Order">
+            <label title="Fresh votes count most, and new requests start near the top"><input type="radio" name="order" value="hot" checked>Hot</label>
+            <label title="Newest first"><input type="radio" name="order" value="new">New</label>
+            <label title="Most votes of all time"><input type="radio" name="order" value="top">Top</label>
+          </form>
+        </div>
       </div>
       <p class="error panel-note" id="board-error" role="alert" hidden></p>
       <p class="dim panel-note" id="no-requests" hidden>No requests yet.</p>
-      <table class="requests">
+      <table class="requests" role="table">
         <colgroup><col><col><col></colgroup>
-        <thead class="visually-hidden"><tr><th scope="col">Votes</th><th scope="col">Request</th><th scope="col">Asked by</th></tr></thead>
-        <tbody id="requests"></tbody>
+        <thead class="visually-hidden" role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Votes</th><th scope="col" role="columnheader">Request</th><th scope="col" role="columnheader">Asked by, versions and builds</th></tr></thead>
+        <tbody id="requests" role="rowgroup"></tbody>
       </table>
       <button class="show-all" id="show-all" type="button" hidden></button>
     </section>

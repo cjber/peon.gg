@@ -244,7 +244,7 @@ function renderBuilders() {
   claim.textContent = myClaim() ? "Stop building this" : "I'm building this";
   byId("builders").replaceChildren(
     ...page.claims.map(({ user, created }) =>
-      el("li", {}, el("b", { class: "line", text: user }), el("span", { class: "dim", text: "since " + day(created) })),
+      el("li", {}, el("b", { class: "line", title: user, text: user }), el("span", { class: "dim", text: "since " + day(created) })),
     ),
   );
   byId("builders-panel").hidden = page.claims.length === 0;

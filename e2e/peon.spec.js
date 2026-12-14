@@ -70,6 +70,31 @@ test("a visitor sees only the requests for their version of the game", async ({ 
   await expect(page.locator("#no-requests")).toHaveText("Nobody has asked for a Classic Era addon yet.");
 });
 
+test("a visitor finds the requests nobody is building", async ({ page }) => {
+  await page.goto("/");
+  await expect(requestRow(page, "Mail subject")).toContainText("1 build, 1 building");
+  await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
+  const progress = page.getByLabel("Progress");
+  await progress.selectOption("Unclaimed");
+  await expect(page.locator("#requests tr")).toHaveCount(3);
+  await progress.selectOption("Being built");
+  await expect(page.locator("#requests tr")).toHaveCount(1);
+  await page.getByLabel("Game version").selectOption("Classic Era");
+  await expect(page.locator("#no-requests")).toHaveText("No requests match.");
+});
+
+test("a vote stays on the request when the order changes", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.ann, baseURL);
+  await page.goto("/");
+  const vote = requestRow(page, "Keep my action bars").getByRole("button");
+  await vote.click();
+  await page.getByText("Top", { exact: true }).click();
+  await expect(vote).toContainText("1");
+  await expect(vote).toHaveAttribute("aria-pressed", "true");
+  await vote.click();
+  await expect(vote).toContainText("0");
+});
+
 test("rows are one height and controls on a line are another, at every width", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#requests tr")).toHaveCount(4);
@@ -82,11 +107,12 @@ test("rows are one height and controls on a line are another, at every width", a
     await page.setViewportSize({ width, height: 800 });
     const rows = (await boxes("#requests tr")).map(({ height }) => height);
     expect(Math.max(...rows) - Math.min(...rows), `row heights at ${width}`).toBeLessThanOrEqual(1);
+    await expect(page.getByText("Unclaimed", { exact: true }).last(), `the progress at ${width}`).toBeVisible();
     const title = await page.locator("#requests .ask").last().boundingBox();
     expect(title.width, `the title at ${width}`).toBeGreaterThan(150);
-    expect((await boxes("#version, #order, #ask input, #ask button, #copy-prompt")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40]);
-    const [version, order] = await boxes("#version, #order");
-    expect(version.top, `the version list beside the order at ${width}`).toBe(order.top);
+    expect((await boxes("#version, #progress, #order, #ask input, #ask button, #copy-prompt")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40, 40]);
+    const [version, progress] = await boxes("#version, #progress");
+    expect(version.top, `the lists side by side at ${width}`).toBe(progress.top);
   }
 });
 
