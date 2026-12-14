@@ -380,6 +380,17 @@ test("a player connects an app, which votes for them until they disconnect it", 
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page).toHaveURL(/\/leaderboard\/\?error=access_denied/);
 
+  // Another site can have the player's browser send a form, and cannot give it the cookie that came with this page.
+  await page.goto(authorize(baseURL));
+  const consent = (await page.context().cookies()).filter(({ name }) => name.startsWith("__Host-oauth-consent"));
+  expect(consent).not.toEqual([]);
+  for (const { name } of consent) await page.context().clearCookies({ name });
+  const forged = await page.request.post(authorize(baseURL), {
+    form: { handle: await page.locator("#handle").inputValue(), answer: "connect" },
+    maxRedirects: 0,
+  });
+  expect(forged.status()).toBe(400);
+
   await page.goto(authorize(baseURL));
   await page.getByRole("button", { name: "Connect this app" }).click();
   await expect(page).toHaveURL(/\/leaderboard\/\?code=/);

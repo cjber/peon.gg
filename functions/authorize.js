@@ -3,7 +3,8 @@
 import { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-provider";
 
 import { reported } from "../lib/alerts.js";
-import { authorizationServer } from "../lib/oauth.js";
+import { countToday, Refusal } from "../lib/board.js";
+import { authorizationServer, connect } from "../lib/oauth.js";
 import { currentUser } from "../lib/session.js";
 
 const STATES = ["ask", "sign-in", "problem"];
@@ -26,7 +27,7 @@ async function page({ request, env }, state, fill, { status = 200, headers = [] 
 
 /** Tells the app about a bad request when its address is known to be its own, and the player otherwise. */
 async function refuse(context, error) {
-  if (!(error instanceof AuthorizationError || error instanceof CimdFetchError)) throw error;
+  if (!(error instanceof AuthorizationError || error instanceof CimdFetchError || error instanceof Refusal)) throw error;
   if (error.redirectTo) return Response.redirect(error.redirectTo, 302);
   return page(
     context,
@@ -36,7 +37,7 @@ async function refuse(context, error) {
         .on("h1", text("This app could not be connected"))
         .on("#app", gone)
         .on("#reason", text(error.description ?? error.message)),
-    { status: 400 },
+    { status: error instanceof Refusal ? error.status : 400 },
   );
 }
 
@@ -58,6 +59,7 @@ async function show(context) {
     const back = `/api/login?to=${encodeURIComponent(url.pathname + url.search)}`;
     return page(context, "sign-in", (rewriter) => about(rewriter).on("#sign-in a", { element: (element) => void element.setAttribute("href", back) }));
   }
+  await countToday(env.DB, "apps", user);
   const { handle, headers } = await oauth.beginConsent(asked);
   return page(
     context,
@@ -80,14 +82,7 @@ async function answer({ request, env }) {
   if (form.get("answer") !== "connect") return new Response(null, { status: 302, headers: (await oauth.denyConsent(request, handle)).headers });
   const { request: asked, headers } = await oauth.approveConsent(request, handle);
   const { clientName, clientDomain } = await oauth.describeConsent(asked);
-  const { redirectTo } = await oauth.completeAuthorization({
-    request: asked,
-    userId: user.id,
-    metadata: { name: clientName.slice(0, 60), domain: clientDomain },
-    scope: [],
-    props: {},
-  });
-  headers.set("Location", redirectTo);
+  headers.set("Location", await connect(url, user, env, asked, { name: clientName.slice(0, 60), domain: clientDomain }));
   return new Response(null, { status: 302, headers });
 }
 

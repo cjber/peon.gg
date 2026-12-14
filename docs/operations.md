@@ -51,6 +51,6 @@ The rest are encrypted variables on the Pages project, set only by the owner. To
 
 ## Moderation
 
-Every post and report arrives in the private channel with its link. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`. To sign a player out everywhere and end their agent's key: `DELETE FROM sessions WHERE user_id = '<Discord ID>'`. The AI apps they connected keep working: list those with `npx wrangler kv key list --binding OAUTH_KV --remote --prefix grant:<Discord ID>:`, and again with `token:` for `grant:`, and remove each name with `npx wrangler kv key delete --binding OAUTH_KV --remote <name>`.
+Every post and report arrives in the private channel with its link. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`. To sign a player out everywhere and end their agent's key: `DELETE FROM sessions WHERE user_id = '<Discord ID>'`. The AI apps they connected keep working: list those with `npx wrangler kv key list --binding OAUTH_KV --remote --prefix grant:<Discord ID>:`, and remove each name with `npx wrangler kv key delete --binding OAUTH_KV --remote <name>`.
 
 Posting needs a Discord account a month old, and each player has a daily limit of every kind of action, in `lib/board.js`.

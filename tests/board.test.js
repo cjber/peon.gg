@@ -8,7 +8,7 @@ import { onRequestGet as sitemap } from "../functions/sitemap.xml.js";
 import { handle } from "../lib/board-api.js";
 import { boardMarkdown, requestMarkdown } from "../lib/board-markdown.js";
 import { serveMcp } from "../lib/mcp.js";
-import { authorizationServer } from "../lib/oauth.js";
+import { authorizationServer, connect as connectApp } from "../lib/oauth.js";
 
 const SITE = "https://peon.gg";
 const migrations = new URL("../db/migrations/", import.meta.url);
@@ -223,11 +223,11 @@ async function connect({ id }) {
     code_challenge_method: "S256",
     resource: `${SITE}/mcp`,
   };
-  const server = authorizationServer(new URL(SITE));
-  const oauth = server.getOAuthApi(env);
-  const request = await oauth.parseAuthRequest(new Request(`${SITE}/authorize?${new URLSearchParams(query)}`));
-  const { redirectTo } = await oauth.completeAuthorization({ request, userId: id, metadata: { name: "App", domain: "app.example" }, scope: [], props: {} });
-  const code = new URL(redirectTo).searchParams.get("code");
+  const url = new URL(SITE);
+  const server = authorizationServer(url);
+  const request = await server.getOAuthApi(env).parseAuthRequest(new Request(`${SITE}/authorize?${new URLSearchParams(query)}`));
+  assert.deepEqual([...env.OAUTH_KV.kept.keys()], [], "asking stores nothing");
+  const code = new URL(await connectApp(url, { id }, env, request, { name: "App", domain: "app.example" })).searchParams.get("code");
   const body = new URLSearchParams({ grant_type: "authorization_code", code, client_id: APP, redirect_uri: BACK, code_verifier: verifier });
   const answer = await server.fetch(new Request(`${SITE}/oauth/token`, { method: "POST", body }), env, { waitUntil: () => {} });
   assert.equal(answer.status, 200);
@@ -287,6 +287,10 @@ test("an app reads the board without an account, and is told where to sign in fo
   assert.equal((await serveMcp({ request: cookie, env, waitUntil: () => {} })).status, 401);
 });
 
+test("a message too long for a tool is refused before it is read", async () => {
+  assert.equal((await mcp(null, "tools/call", { name: "vote", arguments: { request: 1, note: "x".repeat(70_000) } })).status, 413);
+});
+
 test("a connected app acts for its player until they disconnect it", async () => {
   await signIn(ADMIN);
   const theirs = await ask(BOB);
@@ -308,10 +312,17 @@ test("a connected app acts for its player until they disconnect it", async () =>
 
   const { apps } = await call(ADMIN, "GET", "/api/apps");
   assert.deepEqual(apps, [{ id: apps[0].id, name: "App", domain: "app.example", connected: apps[0].connected }]);
+  const { list } = env.OAUTH_KV;
+  env.OAUTH_KV.list = () => assert.fail("a day allows few of these, so a player without apps needs none");
   assert.deepEqual((await call(ANN, "GET", "/api/apps")).apps, []);
-  await call(ANN, "DELETE", `/api/apps/${apps[0].id}`);
+  assert.equal((await call(ANN, "DELETE", `/api/apps/${apps[0].id}`)).status, 200);
+  env.OAUTH_KV.list = list;
   assert.equal((await use(token, "my_work")).status, 200);
+  const [held, record] = [...env.OAUTH_KV.kept].find(([name]) => name.startsWith("token:"));
   assert.equal((await call(ADMIN, "DELETE", `/api/apps/${apps[0].id}`)).status, 200);
+  assert.equal((await use(token, "my_work")).status, 401);
+  // A token the app got while it was being disconnected.
+  env.OAUTH_KV.kept.set(held, record);
   assert.equal((await use(token, "my_work")).status, 401);
   // An app's id can hold these two as well as letters and digits.
   assert.equal((await call(ADMIN, "DELETE", "/api/apps/ab-_ab-_ab-_ab-_")).status, 200);
@@ -327,10 +338,7 @@ test("a key works in an app too, without votes, and a deleted player's apps stop
   const token = await connect(ANN);
   assert.equal((await use(token, "my_work")).status, 200);
   await call(ANN, "DELETE", "/api/me");
-  assert.deepEqual(
-    [...env.OAUTH_KV.kept.keys()].filter((name) => !name.startsWith("cimd:")),
-    [],
-  );
+  assert.deepEqual([...env.OAUTH_KV.kept.keys()], []);
   assert.equal((await use(token, "my_work")).status, 401);
 });
 

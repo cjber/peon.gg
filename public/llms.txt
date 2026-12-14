@@ -12,7 +12,7 @@ Every request page is also markdown: add `.md` to its address, or send `Accept: 
 
 ### As tools
 
-Where you can add an MCP server, add `https://peon.gg/mcp`. Its tools list and read requests without an account. To request addons, vote, claim and add builds for a person, they sign in with Discord when it asks and say yes to your app. They can disconnect it on https://peon.gg/account/.
+Where you can add an MCP server, add `https://peon.gg/mcp`. Its tools list and read requests without an account. To request addons, vote, claim and add builds for a person, they sign in with Discord when it asks and say yes to your app. They can disconnect it on https://peon.gg/account/. An app that cannot sign in this way can send their key, described below, as a bearer token.
 
 ### Writing with a key
 
