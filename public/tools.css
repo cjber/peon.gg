@@ -348,6 +348,13 @@ textarea {
 .request-list a:focus-visible { outline-offset: -2px; }
 .request-list b { color: var(--bright); }
 .request-list small { color: var(--dim); font-size: 15px; }
+/* In a narrow panel a title takes two lines and the width of the row, with the fact beside the note. */
+.whole-titles a { align-content: center; row-gap: 2px; height: 92px; }
+.whole-titles .slot { grid-row: 1 / 3; }
+.whole-titles a > span:not(.slot, .dim) { display: contents; }
+.whole-titles b { display: -webkit-box; grid-column: 2 / 4; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.whole-titles small { grid-area: 2 / 2; }
+.whole-titles .dim { grid-area: 2 / 3; font-size: 15px; }
 .points li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 11px 16px 13px; border-bottom: 1px solid var(--row); }
 .points li:last-child { border-bottom: 0; }
 .points li > b { color: var(--gold); }
@@ -391,13 +398,25 @@ textarea {
 .ask { color: var(--bright); font-weight: 700; }
 .requests .item small { font-size: 16px; }
 .when { color: var(--dim); font-size: 16px; }
-.facts { position: relative; display: flex; align-items: center; gap: 5px; height: 26px; }
+.facts { display: flex; align-items: center; gap: 5px; height: 26px; }
 .facts b { margin-left: 5px; color: var(--text); white-space: nowrap; }
-.has-tip { position: relative; padding: 0; border: 0; background: none; font-weight: 700; text-underline-offset: 3px; }
-.has-tip:is(:hover, :focus) { text-decoration: underline dotted; }
-/* As wide as the line it belongs to, so it never leaves the window. It touches the line, so the pointer can reach it. */
-.tip { position: absolute; z-index: 2; bottom: 100%; left: 0; width: 100%; display: none; padding: 7px 11px; color: var(--text); background: var(--raise); border: 1px solid var(--edge); }
-.tip:hover, .facts:has(.has-tip:is(:hover, :focus)) .tip { display: grid; }
+.open-builds { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font-weight: 700; }
+.open-builds::after { width: 10px; height: 6px; background: var(--dim); clip-path: polygon(0 0, 100% 0, 50% 100%); content: ""; }
+.open-builds[aria-expanded="true"] { color: var(--gold); }
+.open-builds[aria-expanded="true"]::after { background: var(--gold); transform: scaleY(-1); }
+.requests tr:has(.open-builds) { cursor: pointer; }
+.requests tr:has([aria-expanded="true"]), .requests .row-builds { background: var(--raise); }
+.requests tr:has([aria-expanded="true"]), .requests tr:has([aria-expanded="true"]) td { border-bottom: 0; }
+/* The names start under the request's title. */
+.requests .row-builds td { padding: 0 16px 12px 142px; }
+.row-builds ul { border-top: 1px solid var(--line); }
+.row-builds li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 40px; border-bottom: 1px solid var(--row); font-size: 17px; }
+.row-builds li:last-child { border-bottom: 0; }
+.row-builds a { font-weight: 700; }
+/* The whole line is the link. */
+.row-builds a::after { position: absolute; inset: 0; content: ""; }
+.row-builds small { color: var(--dim); font-size: 15px; }
+.row-builds a + small { margin-left: 10px; }
 .facts .unclaimed { color: var(--dim); font-weight: 400; }
 .show-more { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 700; }
 .show-more:hover { background: var(--raise); }
@@ -457,6 +476,7 @@ tr:first-child .place { color: var(--gold); }
 .quiet-action:hover { color: var(--text); text-decoration: underline; }
 .asked { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; min-height: 1.35em; }
 .builds > li { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; padding: 16px; }
+.builds > li:target { background: var(--raise); }
 .builds .shot { height: 270px; }
 /* The picture is what a player judges the addon by, so all of it shows. */
 .builds .shot img { object-fit: scale-down; object-position: center; }
@@ -556,7 +576,12 @@ code { font: 14px/1.6 ui-monospace, monospace; }
   .facts { gap: 4px; }
   .facts b { margin-left: 2px; }
   .facts .version { width: 18px; height: 18px; }
-  .when > .line, .requests :is(.slot, small) { display: none; }
+  .when > .line, .requests :is(.slot, .item small) { display: none; }
+  .requests .row-builds { display: block; height: auto; }
+  .requests .row-builds td { display: block; padding: 0 16px 8px; }
+  .row-builds li { grid-template-columns: minmax(0, 1fr); gap: 0; align-content: center; min-height: 58px; padding: 6px 0; }
+  .row-builds a { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .row-builds a + small { display: none; }
   .ask { display: -webkit-box; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .lead td:not(:first-child) { padding-left: 6px; }
   .lead td:not(:last-child) { padding-right: 6px; }
@@ -590,7 +615,5 @@ code { font: 14px/1.6 ui-monospace, monospace; }
 @media (pointer: coarse) {
   :root { --control: 44px; }
   .checks label { min-height: 44px; }
-  .has-tip::after { position: absolute; inset: -11px; content: ""; }
-  .has-tip { text-decoration: underline dotted; }
   .link-button, .quiet-action, .asked { min-height: 44px; }
 }

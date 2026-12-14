@@ -480,7 +480,8 @@ test("a player has one pick per request and may tick each rating", async () => {
   assert.equal((await call(ANN, "PUT", `/api/builds/${two.id}/marks/nonsense`)).status, 404);
   const [top, other] = await read();
   const [listed] = (await call(ANN, "GET", "/api/board")).requests;
-  assert.deepEqual([listed.best, listed.builds], [[top.name, other.name], 2], "the list names the builds in the page's order");
+  const inList = ({ id, name, author, picks, downloads }) => ({ id, name, author, picks, downloads });
+  assert.deepEqual([listed.best, listed.builds], [[top, other].map(inList), 2], "the list has the builds in the page's order");
   assert.deepEqual([top.id, top.picks, top.picked, top.looks, top.my_looks, top.works], [two.id, 1, 1, 1, 1, 0]);
   assert.equal(other.picks, 0);
 });

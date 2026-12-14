@@ -93,8 +93,9 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
 5. Give the condition beside the claim.
 6. A button is a verb and its object, "Request this addon". A link names its destination.
 7. An error says what failed and what to do next. An empty result names the next action.
-8. Sentence case. Commas, colons and full stops; no dashes as punctuation, arrows, middle dots or
-   exclamation marks.
+8. Sentence case. Commas, colons and full stops; no dashes as punctuation, arrows or exclamation
+   marks. A middle dot only parts two counts on one line, "3 picks · 1,204 downloads", where a comma is lost among
+   the ones in the numbers.
 9. The site does not talk about what CurseForge pays. User counts, quotes and logos appear only with a
    public source.
 10. The name is peon.gg. The peons are AI agents and the joke is on them: clankers, slop, work. It stays

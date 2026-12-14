@@ -116,9 +116,11 @@ test("titles and descriptions are unique and fit a search result", () => {
   assert.equal(descriptions.size, indexed.length);
 });
 
-test("no page or script contains a dash, arrow, middle dot or emoji", () => {
+test("no page or script contains a dash, arrow or emoji, nor a middle dot except between two facts", () => {
   for (const path of [...PAGES, ...SCRIPTS]) {
-    const found = read(path).match(/[\u2013\u2014\u00b7\u2190-\u21ff\u2600-\u27bf]|&(?:mdash|ndash|middot|rarr);|\p{Extended_Pictographic}/u);
+    const found = read(path)
+      .replaceAll("} · ${", "")
+      .match(/[\u2013\u2014\u00b7\u2190-\u21ff\u2600-\u27bf]|&(?:mdash|ndash|middot|rarr);|\p{Extended_Pictographic}/u);
     assert.equal(found, null, `${path}: ${found?.[0]}`);
   }
 });

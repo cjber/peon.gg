@@ -217,9 +217,6 @@ test("a visitor finds the requests nobody is building", async ({ page }) => {
   await page.goto("/");
   const row = requestRow(page, "Mail subject");
   await expect(row.locator(".facts b")).toHaveText("1 build, 1 building");
-  await expect(row.getByRole("tooltip")).toBeHidden();
-  await row.getByRole("button", { name: "1 build" }).hover();
-  await expect(row.getByRole("tooltip")).toHaveText("Example Mail");
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
   await page.getByLabel("Game version").selectOption("Forever");
   const progress = page.getByLabel("Progress");
@@ -254,6 +251,53 @@ test("the top requests can be those voted for since a chosen time", async ({ pag
   await page.getByText("New", { exact: true }).click();
   await expect(rows).toHaveCount(20);
   await expect(period).toBeHidden();
+});
+
+test("a press on a request shows its builds, and its links still open", async ({ page }) => {
+  await page.goto("/");
+  const row = requestRow(page, "Mail subject");
+  const button = row.getByRole("button", { name: "1 build" });
+  const builds = page.locator(".row-builds");
+  const build = builds.getByRole("link", { name: "Example Mail" });
+  await row.locator(".facts").click({ position: { x: 2, y: 2 } });
+  await expect(builds).toContainText("1 pick · 12,840 downloads");
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Show more requests" }).click();
+  await expect(page.locator("#requests tr")).toHaveCount(31);
+  await expect(build).toBeVisible();
+  await button.press("Enter");
+  await expect(builds).toHaveCount(0);
+  await row.getByRole("button", { name: "Vote: Mail subject" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await requestRow(page, "Keep my action bars").locator(".facts").click();
+  await expect(builds).toHaveCount(0);
+  await button.click();
+  await fits(page);
+  await builds.locator("li").click({ position: { x: 5, y: 5 } });
+  await expect(page).toHaveURL(/\/requests\/1#build-1$/);
+  await expect(page.locator("#build-1")).toBeInViewport();
+  await page.goBack();
+  await row.getByRole("link", { name: "Mail subject" }).click();
+  await expect(page).toHaveURL(/\/requests\/1$/);
+});
+
+test("a request with many builds shows the first three until asked", async ({ page }) => {
+  await page.route("**/api/requests/1", async (route) => {
+    const response = await route.fetch();
+    const answer = await response.json();
+    const builds = [1, 2, 3, 4, 5].map((id) => ({ ...answer.builds[0], id, name: `Example Mail ${id}` }));
+    await route.fulfill({ response, json: { ...answer, builds } });
+  });
+  const cards = page.locator("#builds > li:visible");
+  await page.goto("/requests/1");
+  await expect(cards).toHaveCount(3);
+  await page.getByRole("button", { name: "Show 2 more builds" }).click();
+  await expect(cards).toHaveCount(5);
+  await expect(page.getByRole("link", { name: "Example Mail 4", exact: true })).toBeFocused();
+  await page.goto("/");
+  await page.goto("/requests/1#build-5");
+  await expect(cards).toHaveCount(5);
+  await expect(page.locator("#build-5")).toBeInViewport();
 });
 
 test("a vote stays on the request when the order changes", async ({ page, baseURL }) => {
@@ -417,6 +461,14 @@ test("the build page lists what nobody is building", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation").getByRole("link", { name: "Build an addon" }).click();
   await expect(page.locator("#unclaimed li")).toHaveCount(8);
+  const cut = await page
+    .locator("#unclaimed b")
+    .first()
+    .evaluate((title) => {
+      title.textContent = "Show which of my alts can still use a lockout this week";
+      return title.scrollHeight - title.clientHeight;
+    });
+  expect(cut, "a long title is whole").toBeLessThanOrEqual(1);
   await page.locator("#unclaimed").getByRole("link", { name: "Keep my action bars" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep my action bars when I change spec");
 });
