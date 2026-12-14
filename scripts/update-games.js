@@ -24,8 +24,16 @@ async function call(path) {
 // What players ask for: "addon" in the games where CurseForge calls them that, such as World of Warcraft, and "mod" in the rest.
 const wordFor = (classes) => (classes.some(({ name }) => name === "Addons") && !classes.some(({ name }) => name === "Mods") ? "addon" : "mod");
 
+// Every game CurseForge serves, 50 at a time.
+const served = [];
+for (let index = 0; ; index += 50) {
+  const page = await call(`/games?index=${index}&pageSize=50`);
+  served.push(...page);
+  if (page.length < 50) break;
+}
+
 const games = [];
-for (const game of (await call("/games?pageSize=50")).toSorted((a, b) => a.id - b.id)) {
+for (const game of served) {
   const categories = await call(`/categories?gameId=${game.id}`);
   const classes = categories.filter(({ isClass }) => isClass);
   // The categories at the top of its mods or addons, or of every class in a game that has neither, once each by name. A game
@@ -50,6 +58,14 @@ for (const game of (await call("/games?pageSize=50")).toSorted((a, b) => a.id - 
     icons,
   });
 }
+
+// A game or icon that CurseForge stops serving stays, so that the requests already made for it still show.
+for (const [id, kept] of GAMES) {
+  const game = games.find((served) => served.id === id);
+  if (!game) games.push({ id, ...kept });
+  else game.icons.push(...kept.icons.filter(([icon]) => !game.icons.some(([id]) => id === icon)));
+}
+games.sort((a, b) => a.id - b.id);
 
 const wrong = [];
 const lines = games.map(({ id, ...game }) => `  [${id}, ${JSON.stringify(game)}],`);

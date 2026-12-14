@@ -48,7 +48,8 @@ export async function onRequestGet(context) {
     .on("#prompt", { element: (element) => void element.setInnerContent(`Read ${url}.md and build the ${word} it asks for.`) })
     .on("#request-versions", {
       element: (element) =>
-        void element.setInnerContent(`For ${gameName}${versions.length ? `: ${versions.map(versionHtml).join(", ")}` : ""}`, { html: true }),
+        // The game's name is text; only the versions, which are ours, are markup.
+        void element.setInnerContent(`For ${gameName}`).append(versions.length ? `: ${versions.map(versionHtml).join(", ")}` : "", { html: true }),
     })
     .on('label[for="build-url"]', { element: (element) => void element.setInnerContent(`Know ${anItem} that does this?`) })
     .on("#build-form button", { element: (element) => void element.setInnerContent(`Add this ${word}`) })

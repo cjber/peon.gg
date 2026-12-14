@@ -324,6 +324,7 @@ function fillGames() {
   byId("post-game").addEventListener("change", () => fillPostGame(Number(byId("post-game").value)));
   const word = game ? GAMES.get(game).word : "addon or mod";
   byId("ask-label").textContent = `What should the ${word} do?`;
+  byId("best-addons-title").textContent = game ? `Best ${word}s` : "Best addons and mods";
   if (game && game !== 1) ask.elements.title.placeholder = "";
 }
 

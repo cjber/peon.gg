@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
+import { GAMES } from "../public/lib/games.js";
 import { ICON_CHOICES } from "../public/lib/icon-choices.js";
 import { VERSIONS } from "../public/lib/versions.js";
 
@@ -138,6 +139,14 @@ test("a page loads its module's imports with it", () => {
     const named = [...html.matchAll(/rel="modulepreload" href="\/(.+?)"/g)].map(([, name]) => name);
     assert.deepEqual(named, module ? [...new Set(imports(module))].sort() : [], page);
   }
+});
+
+test("the CSP lets in every game's cover art and icons", () => {
+  const allowed = read("_headers")
+    .match(/img-src ([^;]+)/)[1]
+    .split(" ");
+  for (const { cover, icons } of GAMES.values())
+    for (const url of [cover, ...icons.map(([, , src]) => src)].filter(Boolean)) assert.ok(allowed.includes(new URL(url).origin), url);
 });
 
 test("each line in _headers sets one header", () => {
