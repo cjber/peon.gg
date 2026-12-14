@@ -235,6 +235,9 @@ test("an app reads the board without an account, and is told where to sign in fo
     ["list_requests", "read_request", "leaderboard", "my_work", "request_addon", "vote", "claim_request", "add_build"],
   );
   assert.match((await use(null, "list_requests", { version: "forever" })).text, /low ammo warning/);
+  env.DB.sqlite.prepare("UPDATE votes SET created = ?").run(seconds() - 3 * DAY);
+  assert.match((await use(null, "list_requests", { order: "top", period: "week" })).text, /low ammo warning/);
+  assert.match((await use(null, "list_requests", { order: "top", period: "day" })).text, /No requests here/);
   assert.match((await use(null, "read_request", { request: id })).text, /asked for by Bob/);
   assert.ok(JSON.parse((await use(null, "leaderboard")).text).month);
   assert.deepEqual(await use(null, "read_request", { request: 999 }), {
@@ -648,10 +651,13 @@ test("requests come a page at a time, in every order, and only those asked for",
   assert.deepEqual((await read("order=top")).ids.slice(0, 3), [3, 5, 45]);
   vote.run(11, ANN.id, seconds() - 3 * DAY);
   vote.run(11, BOB.id, seconds() - 3 * DAY);
+  vote.run(13, ANN.id, seconds() - 3 * DAY);
+  vote.run(13, BOB.id, seconds() - 10 * DAY);
   assert.deepEqual((await read("order=top&period=day")).ids, [5]);
-  assert.deepEqual((await read("order=top&period=week")).ids, [11, 5]);
+  assert.deepEqual((await read("order=top&period=week")).ids, [11, 13, 5], "only the votes of the week count");
+  assert.deepEqual((await read("order=top&period=month")).ids, [13, 11, 5]);
   assert.equal((await read("order=new&period=day")).ids.length, 20, "only top has a period");
-  env.DB.sqlite.prepare("DELETE FROM votes WHERE request_id = 11").run();
+  env.DB.sqlite.prepare("DELETE FROM votes WHERE request_id IN (11, 13)").run();
   assert.deepEqual((await read("")).ids.slice(0, 2), [5, 45], "old votes don't make a request hot");
   assert.deepEqual((await read("version=era&order=new")).ids, down(44, 20, 2));
   assert.deepEqual((await read("progress=building")).ids, [7]);

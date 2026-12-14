@@ -458,6 +458,8 @@ tr:first-child .place { color: var(--gold); }
 .asked { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; min-height: 1.35em; }
 .builds > li { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; padding: 16px; }
 .builds .shot { height: 270px; }
+/* The picture is what a player judges the addon by, so all of it shows. */
+.builds .shot img { object-fit: scale-down; object-position: center; }
 .build-info { display: flex; flex-direction: column; gap: 14px; }
 /* The buttons sit beside the name, or fill a row of their own when the name would get less than 180px. */
 .build-top { display: flex; flex-wrap: wrap; align-items: start; gap: 12px; overflow-wrap: anywhere; }
