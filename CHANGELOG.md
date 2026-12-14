@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Lists and account pages open faster, and stay that way as the board grows.
+- In the "Hot" order a vote counts twice as much as one from a week before.
+- Lists go back 50 pages. The filters find what is further down.
+
 ## [0.1.0] - 2026-12-14
 
 - Request an addon for any version of World of Warcraft, and vote for the ones you want.
