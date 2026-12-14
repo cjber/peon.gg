@@ -32,6 +32,9 @@ const commentForm = byId("comment-form");
 const buildForm = byId("build-form");
 
 let page;
+// How many builds show before the rest are asked for.
+const FIRST_BUILDS = 3;
+let allBuilds = false;
 // The build whose open problems the comments are narrowed to.
 let problemsOf = null;
 // The comments shown, and whether there are earlier ones.
@@ -46,6 +49,7 @@ buildForm.addEventListener("submit", (event) => {
   send("add an addon", byId("build-error"), async () => {
     await api("POST", path + "/builds", { url: buildForm.elements.url.value });
     buildForm.reset();
+    allBuilds = true;
   });
 });
 commentForm.addEventListener("submit", (event) => {
@@ -59,8 +63,16 @@ commentForm.addEventListener("submit", (event) => {
 });
 byId("all-comments").addEventListener("click", () => showThread(null, byId("thread-error")));
 byId("earlier-comments").addEventListener("click", showEarlier);
+byId("more-builds").addEventListener("click", () => {
+  showAllBuilds();
+  byId("builds").children[FIRST_BUILDS].querySelector("h3 a").focus();
+});
 
 await load().catch((failure) => showError(byId("page-error"), failure.message));
+// A link to the builds, or to one of them, arrives before they do.
+const linked = byId(location.hash.slice(1));
+if (linked?.closest("#builds")) showAllBuilds();
+if (linked) location.replace(location.hash);
 
 async function load() {
   page = await api("GET", path);
@@ -170,11 +182,22 @@ async function send(action, error, change) {
 function renderBuilds() {
   const picks = [];
   const line = { busy: false };
-  byId("builds").replaceChildren(...page.builds.map((build) => buildCard(build, picks, line)));
+  const cards = page.builds.map((build) => buildCard(build, picks, line));
+  const rest = allBuilds ? [] : cards.slice(FIRST_BUILDS);
+  for (const card of rest) card.hidden = true;
+  byId("builds").replaceChildren(...cards);
+  byId("more-builds").hidden = rest.length === 0;
+  byId("more-builds").textContent = `Show ${plural(rest.length, "more build")}`;
   byId("no-builds").hidden = page.builds.length > 0;
   buildForm.hidden = !page.me || Boolean(page.request.closed);
   byId("build-sign-in").hidden = Boolean(page.me || page.request.closed);
   byId("build-sign-in").querySelector("a").href = signInUrl();
+}
+
+function showAllBuilds() {
+  allBuilds = true;
+  for (const card of byId("builds").children) card.hidden = false;
+  byId("more-builds").hidden = true;
 }
 
 // Turns off the buttons that are on, and gives the way back.
@@ -236,7 +259,7 @@ function buildCard(build, picks, line) {
   );
   return el(
     "li",
-    {},
+    { id: `build-${id}` },
     el("a", { class: "shot", href: url }, src && el("img", { src, alt: `${name} in the game` })),
     el(
       "div",

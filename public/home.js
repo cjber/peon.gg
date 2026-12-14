@@ -170,7 +170,7 @@ function requestRow(request) {
   const text = el("span", {}, requestLink(id, title, "ask line"), body && el("small", { class: "line", text: body }));
   return el(
     "tr",
-    { role: "row" },
+    { role: "row", onclick: opens(request) && ((event) => toggleBuilds(event, request)) },
     el("td", { class: "vote-cell", role: "cell" }, voteButton(board.me, request, boardError)),
     el("td", { role: "cell" }, el("span", { class: "item" }, slot(icon), text)),
     el(
@@ -187,27 +187,65 @@ function requestRow(request) {
   );
 }
 
-// "1 build, 1 building", with the best builds named in a tooltip.
-function progressCell({ id, best, builds, builders, closed }) {
-  if (closed || !builds) {
-    const status = progressOf({ builds, builders, closed });
-    return el("b", { class: status ? null : "unclaimed", text: status || "Unclaimed" });
+// "1 build, 1 building", on a button that shows the builds when there are any.
+function progressCell(request) {
+  const status = progressOf(request);
+  if (opens(request)) {
+    const named = el("span", { class: "visually-hidden", text: ` for ${request.title}` });
+    return el("b", {}, el("button", { type: "button", class: "open-builds", "aria-expanded": "false" }, status, named));
   }
-  const tip = `builds-${id}`;
-  return [
+  return el("b", { class: status ? null : "unclaimed", text: status || "Unclaimed" });
+}
+
+function opens({ builds, closed }) {
+  return builds > 0 && !closed;
+}
+
+// A press anywhere on the row does the same as its button, except on the row's links and its vote, or at the end of
+// selecting its text.
+function toggleBuilds(event, request) {
+  if (event.target.closest("a, .vote")) return;
+  if (!event.target.closest("button") && getSelection().type === "Range") return;
+  const row = event.currentTarget;
+  const button = row.querySelector(".open-builds");
+  const open = button.getAttribute("aria-expanded") === "false";
+  button.setAttribute("aria-expanded", open);
+  if (open) row.after(buildsRow(request));
+  else row.nextElementSibling.remove();
+}
+
+function buildsRow({ id, best, builds }) {
+  const href = `/requests/${id}`;
+  return el(
+    "tr",
+    { class: "row-builds", role: "row" },
     el(
-      "b",
-      {},
-      el("button", { type: "button", class: "has-tip", "aria-describedby": tip, text: plural(builds, "build") }),
-      builders > 0 && `, ${builders} building`,
+      "td",
+      { colspan: 3, role: "cell" },
+      el(
+        "ul",
+        {},
+        best.map((build) =>
+          el(
+            "li",
+            {},
+            el(
+              "span",
+              { class: "line" },
+              el("a", { href: `${href}#build-${build.id}`, title: build.name, text: build.name }),
+              el("small", { text: build.author }),
+            ),
+            el("small", { text: standing(build) }),
+          ),
+        ),
+        builds > best.length && el("li", {}, el("a", { href: `${href}#builds`, text: `See all ${builds} builds` })),
+      ),
     ),
-    el(
-      "span",
-      { class: "tip", id: tip, role: "tooltip" },
-      best.map((name) => el("span", { class: "line", text: name })),
-      builds > best.length && el("span", { class: "dim", text: `and ${builds - best.length} more` }),
-    ),
-  ];
+  );
+}
+
+function standing({ picks, downloads }) {
+  return `${plural(picks, "pick")} · ${plural(downloads, "download")}`;
 }
 
 function workRow({ who, did, what, request, created }) {
@@ -236,7 +274,7 @@ function addonRow({ request, name, author, image, downloads, picks }) {
       {},
       el("a", { class: "line", href, title: name, text: name }),
       el("small", { class: "line", title: author, text: author }),
-      el("small", { class: "line", text: `${plural(picks, "pick")}, ${plural(downloads, "download")}` }),
+      el("small", { class: "line", text: standing({ picks, downloads }) }),
     ),
   );
 }
