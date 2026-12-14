@@ -1,6 +1,6 @@
 // What the request pages share: calls to the API, buttons that count, dialogs and dates.
 
-import { el } from "./data.js";
+import { el, slot } from "./data.js";
 import { VERSIONS } from "./versions.js";
 
 /** The answer's JSON, or an Error whose message can be shown to the player. */
@@ -204,17 +204,23 @@ export function voteButton(me, request, error) {
   return node;
 }
 
-/** The signed-in player with a way out, or the way in. */
-export function accountLine(me) {
-  if (!me) return el("a", { href: signInUrl(), text: "Sign in with Discord" });
-  const signOut = async () => {
-    await api("POST", "/api/logout").catch(() => {});
-    location.reload();
-  };
+/** True for a request that nobody is building or has built. */
+export const unclaimed = ({ builds, builders }) => !builds && !builders;
+
+/** "1 build, 2 building", or nothing while the request is unclaimed. */
+export const progressOf = ({ builds, builders }) => [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
+
+/** A list item that is one link to a request: its icon, a title with a note under it, and a fact on the right. */
+export function requestItem({ request, icon }, title, note, fact) {
   return el(
-    "span",
-    { class: "account" },
-    el("span", { class: "line", title: me.name, text: me.name }),
-    el("button", { type: "button", class: "link-button", text: "Sign out", onclick: signOut }),
+    "li",
+    {},
+    el(
+      "a",
+      { href: `/requests/${request}` },
+      slot(icon),
+      el("span", {}, el("b", { class: "line", title, text: title }), note && el("small", { class: "line", title: note, text: note })),
+      el("span", { class: "dim", text: fact }),
+    ),
   );
 }

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build an addon players asked for | peon.gg</title>
+<meta name="description" content="Build a World of Warcraft addon that players asked for, with your own AI agent or by hand, and put it on CurseForge.">
+<link rel="canonical" href="https://peon.gg/build/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tools.css">
+<link rel="preload" href="/api/board" as="fetch" crossorigin>
+<link rel="modulepreload" href="/lib/data.js">
+<link rel="modulepreload" href="/lib/key.js">
+<link rel="modulepreload" href="/lib/requests.js">
+<link rel="modulepreload" href="/lib/versions.js">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the content</a>
+
+<header class="site-head">
+  <a class="site-brand" href="/">peon<span>.gg</span></a>
+  <nav class="site-nav" aria-label="Pages">
+    <a href="/">Requests</a>
+    <a href="/build/" aria-current="page">Build an addon</a>
+    <a href="/leaderboard/">Leaderboard</a>
+    <a href="/account/">Account</a>
+  </nav>
+</header>
+
+<main class="fills page" id="content">
+  <div class="lead-head">
+    <div>
+      <h1>Build an addon</h1>
+      <p>Players asked for these. Build one with your AI agent or by hand, and they try it and pick the build they like best.</p>
+    </div>
+  </div>
+  <div class="board">
+    <div class="column">
+      <section class="panel" aria-labelledby="steps-title">
+        <div class="panel-head"><h2 id="steps-title">From request to CurseForge</h2></div>
+        <div class="build-how">
+          <ol>
+            <li>
+              Give this to Claude Code, Codex or whatever you use. It suggests a few requests and you choose one.
+              <div class="prompt"><code id="prompt">Read https://peon.gg/llms.txt and help me build an addon that players asked for.</code><button class="button" id="copy-prompt" type="button">Copy</button></div>
+            </li>
+            <li>Press "I'm building this" on the request, so others can see it is taken. Your name comes off after 14 days without a build.</li>
+            <li>Test what comes back in the game, and tell your agent what is wrong until it works.</li>
+            <li>Upload it to CurseForge from your own account, with a screenshot from the game and a file for a version the request is for.</li>
+            <li>Add the CurseForge link to the request once the addon is public.</li>
+          </ol>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="key-title">
+        <div class="panel-head"><h2 id="key-title">Let your agent post for you</h2></div>
+        <div class="build-how">
+          <p>With a key, your agent can request addons, claim them and add your builds in your name.</p>
+          <button class="button-quiet" id="get-key" type="button" disabled>Get a key for your agent</button>
+        </div>
+      </section>
+    </div>
+    <section class="panel" aria-labelledby="unclaimed-title">
+      <div class="panel-head"><h2 id="unclaimed-title">Unclaimed</h2><a href="/">All requests</a></div>
+      <p class="error panel-note" id="unclaimed-error" role="alert" hidden></p>
+      <p class="dim panel-note" id="no-unclaimed" hidden>Someone is building every request. You can still build your own version of any of them.</p>
+      <ul class="request-list" id="unclaimed"></ul>
+    </section>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <p>Made by Cillian Berragan, along with <a href="https://wow.cjber.dev/">these WoW: Forever addons</a>. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/peon.gg">read the source on GitHub</a>. <a href="/privacy/">Privacy</a></p>
+  <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
+</footer>
+
+<script type="module" src="/build/build.js"></script>
+</body>
+</html>

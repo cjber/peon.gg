@@ -1,8 +1,7 @@
-// One request: its builds to try, the comments, and who is building it. The title and text are already in the page.
+// One request: its builds to try, the comments, and who is building it. The title, versions and text are already in the page.
 
 import { el, slot } from "./lib/data.js";
 import {
-  accountLine,
   api,
   askedBy,
   askToSignIn,
@@ -62,15 +61,14 @@ await load().catch((failure) => showError(byId("page-error"), failure.message));
 async function load() {
   page = await api("GET", path);
   const { me, request } = page;
-  if (me) byId("account").replaceChildren(accountLine(me));
   byId("vote").replaceChildren(voteButton(me, request, byId("page-error")));
   byId("icon").replaceChildren(slot(request.icon, "large"));
   byId("asked-by").replaceChildren(askedBy(request), request.source ? "" : `, ${day(request.created)}`);
-  byId("request-versions").replaceChildren("Wanted in ", versionList(request.versions));
   byId("request-actions").replaceChildren(itemActions({ me, kind: "requests", item: request, name: "this request", removed: () => location.assign("/") }));
   renderBuilds();
   renderComments();
   renderBuilders();
+  byId("answers").hidden = false;
 }
 
 // Loads the page again and gives the heading that takes the focus from what was removed.

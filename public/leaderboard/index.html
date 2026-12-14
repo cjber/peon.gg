@@ -11,7 +11,13 @@
 <meta name="theme-color" content="#0b0d10">
 <link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tools.css">
+<link rel="preload" href="/api/leaders" as="fetch" crossorigin>
+<link rel="modulepreload" href="/lib/data.js">
+<link rel="modulepreload" href="/lib/leaders.js">
+<link rel="modulepreload" href="/lib/requests.js">
+<link rel="modulepreload" href="/lib/versions.js">
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the content</a>
@@ -20,19 +26,20 @@
   <a class="site-brand" href="/">peon<span>.gg</span></a>
   <nav class="site-nav" aria-label="Pages">
     <a href="/">Requests</a>
-    <a href="/#build">Build an addon</a>
+    <a href="/build/">Build an addon</a>
     <a href="/leaderboard/" aria-current="page">Leaderboard</a>
+    <a href="/account/">Account</a>
   </nav>
 </header>
 
-<main class="page" id="content">
+<main class="fills page" id="content">
   <div class="lead-head">
     <div>
       <h1>Leaderboard</h1>
       <p>A vote on your request is worth 1. Each player who picks a build gives 10 to whoever built it and 10 to whoever asked for it. Your own votes and picks give you nothing, and a pick by the player who added the build doesn't count.</p>
     </div>
     <form class="seg" id="period" role="radiogroup" aria-label="Period">
-      <label><input type="radio" name="period" value="month" checked><span id="month">This month</span></label>
+      <label><input type="radio" name="period" value="month" checked>This month</label>
       <label><input type="radio" name="period" value="all">All time</label>
     </form>
   </div>
@@ -54,7 +61,7 @@
         <thead><tr><th scope="col"><span class="visually-hidden">Place</span></th><th scope="col"><span class="visually-hidden">Name</span></th><th scope="col"><span class="visually-hidden">Standing</span></th><th scope="col"><span class="visually-hidden">Points</span></th></tr></thead>
         <tbody id="builds"></tbody>
       </table>
-      <p class="dim panel-note" id="no-builds" hidden>No points yet. <a href="/#build">Build an addon</a> that somebody asked for.</p>
+      <p class="dim panel-note" id="no-builds" hidden>No points yet. <a href="/build/">Build an addon</a> that somebody asked for.</p>
     </section>
   </div>
 </main>

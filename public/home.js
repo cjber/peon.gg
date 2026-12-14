@@ -3,23 +3,7 @@
 import { el, slot } from "./lib/data.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
 import { month, placed } from "./lib/leaders.js";
-import {
-  accountLine,
-  api,
-  askedBy,
-  askToSignIn,
-  confirmAction,
-  copyOnClick,
-  day,
-  latestWork,
-  openDialog,
-  plural,
-  showError,
-  signInUrl,
-  versionIcon,
-  voteButton,
-  webUrl,
-} from "./lib/requests.js";
+import { api, askedBy, day, latestWork, plural, progressOf, showError, signInUrl, unclaimed, versionIcon, voteButton, webUrl } from "./lib/requests.js";
 import { VERSIONS } from "./lib/versions.js";
 import { openVillage } from "./lib/village.js";
 
@@ -29,7 +13,7 @@ const DRAFT = "request-draft";
 const QUESTIONS = { now: "What happens now", want: "What it should do", close: "Addons that come close" };
 // What each choice of the progress list shows.
 const PROGRESS = {
-  unclaimed: ({ builds, builders }) => !builds && !builders,
+  unclaimed,
   building: ({ builders }) => builders > 0,
   built: ({ builds }) => builds > 0,
 };
@@ -52,7 +36,6 @@ const village = openVillage(byId("village")).catch((failure) => {
   console.error(failure);
   return () => {};
 });
-fillIconPicker();
 fillVersions();
 ask.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -63,8 +46,6 @@ ask.addEventListener("submit", (event) => {
 postForm.addEventListener("submit", sendPost);
 byId("post-cancel").addEventListener("click", () => post.close());
 byId("post-sign-in").addEventListener("click", () => sessionStorage.setItem(DRAFT, JSON.stringify(readPost())));
-copyOnClick(byId("copy-prompt"), byId("prompt"));
-byId("get-key").addEventListener("click", getKey);
 order.addEventListener("change", renderRequests);
 version.addEventListener("change", renderRequests);
 progress.addEventListener("change", renderRequests);
@@ -77,21 +58,27 @@ if (new URLSearchParams(location.search).has("sign-in")) {
   showError(boardError, "Discord could not sign you in. Try again.");
   history.replaceState(null, "", "/");
 }
-api("GET", "/api/leaders").then(renderBest, console.error);
+const leaders = api("GET", "/api/leaders").catch(console.error);
 try {
   board = await api("GET", "/api/board");
   render();
   restoreDraft();
+  renderColumn(await leaders);
 } catch (failure) {
+  byId("leader").hidden = true;
   showError(boardError, failure.message);
 }
 
 function render() {
-  const { me, requests, claims, builds, best } = board;
-  byId("account").replaceChildren(accountLine(me));
   village.then((show) => show(villageBoard(board)));
-  renderLeader(requests[0], claims);
+  renderLeader(board.requests[0], board.claims);
   renderRequests();
+}
+
+// The panels beside the requests, all at once so that none of them moves another.
+function renderColumn(leaders) {
+  const { claims, builds, best } = board;
+  if (leaders) renderBest(leaders);
   const work = latestWork(claims, builds);
   byId("latest").replaceChildren(...work.slice(0, 6).map(workRow));
   byId("latest-panel").hidden = work.length === 0;
@@ -117,7 +104,7 @@ function villageBoard({ requests, claims, builds }) {
 // The request at the top of the board, which the server puts in order.
 function renderLeader(request, claims) {
   const bar = byId("leader");
-  bar.hidden = !request?.votes;
+  bar.hidden = !request;
   if (bar.hidden) return;
   const builders = claims.filter((claim) => claim.request === request.id).map(({ user }) => user);
   const count = plural(request.votes, "vote") + (request.builds ? `, ${plural(request.builds, "build")} to try` : "");
@@ -125,7 +112,7 @@ function renderLeader(request, claims) {
   bar.replaceChildren(
     el("h2", {}, requestLink(request.id, request.title)),
     el("span", { text: count }),
-    el("span", { text: builders.length ? `${names} ${builders.length === 1 ? "is" : "are"} building it` : "" }),
+    el("span", { text: builders.length ? `${names} ${builders.length === 1 ? "is" : "are"} building it` : request.builds ? "" : "Needs a builder" }),
   );
 }
 
@@ -160,10 +147,6 @@ function renderRequests() {
       : "No requests yet.";
   byId("show-all").hidden = shown.length === sorted.length;
   byId("show-all").textContent = `Show all ${sorted.length} requests`;
-}
-
-function progressOf({ builds, builders }) {
-  return [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
 }
 
 function requestRow(request) {
@@ -220,32 +203,6 @@ function addonRow({ request, name, author, image, downloads, picks }) {
   );
 }
 
-function getKey() {
-  if (!board.me) return askToSignIn("get a key");
-  confirmAction("Get a key for your agent?", "You can have one key. If you got one before, it stops working.", "Get a key", async () =>
-    showKey(await api("POST", "/api/key")),
-  );
-}
-
-/** Returns the button that gets the focus. */
-function showKey({ key }) {
-  const code = el("code", { text: key });
-  const copy = el("button", { type: "button", class: "button", text: "Copy" });
-  copyOnClick(copy, code);
-  const close = el("button", { type: "button", class: "button-quiet", text: "Close", onclick: () => dialog.close() });
-  const dialog = openDialog(
-    "A key for your agent",
-    el("p", { text: "Save it as PEON_KEY where your agent runs. It is shown only now and works for 60 days." }),
-    el("div", { class: "prompt" }, code, copy),
-    el("p", {
-      class: "dim",
-      text: "Whoever has it can request addons, claim them and add builds in your name. It cannot vote for other requests, rate or comment.",
-    }),
-    el("div", { class: "actions" }, close),
-  );
-  return copy;
-}
-
 function fillIconPicker() {
   const first = Math.floor(Math.random() * ICON_CHOICES.size);
   byId("icons").replaceChildren(
@@ -269,6 +226,7 @@ function readPost() {
 }
 
 function openPost({ versions, ...answers }) {
+  if (!byId("icons").children.length) fillIconPicker();
   for (const box of postForm.elements.versions) box.checked = versions.includes(box.value);
   for (const [name, value] of Object.entries(answers)) postForm.elements[name].value = value;
   byId("post-submit").hidden = !board.me;
