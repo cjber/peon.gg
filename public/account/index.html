@@ -14,6 +14,7 @@
 <link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tools.css">
 <link rel="preload" href="/api/me" as="fetch" crossorigin>
+<link rel="preload" href="/api/apps" as="fetch" crossorigin>
 <link rel="modulepreload" href="/lib/data.js">
 <link rel="modulepreload" href="/lib/key.js">
 <link rel="modulepreload" href="/lib/leaders.js">
@@ -65,6 +66,12 @@
       <section class="panel" aria-labelledby="points-title">
         <div class="panel-head"><h2 id="points-title">Points</h2><a href="/leaderboard/">Leaderboard</a></div>
         <ul class="points" id="points"></ul>
+      </section>
+      <section class="panel" aria-labelledby="apps-title">
+        <div class="panel-head"><h2 id="apps-title" tabindex="-1">Connected apps</h2></div>
+        <ul class="builders" id="apps"></ul>
+        <p class="dim panel-note" id="no-apps">None yet. Add https://peon.gg/mcp to Claude or another AI app that takes MCP servers, and it can request, vote and claim for you.</p>
+        <p class="error panel-note" id="apps-error" role="alert" hidden></p>
       </section>
       <section class="panel" aria-labelledby="key-title">
         <div class="panel-head"><h2 id="key-title">Your agent's key</h2></div>

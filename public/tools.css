@@ -352,7 +352,13 @@ textarea {
   .build-how > button { justify-self: start; }
 }
 .build-how li::marker { color: var(--gold); font-weight: 700; }
-.panel-note { padding: 14px 16px; }
+.consent { max-width: 620px; }
+.consent h1 { font-size: 28px; overflow-wrap: anywhere; }
+.consent .build-how { gap: 16px; padding: 18px 16px; }
+.consent .button { flex: none; }
+.consent .build-how > div { display: grid; justify-items: start; gap: 12px; overflow-wrap: anywhere; }
+.consent ul { padding-left: 20px; list-style: disc; }
+.panel-note { padding: 14px 16px; overflow-wrap: anywhere; }
 .request-list li { border-bottom: 1px solid var(--row); }
 .request-list li:last-child { border-bottom: 0; }
 .request-list a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 58px; padding: 7px 16px; text-decoration: none; }
@@ -498,7 +504,9 @@ tr:first-child .place { color: var(--gold); }
 .build-it { display: grid; gap: 12px; padding: 14px 16px 16px; }
 .build-it .form { gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .builders li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; }
-.builders .dim { flex: none; }
+.builders > li > .dim { flex: none; }
+.app { min-width: 0; }
+.app b { color: var(--bright); }
 
 .dialog {
   width: min(440px, calc(100vw - 24px));
@@ -513,10 +521,11 @@ tr:first-child .place { color: var(--gold); }
 .dialog::backdrop { background: var(--shade); }
 .dialog h2 { margin-bottom: 14px; }
 .dialog h2 + .dim { margin: -8px 0 14px; }
+code { font: 14px/1.6 ui-monospace, monospace; }
 .prompt { display: grid; gap: 10px; margin-top: 8px; }
 .dialog .prompt { margin-block: 14px; }
 .dialog .prompt ~ .actions { margin-top: 16px; }
-.prompt code { min-width: 0; padding: 12px; font: 14px/1.6 ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; background: var(--field); border: 1px solid var(--edge); border-radius: 4px; }
+.prompt code { min-width: 0; padding: 12px; overflow-wrap: anywhere; user-select: all; background: var(--field); border: 1px solid var(--edge); border-radius: 4px; }
 .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; max-height: 118px; padding: 8px; overflow-y: auto; background: var(--field); border: 1px solid var(--edge); border-radius: 4px; }
 .icon-grid label { position: relative; display: grid; place-items: center; }
 .icon-grid input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }

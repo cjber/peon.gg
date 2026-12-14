@@ -7,5 +7,5 @@ cd "$(dirname "$0")/.."
 status=0
 npx --no-install biome ci --error-on-warnings || status=1
 for f in scripts/*.sh scripts/gate; do bash -n "$f" || status=1; done
-node --test tests/*.test.js || status=1
+node --import ./tests/cloudflare.js --test tests/*.test.js || status=1
 exit "$status"

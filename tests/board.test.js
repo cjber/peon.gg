@@ -7,6 +7,8 @@ import test, { afterEach, beforeEach } from "node:test";
 import { onRequestGet as sitemap } from "../functions/sitemap.xml.js";
 import { handle } from "../lib/board-api.js";
 import { boardMarkdown, requestMarkdown } from "../lib/board-markdown.js";
+import { serveMcp } from "../lib/mcp.js";
+import { authorizationServer } from "../lib/oauth.js";
 
 const SITE = "https://peon.gg";
 const migrations = new URL("../db/migrations/", import.meta.url);
@@ -36,6 +38,24 @@ class D1 {
   }
   batch(statements) {
     return Promise.all(statements.map((statement) => statement.run()));
+  }
+}
+
+// The part of KV the OAuth library uses. Nothing expires here.
+class KV {
+  kept = new Map();
+  async get(key, options) {
+    const value = this.kept.get(key) ?? null;
+    return value && (options?.type ?? options) === "json" ? JSON.parse(value) : value;
+  }
+  async put(key, value) {
+    this.kept.set(key, value);
+  }
+  async delete(key) {
+    this.kept.delete(key);
+  }
+  async list({ prefix = "" } = {}) {
+    return { keys: [...this.kept.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })), list_complete: true };
   }
 }
 
@@ -69,6 +89,7 @@ let kept;
 beforeEach(() => {
   env = {
     DB: new D1(),
+    OAUTH_KV: new KV(),
     ADMIN_DISCORD_ID: ADMIN.id,
     DISCORD_CLIENT_ID: "client",
     DISCORD_CLIENT_SECRET: "secret",
@@ -89,6 +110,7 @@ beforeEach(() => {
   globalThis.fetch = async (url, init = {}) => {
     sent.push({ url, init });
     if (url.startsWith("https://api.curseforge.com/")) return Response.json({ data: mods });
+    if (url === APP) return Response.json({ client_id: APP, client_name: "App", redirect_uris: [BACK], token_endpoint_auth_method: "none" });
     if (url === env.DISCORD_WEBHOOK_URL) return new Response(null, { status: 204 });
     if (url.endsWith("/oauth2/token")) return Response.json({ access_token: "access" });
     if (url.endsWith("/users/@me")) return Response.json({ id: ANN.id, username: "ann", global_name: "Ann" });
@@ -184,6 +206,132 @@ test("a key requests, claims and adds builds, and leaves the rest to the player"
   const next = await call(ADMIN, "POST", "/api/key");
   assert.equal((await agent("GET", "/api/me")).status, 401);
   assert.equal((await agent("GET", "/api/me", null, next.key)).me.name, "Admin");
+});
+
+const APP = "https://app.example/mcp.json";
+const BACK = "https://app.example/back";
+
+/** An app's side of signing in, with the player's yes given as functions/authorize.js gives it. */
+async function connect({ id }) {
+  const verifier = "v".repeat(64);
+  const challenge = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
+  const query = {
+    response_type: "code",
+    client_id: APP,
+    redirect_uri: BACK,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    resource: `${SITE}/mcp`,
+  };
+  const server = authorizationServer(new URL(SITE));
+  const oauth = server.getOAuthApi(env);
+  const request = await oauth.parseAuthRequest(new Request(`${SITE}/authorize?${new URLSearchParams(query)}`));
+  const { redirectTo } = await oauth.completeAuthorization({ request, userId: id, metadata: { name: "App", domain: "app.example" }, scope: [], props: {} });
+  const code = new URL(redirectTo).searchParams.get("code");
+  const body = new URLSearchParams({ grant_type: "authorization_code", code, client_id: APP, redirect_uri: BACK, code_verifier: verifier });
+  const answer = await server.fetch(new Request(`${SITE}/oauth/token`, { method: "POST", body }), env, { waitUntil: () => {} });
+  assert.equal(answer.status, 200);
+  return (await answer.json()).access_token;
+}
+
+async function mcp(token, method, params = {}) {
+  const request = new Request(`${SITE}/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(token && { Authorization: `Bearer ${token}` }) },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const response = await serveMcp({ request, env, waitUntil: (work) => background.push(work) });
+  await Promise.all(background);
+  return {
+    status: response.status,
+    challenge: response.headers.get("WWW-Authenticate"),
+    ...(response.ok && JSON.parse((await response.text()).match(/^(?:data: )?(\{.*)$/m)[1]).result),
+  };
+}
+const use = async (token, name, input = {}) => {
+  const { content, isError = false, ...rest } = await mcp(token, "tools/call", { name, arguments: input });
+  return { ...rest, isError, text: content?.[0].text };
+};
+
+test("an app reads the board without an account, and is told where to sign in for the rest", async () => {
+  const id = await ask(BOB);
+  const { tools } = await mcp(null, "tools/list");
+  assert.deepEqual(
+    tools.map(({ name }) => name),
+    ["list_requests", "read_request", "leaderboard", "my_work", "request_addon", "vote", "claim_request", "add_build"],
+  );
+  assert.match((await use(null, "list_requests", { version: "forever" })).text, /low ammo warning/);
+  assert.match((await use(null, "read_request", { request: id })).text, /asked for by Bob/);
+  assert.ok(JSON.parse((await use(null, "leaderboard")).text).month);
+  assert.deepEqual(await use(null, "read_request", { request: 999 }), {
+    status: 200,
+    challenge: null,
+    isError: true,
+    text: "That request is not here any more.",
+  });
+  for (const [token, name] of [
+    [null, "vote"],
+    [null, "my_work"],
+    ["wrong", "list_requests"],
+    ["peon_wrong", "list_requests"],
+  ]) {
+    const { status, challenge } = await use(token, name, name === "vote" ? { request: id } : {});
+    assert.equal(status, 401, name);
+    assert.match(challenge, /resource_metadata="https:\/\/peon\.gg\/\.well-known\/oauth-protected-resource\/mcp"/);
+  }
+  const cookie = new Request(`${SITE}/mcp`, {
+    method: "POST",
+    headers: { Cookie: await signIn(ANN), "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "vote", arguments: { request: id } } }),
+  });
+  assert.equal((await serveMcp({ request: cookie, env, waitUntil: () => {} })).status, 401);
+});
+
+test("a connected app acts for its player until they disconnect it", async () => {
+  await signIn(ADMIN);
+  const theirs = await ask(BOB);
+  const token = await connect(ADMIN);
+  const posted = await use(token, "request_addon", { title: "from an app", details: "why", versions: ["retail"], icon: "Torch of Light" });
+  const { request } = JSON.parse(posted.text);
+  const votes = async () => (await call(BOB, "GET", `/api/requests/${theirs}`)).request.votes;
+  assert.equal((await use(token, "vote", { request: theirs })).isError, false);
+  assert.equal(await votes(), 2);
+  await use(token, "vote", { request: theirs, on: false });
+  assert.equal(await votes(), 1);
+  assert.equal((await use(token, "claim_request", { request: theirs })).isError, false);
+  assert.equal((await use(token, "add_build", { request: theirs, ...link })).isError, false);
+  const work = JSON.parse((await use(token, "my_work")).text);
+  assert.deepEqual([work.requests[0].request, work.builds[0].name], [request, "Alt Cooldowns"]);
+
+  // The token opens /mcp and nothing else, and carries no admin rights there.
+  assert.equal((await call(null, "PUT", `/api/requests/${theirs}/vote`, null, { Authorization: `Bearer ${token}` })).status, 401);
+
+  const { apps } = await call(ADMIN, "GET", "/api/apps");
+  assert.deepEqual(apps, [{ id: apps[0].id, name: "App", domain: "app.example", connected: apps[0].connected }]);
+  assert.deepEqual((await call(ANN, "GET", "/api/apps")).apps, []);
+  await call(ANN, "DELETE", `/api/apps/${apps[0].id}`);
+  assert.equal((await use(token, "my_work")).status, 200);
+  assert.equal((await call(ADMIN, "DELETE", `/api/apps/${apps[0].id}`)).status, 200);
+  assert.equal((await use(token, "my_work")).status, 401);
+  // An app's id can hold these two as well as letters and digits.
+  assert.equal((await call(ADMIN, "DELETE", "/api/apps/ab-_ab-_ab-_ab-_")).status, 200);
+});
+
+test("a key works in an app too, without votes, and a deleted player's apps stop", async () => {
+  const id = await ask(BOB);
+  const { key } = await call(ANN, "POST", "/api/key");
+  assert.equal((await use(key, "claim_request", { request: id })).isError, false);
+  const refused = await use(key, "vote", { request: id });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /^A key can request an addon/);
+  const token = await connect(ANN);
+  assert.equal((await use(token, "my_work")).status, 200);
+  await call(ANN, "DELETE", "/api/me");
+  assert.deepEqual(
+    [...env.OAUTH_KV.kept.keys()].filter((name) => !name.startsWith("cimd:")),
+    [],
+  );
+  assert.equal((await use(token, "my_work")).status, 401);
 });
 
 test("agents read the board and a request as markdown, with players' words quoted", async () => {

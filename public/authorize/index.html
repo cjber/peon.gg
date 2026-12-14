@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect an AI app | peon.gg</title>
+<meta name="description" content="Choose whether an AI app may act for you on peon.gg.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://peon.gg/authorize/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tools.css">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the content</a>
+
+<header class="site-head">
+  <a class="site-brand" href="/">peon<span>.gg</span></a>
+  <nav class="site-nav" aria-label="Pages">
+    <a href="/">Requests</a>
+    <a href="/build/">Build an addon</a>
+    <a href="/leaderboard/">Leaderboard</a>
+    <a href="/account/">Account</a>
+  </nav>
+</header>
+
+<main class="fills page" id="content">
+  <section class="panel consent">
+    <div class="panel-head"><h1>Connect an AI app to peon.gg?</h1></div>
+    <div class="build-how">
+      <div id="app">
+        <p>This app is from <b id="domain"></b>. You go back to <b id="back"></b> afterwards.</p>
+        <p class="error" id="loopback">That is a program on this device. Connect it only if you have just started this from there yourself.</p>
+      </div>
+      <div id="ask">
+        <p>It will act as <b id="player"></b>, and can:</p>
+        <ul>
+          <li>request addons</li>
+          <li>vote for requests, and take your votes back</li>
+          <li>claim requests and add builds</li>
+        </ul>
+        <p class="dim">You can disconnect it on <a href="/account/">your account page</a>.</p>
+        <form class="actions" method="post">
+          <input type="hidden" name="handle" id="handle">
+          <button class="button" name="answer" value="connect">Connect this app</button>
+          <button class="button-quiet" name="answer" value="cancel">Cancel</button>
+        </form>
+      </div>
+      <div id="sign-in">
+        <p>Sign in to choose whether it may act for you.</p>
+        <a class="button" href="/api/login">Sign in with Discord</a>
+      </div>
+      <div id="problem">
+        <p>Go back to the app and connect it again. If that does not help, its maker needs to know this:</p>
+        <p class="dim" id="reason"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <p>Made by Cillian Berragan, along with <a href="https://wow.cjber.dev/">these WoW: Forever addons</a>. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/peon.gg">read the source on GitHub</a>. <a href="/privacy/">Privacy</a></p>
+  <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
+</footer>
+
+</body>
+</html>

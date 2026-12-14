@@ -10,6 +10,16 @@ export const PLAYERS = {
   bob: { id: "80351110224678913", name: "Bob", token: "b".repeat(64) },
 };
 
+// An app that signs in. Nothing answers at its address, so the OAuth library uses the copy it keeps for when an app's site is down.
+export const APP = "https://app.invalid/mcp.json";
+export const appCopy = (origin) => ({
+  key: `cimd:v2:${createHash("sha256").update(APP).digest("hex")}`,
+  value: JSON.stringify({
+    document: JSON.stringify({ client_id: APP, client_name: "Test Helper", redirect_uris: [`${origin}/leaderboard/`], token_endpoint_auth_method: "none" }),
+    storedAt: now,
+  }),
+});
+
 export const HOSTILE = '<img src=x onerror="document.title=1"> **loot** list';
 
 const text = (value) => `'${value.replaceAll("'", "''")}'`;

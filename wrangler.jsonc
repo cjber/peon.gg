@@ -4,10 +4,14 @@
   "name": "peon",
   "pages_build_output_dir": "public",
   "compatibility_date": "2026-11-02",
+  // An AI app's address for its details is fetched as any visitor would reach it, never inside our own zone.
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "d1_databases": [{ "binding": "DB", "database_name": "peon", "database_id": "0c5b5e8a-24a8-4930-a503-8f1bb0bdec2c", "migrations_dir": "db/migrations" }],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "f15a717deca74c4c8bb9e738e5165c53" }],
   "env": {
     "preview": {
-      "d1_databases": [{ "binding": "DB", "database_name": "peon-preview", "database_id": "5a1572e5-2e7f-4949-99cc-30da517b2d4f", "migrations_dir": "db/migrations" }]
+      "d1_databases": [{ "binding": "DB", "database_name": "peon-preview", "database_id": "5a1572e5-2e7f-4949-99cc-30da517b2d4f", "migrations_dir": "db/migrations" }],
+      "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "870d6b129391400ab1174642f92f8188" }]
     }
   }
 }

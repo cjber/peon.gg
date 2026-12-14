@@ -8,7 +8,16 @@ import { VERSIONS } from "../public/lib/versions.js";
 
 const root = new URL("../public/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
-const PAGES = ["index.html", "404.html", "requests/index.html", "privacy/index.html", "leaderboard/index.html", "build/index.html", "account/index.html"];
+const PAGES = [
+  "index.html",
+  "404.html",
+  "requests/index.html",
+  "privacy/index.html",
+  "leaderboard/index.html",
+  "build/index.html",
+  "account/index.html",
+  "authorize/index.html",
+];
 const SCRIPTS = [
   "home.js",
   "request.js",

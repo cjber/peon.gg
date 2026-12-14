@@ -2,7 +2,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 
-import { SQL } from "./seed.js";
+import { appCopy, SQL } from "./seed.js";
 
 const path = (name) => new URL(name, import.meta.url).pathname;
 const root = path("..");
@@ -16,6 +16,8 @@ fs.writeFileSync(`${state}/seed.sql`, SQL);
 const local = ["--local", "--persist-to", state];
 wrangler("d1", "migrations", "apply", "peon", ...local);
 wrangler("d1", "execute", "peon", "--file", `${state}/seed.sql`, ...local);
+const app = appCopy(`https://localhost:${port}`);
+wrangler("kv", "key", "put", app.key, app.value, "--binding", "OAUTH_KV", ...local);
 
 // HTTPS, because the browser only keeps the site's __Host- cookies there. Nothing listens on the webhook's address.
 const log = fs.openSync(path("results/server.log"), "w");
