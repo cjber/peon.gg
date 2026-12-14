@@ -1,6 +1,7 @@
 // What the request pages share: calls to the API, buttons that count, dialogs and dates.
 
 import { el } from "./data.js";
+import { VERSIONS } from "./versions.js";
 
 /** The answer's JSON, or an Error whose message can be shown to the player. */
 export async function api(method, path, body) {
@@ -31,6 +32,17 @@ export function webUrl(text) {
 }
 
 export const signInUrl = () => "/api/login?" + new URLSearchParams({ to: location.pathname });
+
+/** The game's own icon for a version. `alt` is its name, or nothing when the name is written beside it. */
+export function versionIcon(id, alt) {
+  return el("img", { class: "version", src: `/versions/${id}.webp`, alt, title: alt || null, width: 22, height: 22 });
+}
+
+/** "Forever, Retail", each with its icon. */
+export function versionList(versions) {
+  const named = versions.map((id, index) => [index > 0 && ", ", el("span", { class: "named" }, versionIcon(id, ""), VERSIONS.get(id).name)]);
+  return el("span", {}, ...named);
+}
 
 /** Who asked: a player, or the thread an idea was found in. */
 export function askedBy({ user, source }) {

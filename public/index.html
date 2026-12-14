@@ -55,18 +55,20 @@
 
   <div class="page board">
     <section class="panel" aria-labelledby="requests-title">
-      <div class="panel-head">
+      <div class="panel-head list-head">
         <h2 id="requests-title">Requests</h2>
         <span id="account"></span>
-        <select id="version" aria-label="Game version"><option value="">Every game version</option></select>
+        <select id="version" aria-label="Game version"><option value="">Every version</option></select>
         <form class="seg" id="order">
-          <label><input type="radio" name="order" value="top" checked>Top</label>
-          <label><input type="radio" name="order" value="new">New</label>
+          <label title="Votes from the last month, with new requests near the top"><input type="radio" name="order" value="hot" checked>Hot</label>
+          <label title="Newest first"><input type="radio" name="order" value="new">New</label>
+          <label title="Most votes of all time"><input type="radio" name="order" value="top">Top</label>
         </form>
       </div>
       <p class="error panel-note" id="board-error" role="alert" hidden></p>
       <p class="dim panel-note" id="no-requests" hidden>No requests yet.</p>
-      <table>
+      <table class="requests">
+        <colgroup><col><col><col></colgroup>
         <thead class="visually-hidden"><tr><th scope="col">Votes</th><th scope="col">Request</th><th scope="col">Asked by</th></tr></thead>
         <tbody id="requests"></tbody>
       </table>
@@ -88,6 +90,10 @@
           <p class="dim">Addons written by hand are welcome too.</p>
         </div>
       </section>
+      <section class="panel" id="best-addons-panel" hidden aria-labelledby="best-addons-title">
+        <div class="panel-head"><h2 id="best-addons-title">Best addons</h2></div>
+        <ul class="addons" id="best-addons"></ul>
+      </section>
       <section class="panel" id="best-panel" hidden aria-labelledby="best-title">
         <div class="panel-head"><h2 id="best-title"></h2><a href="leaderboard/">Leaderboard</a></div>
         <h3 id="best-requests-title">Requests</h3>
@@ -98,10 +104,6 @@
       <section class="panel" id="latest-panel" hidden aria-labelledby="latest-title">
         <div class="panel-head"><h2 id="latest-title">Latest</h2></div>
         <ol class="latest" id="latest"></ol>
-      </section>
-      <section class="panel" id="released-panel" hidden aria-labelledby="released-title">
-        <div class="panel-head"><h2 id="released-title">Released</h2></div>
-        <ul class="released" id="released"></ul>
       </section>
     </div>
   </div>

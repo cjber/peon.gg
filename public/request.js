@@ -13,10 +13,10 @@ import {
   plural,
   showError,
   signInUrl,
+  versionList,
   voteButton,
   webUrl,
 } from "./lib/requests.js";
-import { versionNames } from "./lib/versions.js";
 
 const RATINGS = [
   ["works", "Works"],
@@ -66,7 +66,7 @@ async function load() {
   byId("vote").replaceChildren(voteButton(me, request, byId("page-error")));
   byId("icon").replaceChildren(slot(request.icon, "large"));
   byId("asked-by").replaceChildren(askedBy(request), request.source ? "" : `, ${day(request.created)}`);
-  byId("request-versions").textContent = `Wanted in ${versionNames(request.versions)}`;
+  byId("request-versions").replaceChildren("Wanted in ", versionList(request.versions));
   byId("request-actions").replaceChildren(itemActions({ me, kind: "requests", item: request, name: "this request", removed: () => location.assign("/") }));
   renderBuilds();
   renderComments();
@@ -180,7 +180,7 @@ function buildCard(build, picks, line) {
           {},
           el("h3", {}, el("a", { href: url, text: name })),
           el("p", { class: "dim", text: `${author}, ${plural(downloads, "download")}, updated ${day(released)}` }),
-          el("p", { class: "dim", text: `Made for ${versionNames(versions)}` }),
+          el("p", { class: "dim" }, "Made for ", versionList(versions)),
         ),
         el("div", { class: "verdict" }, pick.node, slop.node),
       ),
@@ -243,7 +243,9 @@ function renderBuilders() {
   const claim = byId("claim");
   claim.textContent = myClaim() ? "Stop building this" : "I'm building this";
   byId("builders").replaceChildren(
-    ...page.claims.map(({ user, created }) => el("li", {}, el("b", { text: user }), el("span", { class: "dim", text: "since " + day(created) }))),
+    ...page.claims.map(({ user, created }) =>
+      el("li", {}, el("b", { class: "line", text: user }), el("span", { class: "dim", text: "since " + day(created) })),
+    ),
   );
   byId("builders-panel").hidden = page.claims.length === 0;
 }

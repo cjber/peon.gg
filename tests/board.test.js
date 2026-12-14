@@ -204,25 +204,26 @@ test("agents read the board and a request as markdown, with players' words quote
   assert.equal((await read("/requests/99.md", requestMarkdown, "99")).status, 404);
 });
 
-test("players' own requests outrank found ideas until those have twice the votes", async () => {
+test("new requests and recent votes come first, and a player's own request before a found idea", async () => {
   const add = env.DB.sqlite.prepare(
     "INSERT INTO requests (id, user_id, title, body, icon, versions, created, source_url) VALUES (?, ?, ?, '', 132382, '[\"forever\"]', ?, ?)",
   );
-  const vote = env.DB.sqlite.prepare("INSERT INTO votes (request_id, user_id, created) VALUES (?, ?, 0)");
+  const vote = env.DB.sqlite.prepare("INSERT INTO votes (request_id, user_id, created) VALUES (?, ?, ?)");
   for (const player of [ANN, BOB, ADMIN]) await signIn(player);
   const old = seconds() - 30 * DAY;
-  const put = (id, title, created, source, voters) => {
+  const put = (id, title, created, source, voters, voted = seconds()) => {
     add.run(id, source ? null : ANN.id, title, created, source);
-    for (const { id: voter } of voters) vote.run(id, voter);
+    for (const { id: voter } of voters) vote.run(id, voter, voted);
   };
   put(1, "found, three votes", old, "https://example.com/1", [ANN, BOB, ADMIN]);
   put(2, "found, two votes", seconds(), "https://example.com/2", [ANN, BOB]);
   put(3, "asked last month, one vote", old, null, [ANN]);
   put(4, "asked today, one vote", seconds(), null, [ANN]);
+  put(5, "asked last month, three old votes", old, null, [ANN, BOB, ADMIN], old);
   const { requests } = await call(null, "GET", "/api/board");
   assert.deepEqual(
     requests.map(({ id }) => id),
-    [4, 1, 3, 2],
+    [4, 1, 2, 3, 5],
   );
 });
 
@@ -306,7 +307,8 @@ test("a build's downloads follow CurseForge, on the request and the home page", 
   env.DB.sqlite.prepare("UPDATE builds SET checked = 0").run();
   await call(ANN, "GET", `/api/requests/${id}`);
   assert.equal((await call(ANN, "GET", `/api/requests/${id}`)).builds[0].downloads, 5400);
-  assert.equal((await call(ANN, "GET", "/api/board")).builds[0].downloads, 5400);
+  await call(ANN, "PUT", "/api/builds/1/pick");
+  assert.equal((await call(ANN, "GET", "/api/board")).best[0].downloads, 5400);
 });
 
 test("only a public World of Warcraft addon with a screenshot can be added", async () => {
@@ -346,6 +348,7 @@ test("a player calls a build slop instead of picking it, and more slop than pick
   await call(BOB, "POST", `/api/requests/${id}/builds`, { url: "https://www.curseforge.com/wow/addons/cooldownbook" });
   const read = async () =>
     (await call(ANN, "GET", `/api/requests/${id}`)).builds.map(({ name, picks, picked, slops, slopped }) => [name, picks, picked, slops, slopped]);
+  const best = async () => (await call(ANN, "GET", "/api/board")).best.map(({ name }) => name);
   const first = (await call(ANN, "GET", `/api/requests/${id}`)).builds[0].id;
   await call(ANN, "PUT", `/api/builds/${first}/pick`);
   await call(ANN, "PUT", `/api/builds/${first}/slop`);
@@ -354,10 +357,13 @@ test("a player calls a build slop instead of picking it, and more slop than pick
     ["CooldownBook", 0, 0, 0, 0],
     ["Alt Cooldowns", 0, 0, 1, 1],
   ]);
+  assert.deepEqual(await best(), []);
   await call(BOB, "PUT", `/api/builds/${first}/pick`);
   assert.deepEqual((await read())[0], ["Alt Cooldowns", 1, 0, 1, 1], "as many picks as slop votes is enough");
+  assert.deepEqual(await best(), [], "a pick by the player who added the build does not count");
   await call(ANN, "PUT", `/api/builds/${first}/pick`);
   assert.deepEqual((await read())[0], ["Alt Cooldowns", 2, 1, 0, 0]);
+  assert.deepEqual(await best(), ["Alt Cooldowns"]);
   await call(ANN, "PUT", `/api/builds/${first}/slop`);
   await call(ANN, "DELETE", `/api/builds/${first}/slop`);
   assert.deepEqual((await read())[0], ["Alt Cooldowns", 1, 0, 0, 0]);
