@@ -75,10 +75,16 @@
             <option value="built">Has builds</option>
             <option value="closed">Not needed</option>
           </select>
+          <select id="period" aria-label="Votes from" hidden>
+            <option value="day">Today</option>
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+            <option value="" selected>All time</option>
+          </select>
           <form class="seg" id="order" role="radiogroup" aria-label="Order">
             <label title="Fresh votes count most, and new requests start near the top"><input type="radio" name="order" value="hot" checked>Hot</label>
             <label title="Newest first"><input type="radio" name="order" value="new">New</label>
-            <label title="Most votes of all time"><input type="radio" name="order" value="top">Top</label>
+            <label title="Most votes"><input type="radio" name="order" value="top">Top</label>
           </form>
         </div>
       </div>

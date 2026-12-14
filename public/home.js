@@ -19,6 +19,7 @@ const post = byId("post");
 const postForm = byId("post-form");
 const boardError = byId("board-error");
 const order = byId("order");
+const period = byId("period");
 const version = byId("version");
 const progress = byId("progress");
 
@@ -54,7 +55,7 @@ try {
   board.requests = board.requests.map(know);
   list = { ...list, requests: board.requests, more: board.more };
   render();
-  for (const choice of [order, version, progress]) choice.addEventListener("change", changeList);
+  for (const choice of [order, period, version, progress]) choice.addEventListener("change", changeList);
   byId("show-more").addEventListener("click", showMore);
   // A browser that reloads a page keeps what was chosen on it.
   if (order.elements.order.value !== "hot" || version.value || progress.value) changeList();
@@ -115,7 +116,8 @@ function know(request) {
   return before;
 }
 
-const chosen = () => new URLSearchParams({ order: order.elements.order.value, version: version.value, progress: progress.value }).toString();
+const chosen = () =>
+  new URLSearchParams({ order: order.elements.order.value, period: period.value, version: version.value, progress: progress.value }).toString();
 
 // One page of a list, or nothing when it could not be read.
 async function readPage(choice, page) {
@@ -129,6 +131,7 @@ async function readPage(choice, page) {
 }
 
 async function changeList() {
+  period.hidden = order.elements.order.value !== "top";
   const choice = chosen();
   const first = await readPage(choice, 1);
   // Another choice was made before the answer came.
@@ -154,11 +157,12 @@ function renderRequests() {
   byId("requests").replaceChildren(...list.requests.map(requestRow));
   byId("show-more").hidden = !list.more;
   byId("no-requests").hidden = list.requests.length > 0;
-  byId("no-requests").textContent = progress.value
-    ? "No requests match."
-    : version.value
-      ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.`
-      : "No requests yet.";
+  byId("no-requests").textContent =
+    progress.value || (period.value && !period.hidden)
+      ? "No requests match."
+      : version.value
+        ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.`
+        : "No requests yet.";
 }
 
 function requestRow(request) {

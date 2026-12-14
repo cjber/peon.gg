@@ -231,6 +231,31 @@ test("a visitor finds the requests nobody is building", async ({ page }) => {
   await expect(page.locator("#no-requests")).toHaveText("No requests match.");
 });
 
+test("the top requests can be those voted for since a chosen time", async ({ page }) => {
+  await page.goto("/");
+  const period = page.getByLabel("Votes from");
+  const rows = page.locator("#requests tr");
+  await expect(rows).toHaveCount(20);
+  await expect(period).toBeHidden();
+  const order = page.locator("#order");
+  for (const width of [1440, 1180, 1100, 768, 650, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.getByText("Hot", { exact: true }).click();
+    const list = await page.locator("table.requests").boundingBox();
+    const before = await order.boundingBox();
+    await page.getByText("Top", { exact: true }).click();
+    const after = await order.boundingBox();
+    expect(after.x + after.width, `the right of the order at ${width}`).toBeCloseTo(before.x + before.width, 0);
+    expect((await page.locator("table.requests").boundingBox()).y, `the top of the list at ${width}`).toBe(list.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(width);
+  }
+  await period.selectOption("This week");
+  await expect(rows).toHaveCount(1);
+  await page.getByText("New", { exact: true }).click();
+  await expect(rows).toHaveCount(20);
+  await expect(period).toBeHidden();
+});
+
 test("a vote stays on the request when the order changes", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.ann, baseURL);
   await page.goto("/");
