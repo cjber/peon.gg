@@ -61,7 +61,7 @@ A request that is solved or pointless stays with its votes: as the admin, choose
 
 Every post and report arrives in the private channel with its link. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`.
 
-Ban beside a post or a claim removes everything that player posted or voted for and stops them signing in again. It cannot be undone. The channel gets their Discord ID: to let them sign in again, with an empty account, run `DELETE FROM bans WHERE user_id = '<Discord ID>'`. A player who deleted their account first leaves posts without a name, which only Remove reaches. Ban them if they come back and post: their daily limits carry on from before.
+Ban beside a post or a claim removes everything that player posted or voted for and stops them signing in again. It cannot be undone. The channel gets their Discord ID: to let them sign in again, with an empty account, run `DELETE FROM bans WHERE user_id = '<Discord ID>'`. A player who deletes their account first takes every request and build that nobody else used with them. Remove reaches the rest. Ban them if they come back and post: their daily limits carry on from before.
 
 When players say a request is not needed any more, the channel hears of the first one and they all wait on the admin's account page. Read the link before accepting: accepting shows the reason and link to everybody. Dismissing keeps the request open, and those players cannot say it again.
 

@@ -908,12 +908,45 @@ test("signing in never leaves the site", async () => {
   }
 });
 
-test("deleting an account takes its votes and comments and leaves its requests without a name", async () => {
-  const id = await ask();
-  await call(ANN, "POST", `/api/requests/${id}/comments`, { body: "please" });
+test("deleting an account takes its votes, its comments and the requests nobody else used", async () => {
+  const uses = {
+    vote: (id) => call(BOB, "PUT", `/api/requests/${id}/vote`),
+    comment: (id) => call(BOB, "POST", `/api/requests/${id}/comments`, { body: "yes" }),
+    claim: (id) => call(BOB, "PUT", `/api/requests/${id}/claim`),
+    build: (id) => call(BOB, "POST", `/api/requests/${id}/builds`, link),
+  };
+  const used = [];
+  for (const [title, use] of Object.entries(uses)) {
+    const id = await ask(ANN, title);
+    assert.ok((await use(id)).status < 300, title);
+    used.push(id);
+  }
+  const alone = await ask(ANN, "alone");
+  await call(ANN, "POST", `/api/requests/${alone}/comments`, { body: "please" });
+  await call(ANN, "POST", `/api/requests/${used[0]}/comments`, { body: "please" });
+  await call(null, "GET", `/api/requests/${alone}`);
   assert.equal((await call(ANN, "DELETE", "/api/me")).status, 204);
-  const { request, comments } = await call(null, "GET", `/api/requests/${id}`);
-  assert.deepEqual([request.user, request.votes, comments.length], [null, 0, 0]);
+
+  assert.equal((await call(null, "GET", `/api/requests/${alone}`)).status, 404);
+  assert.deepEqual({ ...env.DB.sqlite.prepare("SELECT title, body, user_id FROM requests WHERE id = ?").get(alone) }, { title: "", body: "", user_id: null });
+  for (const id of used) assert.equal((await call(null, "GET", `/api/requests/${id}`)).request.user, null);
+  const { request, comments } = await call(null, "GET", `/api/requests/${used[0]}`);
+  assert.deepEqual([request.votes, comments.length], [1, 0]);
+});
+
+test("a deleted player's build stays once another player picked or rated it, and so does its request", async () => {
+  const build = async (id) => (await call(null, "GET", `/api/requests/${id}`)).builds[0].id;
+  const [unused, picked] = [await ask(ANN, "unused"), await ask(ANN, "picked")];
+  for (const id of [unused, picked]) await call(ANN, "POST", `/api/requests/${id}/builds`, link);
+  const theirs = await ask(BOB, "theirs");
+  await call(ANN, "POST", `/api/requests/${theirs}/builds`, link);
+  await call(ANN, "PUT", `/api/builds/${await build(theirs)}/pick`);
+  assert.equal((await call(BOB, "PUT", `/api/builds/${await build(picked)}/pick`)).status, 200);
+  await call(ANN, "DELETE", "/api/me");
+  assert.equal((await call(null, "GET", `/api/requests/${unused}`)).status, 404);
+  assert.equal((await call(null, "GET", `/api/requests/${picked}`)).builds.length, 1);
+  assert.equal((await call(null, "GET", `/api/requests/${theirs}`)).builds.length, 0);
+  assert.equal((await call(BOB, "POST", `/api/requests/${theirs}/builds`, link)).status, 201, "somebody else can add the addon again");
 });
 
 test("a request names the game versions it is for, from the ones there are", async () => {
