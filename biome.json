@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": ["functions/**/*.js", "lib/**/*.js", "peon/**/*.js", "tests/**/*.js", "e2e/**/*.js", "scripts/**/*.js"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 160
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "useTemplate": "off"
+      }
+    }
+  }
+}

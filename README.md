@@ -1,15 +1,18 @@
 # wow.cjber.dev
 
-The site for the World of Warcraft: Forever addons by Cillian Berragan, served at https://wow.cjber.dev, and https://peon.gg, where players request addons, vote for them and build them, with a route planner, a profession calculator and gathering maps.
+[![CI](https://github.com/cjber/wow.cjber.dev/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cjber/wow.cjber.dev/actions/workflows/ci.yml) [![Uptime](https://github.com/cjber/wow.cjber.dev/actions/workflows/uptime.yml/badge.svg?branch=main)](https://github.com/cjber/wow.cjber.dev/actions/workflows/uptime.yml)
+
+The site for the World of Warcraft: Forever addons by Cillian Berragan, served at https://wow.cjber.dev, and https://peon.gg, where players request addons, vote for them, and put their AI agents to work building them.
 
 Cloudflare Pages (project `wow-cjber-dev`) deploys `site/` from `main` as is: static HTML, CSS and images, with no build step. Pages Functions in `functions/` add the live download counts. A second project, `peon`, deploys `peon/` the same way. Its functions in `peon/functions/` store the requests in a Cloudflare D1 database (`db/`), sign players in with Discord and read each build from CurseForge.
 
-The tools read committed data in `peon/data/`, generated from the addons by `scripts/tools-data/`. The icons in `peon/icons/` are the game's own and belong to Blizzard Entertainment, outside this repository's MIT licence. Sources and licences are in [the data's README](peon/data/README.md).
+To work on either site, run `npm ci`, `npm run gate` and `npm run browser`. [docs/operations.md](docs/operations.md) covers releases, alerts and the database.
+
+The icons in `peon/icons/` are the game's own, named by their file ID and fetched from [wago.tools](https://wago.tools/), and the village in `peon/village/` is rendered from the game's models. Both belong to Blizzard Entertainment and are outside this repository's MIT licence.
 
 ![The home page with a form to request an addon beside a village where a house is being built](docs/screenshots/home.webp)
-![The route planner showing a journey from Thunder Bluff to Undercity](docs/screenshots/route.webp)
-![The profession calculator planning Alchemy from 1 to 300](docs/screenshots/professions.webp)
-![The gathering map of possible herb and ore spawn points](docs/screenshots/gathering.webp)
+
+![The request form, with optional questions about what happens now and what the player wants instead](docs/screenshots/request.webp)
 
 Screenshots under `site/img/` are copies of each addon's `docs/screenshots/<name>.png`. After an addon's screenshots change, run `scripts/sync-screenshots.sh` (needs `gh` and ImageMagick) to replace the stale ones and their `<img>` sizes; `--check` exits 1 while any copy is stale, and the weekly Screenshots workflow runs it.
 

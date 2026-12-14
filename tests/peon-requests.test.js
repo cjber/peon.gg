@@ -26,9 +26,8 @@ test("claims and builds are listed together, newest first", () => {
     { request: 2, name: "Ready Check", title: "ready check with a timer", created: 30 },
     { request: 3, name: "Bags", title: "one big bag", created: 10 },
   ];
-  assert.deepEqual(latestWork(claims, builds).map(({ who, did, what }) => [who, did, what].join(" ")), [
-    "Ready Check was added to ready check with a timer",
-    "Ann is building low ammo warning",
-    "Bags was added to one big bag",
-  ]);
+  assert.deepEqual(
+    latestWork(claims, builds).map(({ who, did, what }) => [who, did, what].join(" ")),
+    ["Ready Check was added to ready check with a timer", "Ann is building low ammo warning", "Bags was added to one big bag"],
+  );
 });

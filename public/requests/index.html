@@ -6,6 +6,7 @@
 <title>Addon request | peon.gg</title>
 <meta name="description" content="An addon request for WoW: Forever.">
 <link rel="canonical" href="https://peon.gg/">
+<link rel="alternate" type="text/markdown" href="/requests.md">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="peon.gg">
 <meta property="og:title" content="Addon request">
@@ -28,15 +29,9 @@
 
 <header class="site-head">
   <a class="site-brand" href="/">peon<span>.gg</span></a>
-  <button class="menu-button" type="button" popovertarget="site-nav">Menu</button>
-  <nav id="site-nav" popover aria-label="Tools and addons">
-    <ul>
-      <li><a href="/" aria-current="page">Requests</a></li>
-      <li><a href="/route/">Routes</a></li>
-      <li><a href="/professions/">Professions</a></li>
-      <li><a href="/gathering/">Gathering</a></li>
-      <li><a href="https://wow.cjber.dev/">Addons</a></li>
-    </ul>
+  <nav class="site-nav" aria-label="Pages">
+    <a href="/" aria-current="page">Requests</a>
+    <a href="/#build">Build one</a>
   </nav>
 </header>
 
@@ -86,7 +81,9 @@
         <section class="panel" aria-labelledby="build-title">
           <div class="panel-head"><h2 id="build-title">Build it</h2></div>
           <div class="build-it">
-            <button class="button" id="claim" type="button">I'll build this</button>
+            <p>Give this to your AI agent.</p>
+            <div class="prompt"><code id="prompt"></code><button class="button" id="copy-prompt" type="button">Copy</button></div>
+            <button class="button-quiet" id="claim" type="button">I'm building this</button>
             <p class="dim">Your name comes off after 14 days without a build.</p>
             <p class="error" id="claim-error" role="alert" hidden></p>
             <form class="form" id="build-form">
@@ -94,7 +91,7 @@
                 <label for="build-url">Already built it?</label>
                 <input type="text" id="build-url" name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="CurseForge link" required>
               </div>
-              <p class="dim">Needs at least one in-game screenshot on its CurseForge page.</p>
+              <p class="dim">Needs at least one in-game screenshot on its CurseForge page. Popular addons <a href="/#build">earn money there</a>.</p>
               <button class="button-quiet">Add my build</button>
               <p class="error" id="build-error" role="alert" hidden></p>
             </form>
@@ -110,7 +107,7 @@
 </main>
 
 <footer class="site-foot">
-  <p>Tools by Cillian Berragan. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/wow.cjber.dev">read the source on GitHub</a>. <a href="/privacy/">Privacy</a></p>
+  <p>Made by Cillian Berragan, along with <a href="https://wow.cjber.dev/">these WoW: Forever addons</a>. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/wow.cjber.dev">read the source on GitHub</a>. <a href="/privacy/">Privacy</a></p>
   <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
 </footer>
 

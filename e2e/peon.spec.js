@@ -1,0 +1,141 @@
+// peon.gg in a real browser, over the real functions and database.
+import AxeBuilder from "@axe-core/playwright";
+import { test as base, expect } from "@playwright/test";
+
+import { HOSTILE, PLAYERS } from "./seed.js";
+
+// Every test fails on an uncaught error, a blocked script or style, or a missing file.
+const test = base.extend({
+  page: async ({ page }, use) => {
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+    await page.route("https://media.forgecdn.net/**", (route) => route.fulfill({ path: new URL("../peon/icons/136243.webp", import.meta.url).pathname }));
+    await use(page);
+    expect(errors).toEqual([]);
+  },
+});
+
+const signIn = (page, { token }, baseURL) =>
+  page.context().addCookies([{ name: "__Host-session", value: token, url: baseURL, secure: true, httpOnly: true, sameSite: "Lax" }]);
+const requestRow = (page, title) => page.locator("#requests tr", { hasText: title });
+
+test("a visitor reads the board and a request, and is asked to sign in to vote", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#requests tr")).toHaveCount(4);
+  await expect(page.locator("#requests tr").first()).toContainText("Mail subject from the item");
+  await page.locator("#requests tr").first().getByRole("button").click();
+  await expect(page.getByRole("dialog")).toContainText("Sign in with Discord to vote");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await requestRow(page, "Mail subject").getByRole("link", { name: "Mail subject from the item" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mail subject from the item");
+  await expect(page.locator("#builds")).toContainText("Example Mail");
+  await expect(page.locator("#builds")).toContainText("12,840 downloads");
+  await expect(page.locator("#prompt")).toContainText("/requests/1.md");
+});
+
+test("what a player typed is shown as text", async ({ page }) => {
+  await page.goto("/");
+  await expect(requestRow(page, "loot")).toContainText(HOSTILE);
+  await page.goto("/requests/3");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(HOSTILE);
+  await expect(page).toHaveTitle(`${HOSTILE}, an addon request on peon.gg`);
+});
+
+test("a player posts a request and keeps it after a reload", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.ann, baseURL);
+  await page.goto("/");
+  await expect(page.locator("#account")).toContainText("Ann");
+  await page.locator("#ask [name=title]").fill("Low ammo warning");
+  await page.locator("#ask button").click();
+  await page.locator("#post-form [name=now]").fill("I run out in the middle of a dungeon.");
+  await page.locator("#post-form [name=want]").fill("A warning at 200 arrows.");
+  await page.locator("#post-submit").click();
+  await expect(page).toHaveURL(/\/requests\/\d+$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Low ammo warning");
+  await expect(page.locator("#request-body")).toHaveText("What happens now: I run out in the middle of a dungeon. What it should do: A warning at 200 arrows.");
+  await expect(page.locator("#vote")).toContainText("1");
+});
+
+test("a player votes, claims and comments", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.ann, baseURL);
+  await page.goto("/requests/4");
+  const vote = page.locator("#vote").getByRole("button");
+  await vote.click();
+  await expect(vote).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#claim").click();
+  await expect(page.locator("#builders")).toContainText("Ann");
+  await page.locator("#comment-form [name=body]").fill("I would use this daily.");
+  await page.locator("#comment-form button").click();
+  await expect(page.locator("#comments")).toContainText("I would use this daily.");
+  await page.reload();
+  await expect(vote).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#builders")).toContainText("Ann");
+});
+
+test("a key lets an agent claim and not vote, and a new key ends it", async ({ page, baseURL, playwright }) => {
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.goto("/");
+  const getKey = async () => {
+    await page.locator("#get-key").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Get a key" }).click();
+    const key = await page.locator("dialog .prompt code").textContent();
+    await page.getByRole("button", { name: "Close" }).click();
+    return key;
+  };
+  const key = await getKey();
+  const agent = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true, extraHTTPHeaders: { Authorization: `Bearer ${key}` } });
+  expect((await agent.put("/api/requests/2/claim")).status()).toBe(200);
+  expect((await agent.put("/api/requests/2/vote")).status()).toBe(403);
+  await getKey();
+  expect((await agent.delete("/api/requests/2/claim")).status()).toBe(401);
+  await agent.dispose();
+});
+
+test("an agent reads the site as markdown", async ({ request }) => {
+  const board = await request.get("/requests.md");
+  expect(board.headers()["content-type"]).toBe("text/markdown; charset=utf-8");
+  expect(await board.text()).toContain("Keep my action bars when I change spec");
+  const asked = await request.get("/requests/1", { headers: { Accept: "text/markdown" } });
+  expect(asked.headers()["content-type"]).toBe("text/markdown; charset=utf-8");
+  expect(await asked.text()).toBe(await (await request.get("/requests/1.md")).text());
+  expect((await request.get("/llms.txt")).status()).toBe(200);
+  expect((await request.get("/requests/999.md")).status()).toBe(404);
+});
+
+test("signing in goes to Discord, and old addresses go home", async ({ request }) => {
+  const login = await request.get("/api/login", { maxRedirects: 0 });
+  expect(login.headers().location).toMatch(/^https:\/\/discord\.com\/oauth2\/authorize\?client_id=client&/);
+  for (const old of ["/route", "/route/", "/professions/cooking", "/gathering"]) {
+    const answer = await request.get(old, { maxRedirects: 0 });
+    expect([old, answer.status(), answer.headers().location]).toEqual([old, 302, "/"]);
+  }
+});
+
+const accessibilityFailures = async (page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  return violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target.join(" "))]);
+};
+
+test("the request form keeps what was typed, has no accessibility failures and fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  await page.locator("#ask [name=title]").fill("Low ammo warning");
+  await page.locator("#ask button").click();
+  await expect(page.locator("#post-title")).toHaveValue("Low ammo warning");
+  expect(await accessibilityFailures(page)).toEqual([]);
+  expect(await page.locator("#post").evaluate((form) => form.scrollWidth - form.clientWidth)).toBe(0);
+});
+
+for (const path of ["/", "/requests/1", "/privacy/"]) {
+  test(`${path} has no accessibility failures and fits a phone`, async ({ page }) => {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    expect(await accessibilityFailures(page)).toEqual([]);
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect([width, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)]).toEqual([width, 0]);
+    }
+  });
+}

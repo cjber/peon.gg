@@ -1,24 +1,12 @@
 #!/usr/bin/env bash
-# The fast local gate: syntax of every Pages Function, page module, script and shell file, then the tests.
-# CI's workflow and secret scans run on the pull request. `scripts/gate --changed` checks only files changed against origin/main.
+# The fast local gate: format, lint and syntax of every script, then the tests. Run `npm ci` once first.
+# CI also runs the browser tests and the workflow and secret scans.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ "${1:-}" = "--changed" ]; then
-  committed="$(git diff --name-only --diff-filter=d origin/main)"
-  untracked="$(git ls-files --others --exclude-standard)"
-  files="$(printf '%s\n%s\n' "$committed" "$untracked" | sort -u)"
-else
-  files="$(git ls-files)"
-fi
-
 status=0
-while IFS= read -r f; do
-  case "$f" in
-    functions/*.js | lib/*.js | peon/*.js | tests/*.js) node --input-type=module --check < "$f" || status=1 ;;
-    scripts/*.py | scripts/tools-data/*.py) python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" || status=1 ;;
-    scripts/*.sh | scripts/gate) bash -n "$f" || status=1 ;;
-  esac
-done <<< "$files"
+npx --no-install biome ci --error-on-warnings || status=1
+for f in scripts/*.py; do python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" || status=1; done
+for f in scripts/*.sh scripts/gate; do bash -n "$f" || status=1; done
 node --test tests/*.test.js || status=1
 exit "$status"

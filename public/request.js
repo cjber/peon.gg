@@ -1,7 +1,21 @@
 // One request: its builds to try, the comments, and who is building it. The title and text are already in the page.
 
 import { el, slot } from "./lib/data.js";
-import { accountLine, api, askedBy, askToSignIn, countButton, day, itemActions, plural, showError, signInUrl, voteButton, webUrl } from "./lib/requests.js";
+import {
+  accountLine,
+  api,
+  askedBy,
+  askToSignIn,
+  copyOnClick,
+  countButton,
+  day,
+  itemActions,
+  plural,
+  showError,
+  signInUrl,
+  voteButton,
+  webUrl,
+} from "./lib/requests.js";
 
 const RATINGS = [
   ["works", "Works"],
@@ -18,6 +32,7 @@ let page;
 // The build whose open problems the comments are narrowed to.
 let problemsOf = null;
 
+copyOnClick(byId("copy-prompt"), byId("prompt"));
 byId("claim").addEventListener("click", () => send("build it", byId("claim-error"), () => api(myClaim() ? "DELETE" : "PUT", path + "/claim")));
 buildForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -93,7 +108,7 @@ function renderBuilds() {
 // A player has one pick for a request, so `picks` holds the pick button of every build.
 function buildCard(build, picks) {
   const { me } = page;
-  const { id, name, author, image, released, problems, gone } = build;
+  const { id, name, author, image, downloads, released, problems, gone } = build;
   const url = webUrl(build.url)?.href;
   const src = webUrl(image)?.href;
   const error = el("p", { class: "error", role: "alert", hidden: true });
@@ -115,7 +130,16 @@ function buildCard(build, picks) {
   pick.node.className = "vote";
   picks.push(pick);
   const ratings = RATINGS.map(([kind, word]) =>
-    countButton({ me, path: `/api/builds/${id}/marks/${kind}`, action: "rate it", words: [word, word], name, on: build["my_" + kind], count: build[kind], error }),
+    countButton({
+      me,
+      path: `/api/builds/${id}/marks/${kind}`,
+      action: "rate it",
+      words: [word, word],
+      name,
+      on: build["my_" + kind],
+      count: build[kind],
+      error,
+    }),
   );
   return el(
     "li",
@@ -124,8 +148,22 @@ function buildCard(build, picks) {
     el(
       "div",
       { class: "build-info" },
-      el("div", { class: "build-top" }, el("div", {}, el("h3", {}, el("a", { href: url, text: name })), el("p", { class: "dim", text: `${author}, ${day(released)}` })), pick.node),
-      el("div", { class: "ratings" }, ratings.map(({ node }) => node)),
+      el(
+        "div",
+        { class: "build-top" },
+        el(
+          "div",
+          {},
+          el("h3", {}, el("a", { href: url, text: name })),
+          el("p", { class: "dim", text: `${author}, ${plural(downloads, "download")}, updated ${day(released)}` }),
+        ),
+        pick.node,
+      ),
+      el(
+        "div",
+        { class: "ratings" },
+        ratings.map(({ node }) => node),
+      ),
       error,
       el(
         "p",
@@ -155,7 +193,12 @@ function renderComments() {
       const about = builds.find(({ id }) => id === comment.build)?.name;
       const when = el("span", { class: "dim", text: [about, day(comment.created)].filter(Boolean).join(", ") });
       const actions = itemActions({ me, kind: "comments", item: comment, name: `the comment by ${comment.user}`, removed: () => reloadTo("comments-title") });
-      return el("li", {}, el("p", { class: "comment-head" }, el("b", { text: comment.user }), when, actions), el("p", { class: "written", text: comment.body }));
+      return el(
+        "li",
+        {},
+        el("p", { class: "comment-head" }, el("b", { text: comment.user }), when, actions),
+        el("p", { class: "written", text: comment.body }),
+      );
     }),
   );
   byId("no-comments").hidden = shown.length > 0;
@@ -164,14 +207,18 @@ function renderComments() {
   byId("comment-sign-in").querySelector("a").href = signInUrl();
   const { about } = commentForm.elements;
   const chosen = about.value;
-  about.replaceChildren(el("option", { value: "", text: "The request" }), ...builds.map(({ id, name }) => el("option", { value: id, text: `A problem with ${name}` })));
+  about.replaceChildren(
+    el("option", { value: "", text: "The request" }),
+    ...builds.map(({ id, name }) => el("option", { value: id, text: `A problem with ${name}` })),
+  );
   about.value = builds.some(({ id }) => String(id) === chosen) ? chosen : "";
 }
 
 function renderBuilders() {
   const claim = byId("claim");
-  claim.textContent = myClaim() ? "Stop building this" : "I'll build this";
-  claim.className = myClaim() ? "button-quiet" : "button";
-  byId("builders").replaceChildren(...page.claims.map(({ user, created }) => el("li", {}, el("b", { text: user }), el("span", { class: "dim", text: "since " + day(created) }))));
+  claim.textContent = myClaim() ? "Stop building this" : "I'm building this";
+  byId("builders").replaceChildren(
+    ...page.claims.map(({ user, created }) => el("li", {}, el("b", { text: user }), el("span", { class: "dim", text: "since " + day(created) }))),
+  );
   byId("builders-panel").hidden = page.claims.length === 0;
 }

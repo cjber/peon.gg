@@ -1,0 +1,48 @@
+// Asks the live sites for the things they must always answer. Exits 1 and names what failed.
+// node scripts/smoke.js [peon.gg's origin, such as a preview's]
+
+const peon = new URL(process.argv[2] ?? "https://peon.gg").origin;
+const TRIES = 3;
+const WAIT_MS = 20_000;
+
+const ok = (value, message) => {
+  if (!value) throw new Error(message);
+};
+
+async function get(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: "manual" });
+  ok(response.status === 200, `answered ${response.status}`);
+  return response;
+}
+
+const CHECKS = {
+  [`${peon}/`]: async (url) => {
+    const response = await get(url);
+    ok(response.headers.get("content-security-policy")?.includes("default-src 'none'"), "has no content security policy");
+    ok((await response.text()).includes('id="requests"'), "is not the board");
+  },
+  // Reads the database, so it fails when a migration is missing too.
+  [`${peon}/api/board`]: async (url) => ok((await (await get(url)).json()).requests.length > 0, "lists no requests"),
+  [`${peon}/requests.md`]: async (url) => ok((await (await get(url)).text()).includes("/requests/"), "lists no requests"),
+  [`${peon}/llms.txt`]: get,
+  "https://wow.cjber.dev/": get,
+  "https://wow.cjber.dev/stats.json": async (url) => ok((await (await get(url)).json()).total > 0, "has no download count"),
+};
+
+// A single slow answer is not an outage, so a check fails only when every try does.
+async function check([url, run]) {
+  for (let left = TRIES - 1; ; left--) {
+    try {
+      await run(url);
+      return console.log(`ok      ${url}`);
+    } catch (error) {
+      if (!left) {
+        process.exitCode = 1;
+        return console.log(`FAILED  ${url} ${error.message}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
+    }
+  }
+}
+
+await Promise.all(Object.entries(CHECKS).map(check));

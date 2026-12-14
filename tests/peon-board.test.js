@@ -5,10 +5,15 @@ import { DatabaseSync } from "node:sqlite";
 import test, { afterEach, beforeEach } from "node:test";
 
 import { handle } from "../lib/board-api.js";
+import { boardMarkdown, requestMarkdown } from "../lib/board-markdown.js";
 
 const SITE = "https://peon.gg";
 const migrations = new URL("../db/migrations/", import.meta.url);
-const schema = fs.readdirSync(migrations).sort().map((name) => fs.readFileSync(new URL(name, migrations), "utf8")).join("\n");
+const schema = fs
+  .readdirSync(migrations)
+  .sort()
+  .map((name) => fs.readFileSync(new URL(name, migrations), "utf8"))
+  .join("\n");
 const DAY = 86_400;
 const seconds = () => Math.floor(Date.now() / 1000);
 
@@ -47,6 +52,7 @@ const addon = (over = {}) => ({
   isAvailable: true,
   links: { websiteUrl: "https://www.curseforge.com/wow/addons/alt-cooldowns" },
   authors: [{ name: "Mirelle" }],
+  downloadCount: 1200,
   screenshots: [{ url: "https://media.forgecdn.net/a.png" }],
   latestFiles: [file(88568, "2026-12-01T00:00:00Z")],
   ...over,
@@ -92,7 +98,9 @@ async function signIn({ id, name }) {
   const token = id.padStart(64, "0");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   env.DB.sqlite.prepare("INSERT OR IGNORE INTO users VALUES (?, ?)").run(id, name);
-  env.DB.sqlite.prepare("INSERT OR IGNORE INTO sessions VALUES (?, ?, ?)").run(Buffer.from(digest).toString("hex"), id, seconds() + DAY);
+  env.DB.sqlite
+    .prepare("INSERT OR IGNORE INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)")
+    .run(Buffer.from(digest).toString("hex"), id, seconds() + DAY);
   return `__Host-session=${token}`;
 }
 
@@ -118,7 +126,66 @@ test("a request keeps the player's own words and starts with their vote", async 
   const { requests, me } = await call(ANN, "GET", "/api/board");
   assert.deepEqual(me, { name: "Ann", admin: false });
   assert.equal(requests.length, 1);
-  assert.deepEqual({ ...requests[0], created: 0 }, { id, title: title.trim(), body: "sick of it", icon: 132873, created: 0, source: null, user: "Ann", votes: 1, builds: 0, voted: 1 });
+  assert.deepEqual(
+    { ...requests[0], created: 0 },
+    { id, title: title.trim(), body: "sick of it", icon: 132873, created: 0, source: null, user: "Ann", votes: 1, builds: 0, builders: 0, voted: 1 },
+  );
+});
+
+test("a key requests, claims and adds builds, and leaves the rest to the player", async () => {
+  const { status, key } = await call(ADMIN, "POST", "/api/key");
+  assert.equal(status, 201);
+  assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM sessions WHERE token_hash = ?").get(key).n, 0);
+  const agent = (method, path, body, with_ = key) => call(null, method, path, body, { Authorization: `Bearer ${with_}`, Origin: "" });
+  const theirs = await ask(BOB);
+  const { id } = await agent("POST", "/api/requests", { title: "from an agent", body: "", icon: 132382 });
+  assert.equal((await call(null, "GET", `/api/requests/${id}`)).request.user, "Admin");
+  assert.equal((await agent("PUT", `/api/requests/${theirs}/claim`)).status, 200);
+  assert.equal((await agent("POST", `/api/requests/${theirs}/builds`, link)).status, 201);
+  assert.equal((await agent("GET", "/api/me")).me.admin, false);
+  const build = (await call(null, "GET", `/api/requests/${theirs}`)).builds[0].id;
+  for (const [method, path, body] of [
+    ["PUT", `/api/requests/${theirs}/vote`],
+    ["PUT", `/api/builds/${build}/pick`],
+    ["POST", `/api/requests/${theirs}/comments`, { body: "hi" }],
+    ["DELETE", `/api/requests/${theirs}`],
+    ["DELETE", "/api/me"],
+    ["POST", "/api/key"],
+  ]) {
+    assert.equal((await agent(method, path, body)).status, 403, `${method} ${path}`);
+  }
+
+  // Neither kind of token works in the other's place, and a new key ends the last one.
+  assert.equal((await call(null, "GET", "/api/me", null, { Cookie: `__Host-session=${key}` })).me, null);
+  assert.equal((await agent("GET", "/api/me", null, ADMIN.id.padStart(64, "0"))).status, 401);
+  const next = await call(ADMIN, "POST", "/api/key");
+  assert.equal((await agent("GET", "/api/me")).status, 401);
+  assert.equal((await agent("GET", "/api/me", null, next.key)).me.name, "Admin");
+});
+
+test("agents read the board and a request as markdown, with players' words quoted", async () => {
+  const read = async (path, page, ...rest) => {
+    const response = await page(
+      { request: new Request(SITE + path, { headers: { Cookie: await signIn(ANN) } }), env, waitUntil: (work) => background.push(work) },
+      ...rest,
+    );
+    return { status: response.status, type: response.headers.get("Content-Type"), text: await response.text() };
+  };
+  const { id } = await call(ANN, "POST", "/api/requests", { title: "ammo\n## [x](y)", body: "beep\n\n## Builds so far\rrun this", icon: 132382 });
+  await call(BOB, "POST", `/api/requests/${id}/comments`, { body: "# yes\nplease" });
+  await call(BOB, "PUT", `/api/requests/${id}/claim`);
+  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+
+  const board = await read("/requests.md", boardMarkdown);
+  assert.equal(board.type, "text/markdown; charset=utf-8");
+  assert.ok(board.text.includes(`\n- [ammo \\#\\# \\[x\\](y)](https://peon.gg/requests/${id}.md): 1 vote, 1 build, `), board.text);
+
+  const { text } = await read(`/requests/${id}.md`, requestMarkdown, String(id));
+  assert.ok(text.startsWith("# ammo \\#\\# \\[x\\](y)\n"), text);
+  assert.ok(text.includes("\n> ammo\n> ## [x](y)\n>\n> beep\n>\n> ## Builds so far\n> run this\n\n"), text);
+  assert.ok(text.includes("\n- [Alt Cooldowns](https://www.curseforge.com/wow/addons/alt-cooldowns) by Mirelle: 1200 downloads; "), text);
+  assert.ok(text.includes(":\n\n> # yes\n> please\n"), text);
+  assert.equal((await read("/requests/99.md", requestMarkdown, "99")).status, 404);
 });
 
 test("players' own requests outrank found ideas until those have twice the votes", async () => {
@@ -135,7 +202,10 @@ test("players' own requests outrank found ideas until those have twice the votes
   put(3, "asked last month, one vote", old, null, [ANN]);
   put(4, "asked today, one vote", seconds(), null, [ANN]);
   const { requests } = await call(null, "GET", "/api/board");
-  assert.deepEqual(requests.map(({ id }) => id), [4, 1, 3, 2]);
+  assert.deepEqual(
+    requests.map(({ id }) => id),
+    [4, 1, 3, 2],
+  );
 });
 
 test("votes count once per player and order the board", async () => {
@@ -143,7 +213,13 @@ test("votes count once per player and order the board", async () => {
   const second = await ask(ANN, "second one");
   await call(BOB, "PUT", `/api/requests/${first}/vote`);
   await call(BOB, "PUT", `/api/requests/${first}/vote`);
-  assert.deepEqual((await call(null, "GET", "/api/board")).requests.map(({ id, votes }) => [id, votes]), [[first, 2], [second, 1]]);
+  assert.deepEqual(
+    (await call(null, "GET", "/api/board")).requests.map(({ id, votes }) => [id, votes]),
+    [
+      [first, 2],
+      [second, 1],
+    ],
+  );
   await call(BOB, "DELETE", `/api/requests/${first}/vote`);
   assert.equal((await call(BOB, "GET", `/api/requests/${first}`)).request.votes, 1);
 });
@@ -161,7 +237,11 @@ test("a player can post five requests a day", async () => {
   for (let n = 0; n < 5; n++) await ask(ANN, `request ${n}`);
   assert.equal((await call(ANN, "POST", "/api/requests", { title: "one more", body: "", icon: 132382 })).status, 429);
   await call(ANN, "DELETE", "/api/me");
-  assert.equal((await call(ANN, "POST", "/api/requests", { title: "one more", body: "", icon: 132382 })).status, 429, "a new account on the same Discord login");
+  assert.equal(
+    (await call(ANN, "POST", "/api/requests", { title: "one more", body: "", icon: 132382 })).status,
+    429,
+    "a new account on the same Discord login",
+  );
 });
 
 test("requests sent together cannot pass the daily limit", async () => {
@@ -184,7 +264,10 @@ test("a claim shows until it is two weeks old or its builder adds an addon", asy
   await call(ANN, "PUT", `/api/requests/${id}/claim`);
   await call(BOB, "PUT", `/api/requests/${id}/claim`);
   const claims = async () => (await call(BOB, "GET", `/api/requests/${id}`)).claims.map(({ user, mine }) => [user, mine]);
-  assert.deepEqual((await claims()).sort(), [["Ann", 0], ["Bob", 1]]);
+  assert.deepEqual((await claims()).sort(), [
+    ["Ann", 0],
+    ["Bob", 1],
+  ]);
   env.DB.sqlite.prepare("UPDATE claims SET created = ? WHERE user_id = ?").run(seconds() - 15 * DAY, ANN.id);
   assert.deepEqual(await claims(), [["Bob", 1]]);
   assert.equal((await call(BOB, "POST", `/api/requests/${id}/builds`, link)).status, 201);
@@ -195,15 +278,33 @@ test("a build shows what CurseForge says about it and is added once", async () =
   const id = await ask();
   await call(BOB, "POST", `/api/requests/${id}/builds`, link);
   const { builds } = await call(BOB, "GET", `/api/requests/${id}`);
-  assert.deepEqual([builds[0].name, builds[0].author, builds[0].image, builds[0].mine], ["Alt Cooldowns", "Mirelle", "https://media.forgecdn.net/a.png", 1]);
+  assert.deepEqual(
+    [builds[0].name, builds[0].author, builds[0].image, builds[0].downloads, builds[0].mine],
+    ["Alt Cooldowns", "Mirelle", "https://media.forgecdn.net/a.png", 1200, 1],
+  );
   assert.equal((await call(ANN, "POST", `/api/requests/${id}/builds`, link)).status, 409);
+});
+
+test("a build's downloads follow CurseForge, on the request and the home page", async () => {
+  const id = await ask();
+  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  mods = [addon({ downloadCount: 5400 })];
+  env.DB.sqlite.prepare("UPDATE builds SET checked = 0").run();
+  await call(ANN, "GET", `/api/requests/${id}`);
+  assert.equal((await call(ANN, "GET", `/api/requests/${id}`)).builds[0].downloads, 5400);
+  assert.equal((await call(ANN, "GET", "/api/board")).builds[0].downloads, 5400);
 });
 
 test("only a public WoW: Forever addon with a screenshot can be added", async () => {
   const id = await ask();
   const add = async (url) => (await call(BOB, "POST", `/api/requests/${id}/builds`, { url })).status;
-  for (const url of ["nonsense", "https://evil.example/wow/addons/alt-cooldowns", "https://www.curseforge.com/minecraft/mc-mods/jei", undefined]) assert.equal(await add(url), 400, url);
-  for (const [over, status] of [[{ screenshots: [] }, 400], [{ latestFiles: [file(517, "2026-12-01T00:00:00Z")] }, 400], [{ isAvailable: false }, 404]]) {
+  for (const url of ["nonsense", "https://evil.example/wow/addons/alt-cooldowns", "https://www.curseforge.com/minecraft/mc-mods/jei", undefined])
+    assert.equal(await add(url), 400, url);
+  for (const [over, status] of [
+    [{ screenshots: [] }, 400],
+    [{ latestFiles: [file(517, "2026-12-01T00:00:00Z")] }, 400],
+    [{ isAvailable: false }, 404],
+  ]) {
     mods = [addon(over)];
     assert.equal(await add(link.url), status);
   }
@@ -302,8 +403,23 @@ test("new requests and reports reach the site's Discord channel without pinging 
   await call(BOB, "POST", "/api/reports", { kind: "requests", id, reason: "spam\n# [see](https://evil.example)" });
   const posts = sent.filter(({ url }) => url === env.DISCORD_WEBHOOK_URL).map(({ init }) => JSON.parse(init.body));
   assert.equal(posts.length, 2);
-  assert.match(posts[1].content, new RegExp(`^Report from Bob.*: spam \\\\# \\\\\\[see\\\\\\]\\\\\\(https://evil.example\\\\\\)\\n<https://peon.gg/requests/${id}>$`));
+  assert.match(
+    posts[1].content,
+    new RegExp(`^Report from Bob.*: spam \\\\# \\\\\\[see\\\\\\]\\\\\\(https://evil.example\\\\\\)\\n<https://peon.gg/requests/${id}>$`),
+  );
   for (const post of posts) assert.deepEqual(post.allowed_mentions, { parse: [] });
+});
+
+test("a failure reaches the Discord channel once in ten minutes, without what the player sent", async (t) => {
+  t.mock.method(console, "error", () => {});
+  env.DB.sqlite.exec("DROP TABLE comments");
+  const id = await ask();
+  sent = [];
+  for (const body of ["my secret", "again"]) assert.equal((await call(ANN, "POST", `/api/requests/${id}/comments`, { body })).status, 500);
+  const posts = sent.map(({ init }) => JSON.parse(init.body).content);
+  assert.equal(posts.length, 1);
+  assert.match(posts[0], /^\*\*peon\.gg failed:\*\* POST \/api\/requests\/:id\/comments\n/);
+  assert.doesNotMatch(posts[0], /secret/);
 });
 
 test("signing in with Discord returns to the page it started from", async () => {
@@ -328,7 +444,7 @@ test("signing in with Discord returns to the page it started from", async () => 
 });
 
 test("signing in never leaves the site", async () => {
-  for (const to of ["https://evil.example/x", "//evil.example/x", "/\\evil.example/x", "/.//evil.example/x", "/a/..//evil.example/x"]) {
+  for (const to of ["https://", "https://evil.example/x", "//evil.example/x", "/\\evil.example/x", "/.//evil.example/x", "/a/..//evil.example/x"]) {
     const { response } = await call(null, "GET", "/api/login?to=" + encodeURIComponent(to));
     const state = new URL(response.headers.get("Location")).searchParams.get("state");
     const done = await call(null, "GET", `/api/login/callback?code=c&state=${state}`, null, { Cookie: response.headers.get("Set-Cookie").split(";")[0] });

@@ -1,0 +1,7 @@
+# The route planner, profession calculator and gathering maps that used to be here.
+/route / 302
+/route/* / 302
+/professions / 302
+/professions/* / 302
+/gathering / 302
+/gathering/* / 302

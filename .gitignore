@@ -1,3 +1,5 @@
 .wrangler/
+node_modules/
+e2e/results/
 .dev.vars
 __pycache__/

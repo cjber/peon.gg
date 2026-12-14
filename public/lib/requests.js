@@ -15,7 +15,7 @@ export async function api(method, path, body) {
   return answer;
 }
 
-export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+export const plural = (count, word) => `${count.toLocaleString("en-GB")} ${word}${count === 1 ? "" : "s"}`;
 
 /** "6 Dec", with the year when it is not this one. */
 export function day(seconds, today = new Date()) {
@@ -52,7 +52,7 @@ export function showError(node, message) {
   node.hidden = !message;
 }
 
-function openDialog(title, ...content) {
+export function openDialog(title, ...content) {
   const dialog = el("dialog", { class: "dialog", "aria-labelledby": "dialog-title" }, el("h2", { id: "dialog-title", text: title }), content);
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
@@ -60,10 +60,31 @@ function openDialog(title, ...content) {
   return dialog;
 }
 
+/** Copies the text of `source` when `button` is pressed, and says so on the button for a moment. */
+export function copyOnClick(button, source) {
+  const label = button.textContent;
+  let restore;
+  button.setAttribute("aria-live", "polite");
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(source.textContent);
+      button.textContent = "Copied";
+    } catch {
+      getSelection().selectAllChildren(source);
+      button.textContent = "Selected";
+    }
+    clearTimeout(restore);
+    restore = setTimeout(() => button.replaceChildren(label), 3000);
+  });
+}
+
 const cancelButton = () => el("button", { type: "button", class: "button-quiet", text: "Cancel", onclick: (event) => event.target.closest("dialog").close() });
 
 export function askToSignIn(action) {
-  openDialog(`Sign in with Discord to ${action}`, el("div", { class: "actions" }, el("a", { class: "button", href: signInUrl(), text: "Sign in" }), cancelButton()));
+  openDialog(
+    `Sign in with Discord to ${action}`,
+    el("div", { class: "actions" }, el("a", { class: "button", href: signInUrl(), text: "Sign in" }), cancelButton()),
+  );
 }
 
 // A dialog with one action that can fail. `act` resolves when it is done, to the element that gets the focus if
@@ -104,7 +125,8 @@ export function itemActions({ me, kind, item, name, removed }) {
       await api("DELETE", `/api/${kind}/${item.id}`);
       return removed();
     });
-  const button = (text, onclick) => el("button", { type: "button", class: "quiet-action", onclick }, text, el("span", { class: "visually-hidden", text: " " + name }));
+  const button = (text, onclick) =>
+    el("button", { type: "button", class: "quiet-action", onclick }, text, el("span", { class: "visually-hidden", text: " " + name }));
   return el("span", { class: "item-actions" }, button("Report", report), (item.mine || me?.admin) && button("Remove", remove));
 }
 

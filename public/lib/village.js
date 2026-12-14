@@ -96,10 +96,7 @@ function walkers(right, left, orcs, yard) {
     node.animate(path, { duration: round * 1000, iterations: Infinity });
     return node;
   };
-  return [
-    cross(right, orcs.right.rect, -orcs.right.rect[2], 1, 0),
-    cross(left, orcs.left.rect, 1, -orcs.left.rect[2], crossing + AWAY),
-  ];
+  return [cross(right, orcs.right.rect, -orcs.right.rect[2], 1, 0), cross(left, orcs.left.rect, 1, -orcs.left.rect[2], crossing + AWAY)];
 }
 
 function nameplate({ name, note, href, className = "" }, [x, y]) {

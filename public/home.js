@@ -1,12 +1,29 @@
-// The board of addon requests. The tables under it are part of the page itself.
+// The home page: the village, the form to ask for an addon, and the board of requests.
 
 import { el, slot } from "./lib/data.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
-import { accountLine, api, askedBy, day, latestWork, plural, showError, signInUrl, voteButton, webUrl } from "./lib/requests.js";
+import {
+  accountLine,
+  api,
+  askedBy,
+  askToSignIn,
+  confirmAction,
+  copyOnClick,
+  day,
+  latestWork,
+  openDialog,
+  plural,
+  showError,
+  signInUrl,
+  voteButton,
+  webUrl,
+} from "./lib/requests.js";
 import { openVillage } from "./lib/village.js";
 
 const FIRST_ROWS = 12;
 const DRAFT = "request-draft";
+// The optional questions of the request form, and what each answer is called in the request.
+const QUESTIONS = { now: "What happens now", want: "What it should do", close: "Addons that come close" };
 
 const byId = (id) => document.getElementById(id);
 const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className ?? "", text });
@@ -27,11 +44,13 @@ const village = openVillage(byId("village")).catch((failure) => {
 fillIconPicker();
 ask.addEventListener("submit", (event) => {
   event.preventDefault();
-  openPost({ title: ask.elements.title.value, body: postForm.elements.body.value });
+  openPost({ ...readPost(), title: ask.elements.title.value });
 });
 postForm.addEventListener("submit", sendPost);
 byId("post-cancel").addEventListener("click", () => post.close());
 byId("post-sign-in").addEventListener("click", () => sessionStorage.setItem(DRAFT, JSON.stringify(readPost())));
+copyOnClick(byId("copy-prompt"), byId("prompt"));
+byId("get-key").addEventListener("click", getKey);
 order.addEventListener("change", renderRequests);
 byId("show-all").addEventListener("click", () => {
   showAll = true;
@@ -61,7 +80,6 @@ function render() {
   byId("latest-panel").hidden = work.length === 0;
   byId("released").replaceChildren(...builds.slice(0, 2).map(releasedRow));
   byId("released-panel").hidden = builds.length === 0;
-  byId("board-side").hidden = work.length === 0;
 }
 
 // The house being built is the request somebody claimed last, or the top one while nobody has claimed any.
@@ -71,7 +89,9 @@ function villageBoard({ requests, claims, builds }) {
   const [top] = requests;
   const once = (list) => list.filter(({ name }, index) => list.findIndex((other) => other.name === name) === index);
   return {
-    site: claim ? { name: claim.title, note: "Being built", href: href(claim.request) } : top && { name: top.title, note: "Needs a builder", href: href(top.id) },
+    site: claim
+      ? { name: claim.title, note: "Being built", href: href(claim.request) }
+      : top && { name: top.title, note: "Needs a builder", href: href(top.id) },
     builders: once(claims.map(({ user, request }) => ({ name: user, href: href(request) }))),
     houses: once(builds.map(({ name, request }) => ({ name, href: href(request) }))),
   };
@@ -118,16 +138,47 @@ function workRow({ who, did, what, request, created }) {
   return el("li", {}, el("time", { text: day(created) }), el("span", {}, el("b", { text: who }), ` ${did} `, requestLink(request, what)));
 }
 
-function releasedRow({ request, name, author, image, picks, created }) {
+function releasedRow({ request, name, author, image, downloads, picks, created }) {
   const href = `/requests/${request}`;
   const src = webUrl(image)?.href;
   return el(
     "li",
     {},
     src && el("a", { class: "shot", href }, el("img", { src, alt: `${name} in the game`, loading: "lazy" })),
-    el("span", {}, el("a", { href, text: name }), el("small", { text: author + (picks ? `, picked by ${plural(picks, "player")}` : "") })),
+    el(
+      "span",
+      {},
+      el("a", { href, text: name }),
+      el("small", { text: [author, plural(downloads, "download"), picks > 0 && `picked by ${plural(picks, "player")}`].filter(Boolean).join(", ") }),
+    ),
     el("span", { class: "dim", text: day(created) }),
   );
+}
+
+function getKey() {
+  if (!board.me) return askToSignIn("get a key");
+  confirmAction("Get a key for your agent?", "You can have one key. If you got one before, it stops working.", "Get a key", async () =>
+    showKey(await api("POST", "/api/key")),
+  );
+}
+
+/** Returns the button that gets the focus. */
+function showKey({ key }) {
+  const code = el("code", { text: key });
+  const copy = el("button", { type: "button", class: "button", text: "Copy" });
+  copyOnClick(copy, code);
+  const close = el("button", { type: "button", class: "button-quiet", text: "Close", onclick: () => dialog.close() });
+  const dialog = openDialog(
+    "A key for your agent",
+    el("p", { text: "Save it as PEON_KEY where your agent runs. It is shown only now and works for 60 days." }),
+    el("div", { class: "prompt" }, code, copy),
+    el("p", {
+      class: "dim",
+      text: "Whoever has it can request addons, claim them and add builds in your name. It cannot vote for other requests, rate or comment.",
+    }),
+    el("div", { class: "actions" }, close),
+  );
+  return copy;
 }
 
 function fillIconPicker() {
@@ -140,20 +191,17 @@ function fillIconPicker() {
 }
 
 function readPost() {
-  const { title, body, icon } = postForm.elements;
-  return { title: title.value, body: body.value, icon: Number(icon.value) };
+  return Object.fromEntries(new FormData(postForm));
 }
 
-function openPost({ title, body, icon }) {
-  postForm.elements.title.value = title;
-  postForm.elements.body.value = body;
-  if (icon) postForm.elements.icon.value = icon;
+function openPost(answers) {
+  for (const [name, value] of Object.entries(answers)) postForm.elements[name].value = value;
   byId("post-submit").hidden = !board.me;
   byId("post-sign-in").hidden = Boolean(board.me);
   byId("post-sign-in").href = signInUrl();
   showError(byId("post-error"), "");
   post.showModal();
-  postForm.elements.body.focus();
+  postForm.elements.now.focus();
   postForm.querySelector("#icons :checked").scrollIntoView({ block: "nearest" });
 }
 
@@ -172,7 +220,12 @@ async function sendPost(event) {
   const submit = byId("post-submit");
   submit.disabled = true;
   try {
-    const { id } = await api("POST", "/api/requests", readPost());
+    const { title, icon, ...answers } = readPost();
+    const body = Object.entries(QUESTIONS)
+      .filter(([name]) => answers[name].trim())
+      .map(([name, heading]) => `${heading}: ${answers[name].trim()}`)
+      .join("\n\n");
+    const { id } = await api("POST", "/api/requests", { title, body, icon: Number(icon) });
     location.href = `/requests/${id}`;
   } catch (failure) {
     showError(byId("post-error"), failure.message);

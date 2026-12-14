@@ -1,0 +1,36 @@
+// The players and requests the browser tests start from.
+import { createHash } from "node:crypto";
+
+const DAY = 86_400;
+const now = Math.floor(Date.now() / 1000);
+
+// Discord ids from 2015, so the accounts are old enough to post.
+export const PLAYERS = {
+  ann: { id: "80351110224678912", name: "Ann", token: "a".repeat(64) },
+  bob: { id: "80351110224678913", name: "Bob", token: "b".repeat(64) },
+};
+
+export const HOSTILE = '<img src=x onerror="document.title=1"> **loot** list';
+
+const text = (value) => `'${value.replaceAll("'", "''")}'`;
+const { ann, bob } = PLAYERS;
+
+export const SQL = [
+  ...[ann, bob].flatMap(({ id, name, token }) => [
+    `INSERT INTO users VALUES ('${id}', ${text(name)});`,
+    `INSERT INTO sessions (token_hash, user_id, expires) VALUES ('${createHash("sha256").update(token).digest("hex")}', '${id}', ${now + DAY});`,
+  ]),
+  ...[
+    [1, ann.id, null, "Mail subject from the item", "Fill it in when I attach something."],
+    [2, null, "https://us.forums.blizzard.com/en/wow/t/1", "Keep my action bars when I change spec", "The game adds abilities to them every time."],
+    [3, bob.id, null, HOSTILE, HOSTILE],
+    [4, bob.id, null, "A request for the claim and comment tests", ""],
+  ].map(
+    ([id, user, source, title, body]) =>
+      `INSERT INTO requests (id, user_id, source_url, title, body, icon, created) VALUES (${id}, ${user}, ${source && text(source)}, ${text(title)}, ${text(body)}, 136243, ${now - id * 60});`,
+  ),
+  ...[ann.id, bob.id].map((id) => `INSERT INTO votes VALUES (1, '${id}');`),
+  `INSERT INTO claims VALUES (1, '${bob.id}', ${now - 60});`,
+  `INSERT INTO builds (id, request_id, user_id, project_id, url, name, author, image, downloads, released, checked, created)
+   VALUES (1, 1, '${bob.id}', 77, 'https://www.curseforge.com/wow/addons/example-mail', 'Example Mail', 'Example Author', 'https://media.forgecdn.net/example.png', 12840, ${now - DAY}, ${now}, ${now - 3600});`,
+].join("\n");
