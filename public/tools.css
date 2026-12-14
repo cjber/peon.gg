@@ -169,7 +169,7 @@ a.line:focus-visible, .line a:focus-visible { outline-offset: -2px; }
 .field > label, .field > legend { padding: 0; color: var(--dim); font-size: 15px; }
 .field > legend { margin-bottom: 4px; }
 
-input[type="text"], select {
+input:is([type="text"], [type="url"]), select {
   width: 100%;
   height: var(--control);
   padding: 0 11px;
@@ -457,6 +457,8 @@ tr:first-child .place { color: var(--gold); }
 .request-head h1 { margin-bottom: 4px; color: var(--bright); font-size: 38px; overflow-wrap: anywhere; }
 .request-head .vote { width: 66px; padding: 8px 0; }
 .request-head .written { max-width: 70ch; margin-top: 8px; }
+.closed { display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: 70ch; margin-top: 12px; padding: 10px 14px; overflow-wrap: anywhere; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+.closed b { color: var(--bright); }
 .written { white-space: pre-line; overflow-wrap: anywhere; }
 .item-actions { display: inline-flex; gap: 12px; }
 .quiet-action { padding: 2px 0; border: 0; background: none; color: var(--dim); font-size: 15px; }
@@ -495,6 +497,7 @@ tr:first-child .place { color: var(--gold); }
 .build-links .link-button { color: var(--warn); }
 .build-links .item-actions { margin-left: auto; }
 .comments li { padding: 11px 16px; }
+#ideas li { display: grid; gap: 6px; }
 .comment-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .comment-head b { color: var(--bright); }
 .comment-head .dim { font-size: 15px; }

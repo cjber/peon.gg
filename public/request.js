@@ -8,7 +8,9 @@ import {
   copyOnClick,
   countButton,
   day,
+  field,
   itemActions,
+  openForm,
   plural,
   showError,
   signInUrl,
@@ -67,11 +69,49 @@ async function load() {
   byId("vote").replaceChildren(voteButton(me, request, byId("page-error")));
   byId("icon").replaceChildren(slot(request.icon, "large"));
   byId("asked-by").replaceChildren(askedBy(request), request.source ? "" : `, ${day(request.created)}`);
-  byId("request-actions").replaceChildren(itemActions({ me, kind: "requests", item: request, name: "this request", removed: () => location.assign("/") }));
+  const own = [request.closed ? ["Open again", openAgain] : ["Not needed any more", close]];
+  byId("request-actions").replaceChildren(itemActions({ me, kind: "requests", item: request, name: "this request", removed: () => location.assign("/"), own }));
+  renderClosed();
   renderBuilds();
   renderComments();
   renderBuilders();
   byId("answers").hidden = false;
+}
+
+function renderClosed() {
+  const { closed, reason, settled } = page.request;
+  const link = settled && webUrl(settled);
+  byId("closed").hidden = !closed;
+  byId("build-panel").hidden = Boolean(closed);
+  if (!closed) return;
+  byId("closed").replaceChildren(
+    el("b", { text: `Not needed since ${day(closed)}` }),
+    el("span", { text: reason }),
+    link && el("a", { href: link.href, text: link.hostname.replace(/^www\./, "") }),
+  );
+}
+
+function close() {
+  const reason = el("input", {
+    type: "text",
+    id: "reason",
+    required: true,
+    minlength: 3,
+    maxlength: 200,
+    autocomplete: "off",
+    placeholder: "Blizzard added it in a patch",
+  });
+  const link = el("input", { type: "url", id: "link", maxlength: 500, autocomplete: "off", placeholder: "https://" });
+  const note = el("p", { class: "dim", text: "It leaves the list of requests. You can open it again." });
+  openForm("Not needed any more?", [note, field("Why?", reason), field("Link to more about it (optional)", link)], "Mark as not needed", async () => {
+    await api("PUT", path + "/closed", { reason: reason.value, link: link.value });
+    await load();
+    return () => byId("closed").focus();
+  });
+}
+
+function openAgain() {
+  send("open it again", byId("page-error"), () => api("DELETE", path + "/closed"));
 }
 
 // Loads the page again. The heading takes the focus from what was removed.
@@ -107,8 +147,8 @@ function renderBuilds() {
   const line = { busy: false };
   byId("builds").replaceChildren(...page.builds.map((build) => buildCard(build, picks, line)));
   byId("no-builds").hidden = page.builds.length > 0;
-  buildForm.hidden = !page.me;
-  byId("build-sign-in").hidden = Boolean(page.me);
+  buildForm.hidden = !page.me || Boolean(page.request.closed);
+  byId("build-sign-in").hidden = Boolean(page.me || page.request.closed);
   byId("build-sign-in").querySelector("a").href = signInUrl();
 }
 
@@ -278,5 +318,5 @@ function renderBuilders() {
       el("li", {}, el("b", { class: "line", title: user, text: user }), el("span", { class: "dim", text: "since " + day(created) })),
     ),
   );
-  byId("builders-panel").hidden = page.claims.length === 0;
+  byId("builders-panel").hidden = page.claims.length === 0 || Boolean(page.request.closed);
 }

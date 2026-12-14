@@ -51,6 +51,7 @@
         <p class="dim asked"><span id="asked-by"></span> <span id="request-actions"></span></p>
         <p class="dim" id="request-versions"></p>
         <p class="written" id="request-body"></p>
+        <p class="closed" id="closed" tabindex="-1" hidden></p>
         <p class="error" id="page-error" role="alert" hidden></p>
       </div>
     </div>
@@ -94,7 +95,7 @@
         </section>
       </div>
       <div class="column">
-        <section class="panel" aria-labelledby="build-title">
+        <section class="panel" id="build-panel" aria-labelledby="build-title">
           <div class="panel-head"><h2 id="build-title">Build it</h2></div>
           <div class="build-it">
             <p>Give this to your AI agent.</p>

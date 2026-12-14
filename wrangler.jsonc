@@ -8,6 +8,8 @@
   "compatibility_flags": ["global_fetch_strictly_public"],
   "d1_databases": [{ "binding": "DB", "database_name": "peon", "database_id": "0c5b5e8a-24a8-4930-a503-8f1bb0bdec2c", "migrations_dir": "db/migrations" }],
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "f15a717deca74c4c8bb9e738e5165c53" }],
+  // Reads the forum threads that lib/finder.js goes through. Previews have no binding, so they look for nothing.
+  "ai": { "binding": "AI" },
   "env": {
     "preview": {
       "d1_databases": [{ "binding": "DB", "database_name": "peon-preview", "database_id": "5a1572e5-2e7f-4949-99cc-30da517b2d4f", "migrations_dir": "db/migrations" }],
