@@ -23,8 +23,8 @@ const version = byId("version");
 const progress = byId("progress");
 
 let board = { me: null, requests: [], claims: [], builds: [], best: [] };
-// The requests in the list, whether the server has more, and how many of its pages are here.
-let list = { requests: [], more: false, page: 1 };
+// The requests in the list, the choices it was read with, whether the server has more, and how many of its pages are here.
+let list = { requests: [], choice: "", more: false, page: 1 };
 // One object for each request, so a vote stays on it when the list changes.
 const known = new Map();
 
@@ -51,7 +51,7 @@ const leaders = api("GET", "/api/leaders").catch(console.error);
 try {
   board = await api("GET", "/api/board");
   board.requests = board.requests.map(know);
-  list = { requests: board.requests, more: board.more, page: 1 };
+  list = { ...list, requests: board.requests, more: board.more };
   render();
   for (const choice of [order, version, progress]) choice.addEventListener("change", changeList);
   byId("show-more").addEventListener("click", showMore);
@@ -128,35 +128,36 @@ function renderBest({ month: best }) {
 }
 
 function know(request) {
-  if (!known.has(request.id)) known.set(request.id, request);
-  return known.get(request.id);
+  const before = known.get(request.id) ?? request;
+  known.set(request.id, Object.assign(before, request, { votes: before.votes, voted: before.voted }));
+  return before;
 }
 
-// The requests of one page, or nothing when another choice was made before the answer came.
-async function readPage(page) {
-  const choice = () => [order.elements.order.value, version.value, progress.value].join();
-  const chosen = choice();
-  const query = new URLSearchParams({ order: order.elements.order.value, version: version.value, progress: progress.value, page });
+const chosen = () => new URLSearchParams({ order: order.elements.order.value, version: version.value, progress: progress.value }).toString();
+
+// One page of a list, or nothing when it could not be read.
+async function readPage(choice, page) {
   showError(boardError, "");
   try {
-    const { requests, more } = await api("GET", `/api/requests?${query}`);
-    return chosen === choice() ? { requests: requests.map(know), more, page } : null;
+    const { requests, more } = await api("GET", `/api/requests?${choice}&page=${page}`);
+    return { requests: requests.map(know), choice, more, page };
   } catch (failure) {
-    if (chosen === choice()) showError(boardError, failure.message);
-    return null;
+    showError(boardError, failure.message);
   }
 }
 
 async function changeList() {
-  const first = await readPage(1);
-  if (!first) return;
+  const choice = chosen();
+  const first = await readPage(choice, 1);
+  // Another choice was made before the answer came.
+  if (!first || choice !== chosen()) return;
   list = first;
   renderRequests();
 }
 
 async function showMore() {
   const before = list;
-  const next = await readPage(before.page + 1);
+  const next = await readPage(before.choice, before.page + 1);
   if (!next || list !== before) return;
   // A request that moved down since the last page was read comes again.
   const added = next.requests.filter((request) => !before.requests.includes(request));
@@ -164,7 +165,7 @@ async function showMore() {
   const rows = added.map(requestRow);
   byId("requests").append(...rows);
   byId("show-more").hidden = !next.more;
-  rows[0]?.querySelector("a").focus();
+  (rows[0]?.querySelector("a") ?? byId("requests-title")).focus();
 }
 
 function renderRequests() {

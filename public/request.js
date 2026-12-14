@@ -33,6 +33,8 @@ let page;
 let problemsOf = null;
 // The comments shown, and whether there are earlier ones.
 let thread;
+// Which comments were asked for last.
+let asked;
 
 copyOnClick(byId("copy-prompt"), byId("prompt"));
 byId("claim").addEventListener("click", () => send("build it", byId("claim-error"), () => api(myClaim() ? "DELETE" : "PUT", path + "/claim")));
@@ -202,9 +204,13 @@ function buildCard(build, picks, line) {
 
 // Every comment, or the open problems with one build.
 async function showThread(build, error) {
+  const query = build ? `?build=${build.id}` : "";
+  asked = query;
   showError(error, "");
   try {
-    thread = await api("GET", `${path}/comments${build ? `?build=${build.id}` : ""}`);
+    const found = await api("GET", `${path}/comments${query}`);
+    if (asked !== query) return;
+    thread = found;
     problemsOf = build?.id ?? null;
   } catch (failure) {
     return showError(error, failure.message);
