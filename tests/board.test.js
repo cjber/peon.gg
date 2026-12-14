@@ -205,8 +205,10 @@ test("agents read the board and a request as markdown, with players' words quote
 });
 
 test("players' own requests outrank found ideas until those have twice the votes", async () => {
-  const add = env.DB.sqlite.prepare("INSERT INTO requests (id, user_id, title, body, icon, created, source_url) VALUES (?, ?, ?, '', 132382, ?, ?)");
-  const vote = env.DB.sqlite.prepare("INSERT INTO votes (request_id, user_id) VALUES (?, ?)");
+  const add = env.DB.sqlite.prepare(
+    "INSERT INTO requests (id, user_id, title, body, icon, versions, created, source_url) VALUES (?, ?, ?, '', 132382, '[\"forever\"]', ?, ?)",
+  );
+  const vote = env.DB.sqlite.prepare("INSERT INTO votes (request_id, user_id, created) VALUES (?, ?, 0)");
   for (const player of [ANN, BOB, ADMIN]) await signIn(player);
   const old = seconds() - 30 * DAY;
   const put = (id, title, created, source, voters) => {
