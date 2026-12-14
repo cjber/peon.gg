@@ -127,7 +127,7 @@ a.line:focus-visible, .line a:focus-visible { outline-offset: -2px; }
 .site-brand:hover { text-decoration: none; }
 .site-brand span { color: var(--text); }
 .site-nav { display: flex; flex: 1; gap: 10px; height: 100%; }
-.site-nav :last-child { margin-left: auto; }
+.site-nav > :last-child { margin-left: auto; }
 .site-nav a {
   display: flex;
   align-items: center;
@@ -140,6 +140,18 @@ a.line:focus-visible, .line a:focus-visible { outline-offset: -2px; }
 }
 .site-nav a:hover { color: var(--gold); text-decoration: none; }
 .site-nav a[aria-current] { color: var(--gold); border-bottom-color: var(--gold); }
+.site-nav .count {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-right: 7px;
+  padding: 0 5px;
+  color: var(--gold-text);
+  background: var(--gold);
+  font-size: 15px;
+  line-height: 1;
+}
 
 .site-foot {
   display: grid;
@@ -169,7 +181,7 @@ a.line:focus-visible, .line a:focus-visible { outline-offset: -2px; }
 .field > label, .field > legend { padding: 0; color: var(--dim); font-size: 15px; }
 .field > legend { margin-bottom: 4px; }
 
-input:is([type="text"], [type="url"]), select {
+input:is([type="text"], [type="url"], [type="search"]), select {
   width: 100%;
   height: var(--control);
   padding: 0 11px;
@@ -361,6 +373,7 @@ textarea {
 .points .rep { grid-column: 1 / -1; }
 .filters { display: flex; gap: 8px 14px; }
 .filters select { width: auto; }
+.panel-head > #search { flex: 1 0 100%; }
 /* Beside the heading there is no room for every filter, so they have a line of their own before one more shows. */
 .panel-head:has(.filters) { container-type: inline-size; }
 @container (max-width: 735px) {
@@ -609,7 +622,7 @@ code { font: 14px/1.6 ui-monospace, monospace; }
   .site-brand { display: block; padding: 11px 16px 5px; }
   .site-nav { justify-content: space-between; gap: 0; height: 46px; padding: 0 10px; }
   .site-nav a { padding-inline: 4px; font-size: 18px; }
-  .site-nav :last-child { position: absolute; top: 0; right: 10px; height: 46px; }
+  .site-nav > :last-child { position: absolute; top: 0; right: 10px; height: 46px; }
 }
 
 @media (pointer: coarse) {

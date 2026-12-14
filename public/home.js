@@ -3,7 +3,7 @@
 import { el, slot } from "./lib/data.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
 import { month, placed } from "./lib/leaders.js";
-import { api, askedBy, day, latestWork, plural, progressOf, showError, signInUrl, versionIcon, voteButton, webUrl } from "./lib/requests.js";
+import { api, askedBy, day, latestWork, plural, progressOf, showError, showNews, signInUrl, versionIcon, voteButton, webUrl } from "./lib/requests.js";
 import { VERSIONS } from "./lib/versions.js";
 import { openVillage } from "./lib/village.js";
 
@@ -22,6 +22,7 @@ const order = byId("order");
 const period = byId("period");
 const version = byId("version");
 const progress = byId("progress");
+const search = byId("search");
 
 let board = { me: null, requests: [], claims: [], builds: [], best: [] };
 // The requests in the list, the choices it was read with, whether the server has more, and how many of its pages are here.
@@ -36,9 +37,7 @@ const village = openVillage(byId("village")).catch((failure) => {
 fillVersions();
 ask.addEventListener("submit", (event) => {
   event.preventDefault();
-  const answers = readPost();
-  if (!answers.versions.length) answers.versions.push(version.value || "forever");
-  openPost({ ...answers, title: ask.elements.title.value });
+  startPost(ask.elements.title.value);
 });
 postForm.addEventListener("submit", sendPost);
 byId("post-cancel").addEventListener("click", () => post.close());
@@ -52,13 +51,19 @@ if (signInAnswer) {
 const leaders = api("GET", "/api/leaders").catch(console.error);
 try {
   board = await api("GET", "/api/board");
+  showNews(board.me);
   board.requests = board.requests.map(know);
   list = { ...list, requests: board.requests, more: board.more };
   render();
   for (const choice of [order, period, version, progress]) choice.addEventListener("change", changeList);
+  let typing;
+  search.addEventListener("input", () => {
+    clearTimeout(typing);
+    typing = setTimeout(changeList, 250);
+  });
   byId("show-more").addEventListener("click", showMore);
   // A browser that reloads a page keeps what was chosen on it.
-  if (order.elements.order.value !== "hot" || version.value || progress.value) changeList();
+  if (order.elements.order.value !== "hot" || version.value || progress.value || search.value) changeList();
   restoreDraft();
   renderColumn(await leaders);
 } catch (failure) {
@@ -117,7 +122,13 @@ function know(request) {
 }
 
 const chosen = () =>
-  new URLSearchParams({ order: order.elements.order.value, period: period.value, version: version.value, progress: progress.value }).toString();
+  new URLSearchParams({
+    order: order.elements.order.value,
+    period: period.value,
+    version: version.value,
+    progress: progress.value,
+    search: search.value,
+  }).toString();
 
 // One page of a list, or nothing when it could not be read.
 async function readPage(choice, page) {
@@ -126,7 +137,8 @@ async function readPage(choice, page) {
     const { requests, more } = await api("GET", `/api/requests?${choice}&page=${page}`);
     return { requests: requests.map(know), choice, more, page };
   } catch (failure) {
-    showError(boardError, failure.message);
+    // Another choice may have been made, and read, since.
+    if (choice === chosen()) showError(boardError, failure.message);
   }
 }
 
@@ -157,12 +169,15 @@ function renderRequests() {
   byId("requests").replaceChildren(...list.requests.map(requestRow));
   byId("show-more").hidden = !list.more;
   byId("no-requests").hidden = list.requests.length > 0;
-  byId("no-requests").textContent =
-    progress.value || (period.value && !period.hidden)
-      ? "No requests match."
-      : version.value
-        ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.`
-        : "No requests yet.";
+  byId("no-requests").replaceChildren(...nothingFound(search.value.trim()));
+}
+
+// A search that finds nothing can be posted as a request.
+function nothingFound(searched) {
+  if (searched)
+    return ["No requests match. ", el("button", { type: "button", class: "link-button", text: `Request "${searched}"`, onclick: () => startPost(searched) })];
+  if (progress.value || (period.value && !period.hidden)) return ["No requests match."];
+  return [version.value ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.` : "No requests yet."];
 }
 
 function requestRow(request) {
@@ -299,6 +314,12 @@ function fillVersions() {
 function readPost() {
   const data = new FormData(postForm);
   return { ...Object.fromEntries(data), versions: data.getAll("versions") };
+}
+
+function startPost(title) {
+  const answers = readPost();
+  if (!answers.versions.length) answers.versions.push(version.value || "forever");
+  openPost({ ...answers, title });
 }
 
 function openPost({ versions, ...answers }) {
