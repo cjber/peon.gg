@@ -10,6 +10,15 @@ export const PLAYERS = {
   bob: { id: "80351110224678913", name: "Bob", token: "b".repeat(64) },
 };
 
+// An app that signs in. Nothing answers at its address, so its details wait in the cache, as they do after a first visit.
+export const APP = "https://app.invalid/mcp.json";
+export const appDetails = (origin) => ({
+  client_id: APP,
+  client_name: "Test Helper",
+  redirect_uris: [`${origin}/leaderboard/`],
+  token_endpoint_auth_method: "none",
+});
+
 export const HOSTILE = '<img src=x onerror="document.title=1"> **loot** list';
 
 const text = (value) => `'${value.replaceAll("'", "''")}'`;

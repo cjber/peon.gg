@@ -1,1 +1,5 @@
-{ "version": 1, "include": ["/api/*", "/requests/*", "/requests.md", "/sitemap.xml"], "exclude": [] }
+{
+  "version": 1,
+  "include": ["/api/*", "/requests/*", "/requests.md", "/sitemap.xml", "/mcp", "/authorize", "/authorize/", "/oauth/*", "/.well-known/oauth-*"],
+  "exclude": []
+}

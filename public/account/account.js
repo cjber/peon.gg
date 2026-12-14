@@ -1,4 +1,4 @@
-// What a signed-in player asked for, is building and has built, with their points, key and the ways out.
+// What a signed-in player asked for, is building and has built, with their points, apps, key and the ways out.
 
 import { el } from "../lib/data.js";
 import { getKey } from "../lib/key.js";
@@ -15,9 +15,13 @@ byId("sign-out").addEventListener("click", async () => {
     showError(byId("account-error"), failure.message);
   }
 });
+const connected = api("GET", "/api/apps").catch((failure) => {
+  showError(byId("apps-error"), failure.message);
+  return { apps: [] };
+});
 try {
   const account = await api("GET", "/api/me");
-  if (account.me) render(account);
+  if (account.me) render(account, await connected);
   else showSignedOut("Sign in to request addons, vote and add your builds. The site gets your Discord name and id, nothing else.");
 } catch (failure) {
   byId("account").textContent = "";
@@ -32,13 +36,14 @@ function showSignedOut(text) {
   byId("mine").hidden = true;
 }
 
-function render({ me, requests, claims, builds, points, key }) {
+function render({ me, requests, claims, builds, points, key }, { apps }) {
   byId("name").textContent = me.name;
   byId("account").textContent = "Signed in with Discord.";
   byId("sign-out").hidden = false;
   fill("requests", requests, (request) => requestItem(request, request.title, progressOf(request) || "Unclaimed", plural(request.votes, "vote")));
   fill("claims", claims, (claim) => requestItem(claim, claim.title, "", `Until ${day(claim.ends)}`));
   fill("builds", builds, (build) => requestItem(build, build.name, `For ${build.title}`, build.gone ? "Not on CurseForge" : verdict(build)));
+  fill("apps", apps, appRow);
   byId("points").replaceChildren(
     pointsRow("Your requests", points.requests),
     ...points.authors.map(({ name, points }) => pointsRow(`Builds by ${name}`, points)),
@@ -58,6 +63,25 @@ function render({ me, requests, claims, builds, points, key }) {
 function fill(id, items, row) {
   byId(id).replaceChildren(...items.map(row));
   byId(`no-${id}`).hidden = items.length > 0;
+}
+
+function appRow({ id, name, domain }) {
+  const row = el("li", {}, el("span", { class: "app" }, el("b", { class: "line", text: name }), el("span", { class: "dim line", text: domain })));
+  const end = el("button", { class: "quiet-action", type: "button", "aria-label": `Disconnect ${name}`, text: "Disconnect" });
+  end.addEventListener("click", async () => {
+    end.disabled = true;
+    try {
+      await api("DELETE", `/api/apps/${id}`);
+      row.remove();
+      byId("no-apps").hidden = byId("apps").children.length > 0;
+      byId("apps-title").focus();
+    } catch (failure) {
+      end.disabled = false;
+      showError(byId("apps-error"), failure.message);
+    }
+  });
+  row.append(end);
+  return row;
 }
 
 function verdict({ picks, slops }) {

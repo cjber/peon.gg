@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Build a World of Warcraft addon that players asked for on peon.gg, and get it ready for CurseForge. Use when someone wants to build a requested addon, names a peon.gg request, or asks which addon is worth making.",
       "url": "/.well-known/agent-skills/build-wow-addon/SKILL.md",
-      "digest": "sha256:7a58d931e0f6e0d0bfc4943981f55e07d04b8837c31ae74b38dbdd1ce7ed8f89"
+      "digest": "sha256:283d03776269ba0568d1d212ebbb8eaa40137e41df78187ad87de856295aa4be"
     }
   ]
 }

@@ -14,5 +14,10 @@
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "1.66.0",
     "wrangler": "4.173.1"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
   }
 }

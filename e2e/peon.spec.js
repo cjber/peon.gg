@@ -1,15 +1,17 @@
 // peon.gg in a real browser, over the real functions and database.
+import { createHash } from "node:crypto";
+
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect } from "@playwright/test";
 
-import { HOSTILE, PLAYERS } from "./seed.js";
+import { APP, HOSTILE, PLAYERS } from "./seed.js";
 
 // Every test fails on an uncaught error, a blocked script or style, or a missing file.
 const test = base.extend({
   page: async ({ page }, use) => {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+    page.on("console", (message) => message.type() === "error" && errors.push(`${message.text()} ${message.location().url}`));
     await page.route("https://media.forgecdn.net/**", (route) => route.fulfill({ path: new URL("../public/icons/136243.webp", import.meta.url).pathname }));
     await use(page);
     expect(errors).toEqual([]);
@@ -24,6 +26,23 @@ const accessibilityFailures = async (page) => {
 };
 
 const PATHS = ["/", "/requests/1", "/build/", "/leaderboard/", "/account/", "/privacy/"];
+const VERIFIER = "v".repeat(64);
+const authorize = (baseURL, client = APP) =>
+  `/authorize?${new URLSearchParams({
+    response_type: "code",
+    client_id: client,
+    redirect_uri: `${baseURL}/leaderboard/`,
+    code_challenge: createHash("sha256").update(VERIFIER).digest("base64url"),
+    code_challenge_method: "S256",
+    resource: `${baseURL}/mcp`,
+  })}`;
+const fits = async (page) => {
+  expect(await accessibilityFailures(page)).toEqual([]);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect([width, await page.evaluate(() => document.documentElement.scrollWidth - document.body.offsetWidth)]).toEqual([width, 0]);
+  }
+};
 const requestRow = (page, title) => page.locator("#requests tr", { hasText: title });
 
 test("a visitor reads the board and a request, and is asked to sign in to vote", async ({ page }) => {
@@ -346,6 +365,66 @@ test("a key lets an agent claim and not vote, and a new key ends it", async ({ p
   await getKey();
   expect((await agent.delete("/api/requests/2/claim")).status()).toBe(401);
   await agent.dispose();
+});
+
+test("a player connects an app, which votes for them until they disconnect it", async ({ page, baseURL, request }) => {
+  await page.goto(authorize(baseURL));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connect Test Helper to peon.gg?");
+  await expect(page.getByRole("link", { name: "Sign in with Discord" }).last()).toHaveAttribute("href", /^\/api\/login\?to=%2Fauthorize%3Fresponse_type/);
+  await fits(page);
+
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.goto(authorize(baseURL));
+  await expect(page.locator("#player")).toHaveText("Bob");
+  await fits(page);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(/\/leaderboard\/\?error=access_denied/);
+
+  // Another site can have the player's browser send a form, and cannot give it the cookie that came with this page.
+  await page.goto(authorize(baseURL));
+  const consent = (await page.context().cookies()).filter(({ name }) => name.startsWith("__Host-oauth-consent"));
+  expect(consent).not.toEqual([]);
+  for (const { name } of consent) await page.context().clearCookies({ name });
+  const forged = await page.request.post(authorize(baseURL), {
+    form: { handle: await page.locator("#handle").inputValue(), answer: "connect" },
+    maxRedirects: 0,
+  });
+  expect(forged.status()).toBe(400);
+
+  await page.goto(authorize(baseURL));
+  await page.getByRole("button", { name: "Connect this app" }).click();
+  await expect(page).toHaveURL(/\/leaderboard\/\?code=/);
+  const token = await request.post("/oauth/token", {
+    form: {
+      grant_type: "authorization_code",
+      code: new URL(page.url()).searchParams.get("code"),
+      client_id: APP,
+      redirect_uri: `${baseURL}/leaderboard/`,
+      code_verifier: VERIFIER,
+    },
+  });
+  const { access_token } = await token.json();
+  const vote = (on) =>
+    request.post("/mcp", {
+      headers: { Authorization: `Bearer ${access_token}`, Accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "vote", arguments: { request: 2, on } } },
+    });
+  expect(await (await vote(true)).text()).not.toContain("isError");
+  await page.goto("/requests/2");
+  await expect(page.getByRole("button", { name: /vote/i, pressed: true })).toBeVisible();
+  await vote(false);
+
+  await page.goto("/account/");
+  await expect(page.locator("#apps li")).toContainText("Test Helper");
+  await page.locator("#apps").getByRole("button").click();
+  await expect(page.locator("#no-apps")).toBeVisible();
+  expect((await vote(true)).status()).toBe(401);
+});
+
+test("a player is told when an app cannot be connected", async ({ request, baseURL }) => {
+  const answer = await request.get(authorize(baseURL, "https://app.invalid/nobody.json"));
+  expect(answer.status()).toBe(400);
+  expect(await answer.text()).toContain("This app could not be connected");
 });
 
 test("an agent reads the site as markdown", async ({ request }) => {

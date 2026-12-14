@@ -2,6 +2,8 @@
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 
+import { unstable_startWorker } from "wrangler";
+
 import { SQL } from "./seed.js";
 
 const path = (name) => new URL(name, import.meta.url).pathname;
@@ -16,6 +18,16 @@ fs.writeFileSync(`${state}/seed.sql`, SQL);
 const local = ["--local", "--persist-to", state];
 wrangler("d1", "migrations", "apply", "peon", ...local);
 wrangler("d1", "execute", "peon", "--file", `${state}/seed.sql`, ...local);
+
+// The test app's details, put in the cache by a worker that shares this state.
+const seeder = await unstable_startWorker({
+  entrypoint: path("cache.js"),
+  compatibilityDate: "2026-11-02",
+  compatibilityFlags: ["nodejs_compat"],
+  dev: { persist: state, logLevel: "error", server: { port: 0 }, inspector: false, watch: false },
+});
+await seeder.fetch(`http://seed/?site=https://localhost:${port}`);
+await seeder.dispose();
 
 // HTTPS, because the browser only keeps the site's __Host- cookies there. Nothing listens on the webhook's address.
 const log = fs.openSync(path("results/server.log"), "w");
