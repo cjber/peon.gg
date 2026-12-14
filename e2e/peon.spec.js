@@ -203,13 +203,15 @@ test("a press on Slop waits until the pick is saved", async ({ page, baseURL }) 
 test("a player sees what is theirs, signs out and is asked to sign in", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.bob, baseURL);
   await page.goto("/account/");
-  await expect(page.locator("#account")).toContainText("Bob");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bob");
+  await expect(page.locator("#account")).toHaveText("Signed in with Discord.");
   await expect(page.locator("#requests li")).toHaveCount(2);
   await expect(page.locator("#requests")).toContainText(HOSTILE);
   await expect(page.locator("#claims")).toContainText("Mail subject from the item");
   await expect(page.locator("#builds")).toContainText("1 pick");
   await expect(page.locator("#points")).toContainText("Your requests");
   expect(await accessibilityFailures(page)).toEqual([]);
+  await page.getByRole("heading", { level: 1 }).evaluate((name) => (name.textContent = "W".repeat(32)));
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     expect([width, await page.evaluate(() => document.documentElement.scrollWidth - document.body.offsetWidth)]).toEqual([width, 0]);
@@ -224,6 +226,12 @@ test("a player sees what is theirs, signs out and is asked to sign in", async ({
   await expect(page.locator("#mine")).toBeHidden();
 });
 
+test("the account page says what to do when it cannot load", async ({ page }) => {
+  await page.route("**/account/account.js", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
+  await page.goto("/account/");
+  await expect(page.getByText("reload the page")).toBeVisible();
+});
+
 test("a player who deletes their account is told it is gone", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.bob, baseURL);
   await page.setViewportSize({ width: 390, height: 600 });
@@ -232,6 +240,7 @@ test("a player who deletes their account is told it is gone", async ({ page, bas
   await page.getByRole("button", { name: "Delete my account" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete my account" }).click();
   await expect(page.getByText("Your account has been deleted.")).toBeInViewport();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Account");
 });
 
 test("the build page lists what nobody is building", async ({ page }) => {
@@ -242,7 +251,7 @@ test("the build page lists what nobody is building", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep my action bars when I change spec");
 });
 
-test("the header stays where it is from page to page, and nothing jumps when an answer is slow", async ({ page }) => {
+test("nothing jumps when an answer is slow", async ({ page }) => {
   await page.route("**/api/**", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     await route.continue();
@@ -259,7 +268,6 @@ test("the header stays where it is from page to page, and nothing jumps when an 
     { width: 390, height: 800 },
   ]) {
     await page.setViewportSize(viewport);
-    const headers = new Set();
     for (const path of PATHS) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
@@ -270,9 +278,28 @@ test("the header stays where it is from page to page, and nothing jumps when an 
           `${path} at ${viewport.width}: ${JSON.stringify(shifts)}`,
         )
         .toBeLessThan(0.01);
+    }
+  }
+});
+
+test("the header stays where it is from page to page", async ({ page }) => {
+  // A page whose font comes late keeps the system's for that visit, which has other widths.
+  await page.route("**/tools.css", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll("font-display: optional", "font-display: block") });
+  });
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const headers = new Set();
+    for (const path of PATHS) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
       headers.add(JSON.stringify(await page.locator(".site-nav a").evaluateAll((links) => links.map((link) => link.getBoundingClientRect().x))));
     }
-    expect(headers.size, `header positions at ${viewport.width}`).toBe(1);
+    expect([...headers], `header positions at ${viewport.width}`).toHaveLength(1);
   }
 });
 
