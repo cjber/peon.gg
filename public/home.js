@@ -16,19 +16,26 @@ import {
   plural,
   showError,
   signInUrl,
+  versionIcon,
   voteButton,
   webUrl,
 } from "./lib/requests.js";
-import { VERSIONS, versionNames } from "./lib/versions.js";
+import { VERSIONS } from "./lib/versions.js";
 import { openVillage } from "./lib/village.js";
 
 const FIRST_ROWS = 12;
 const DRAFT = "request-draft";
 // The optional questions of the request form, and what each answer is called in the request.
 const QUESTIONS = { now: "What happens now", want: "What it should do", close: "Addons that come close" };
+// What each choice of the progress list shows.
+const PROGRESS = {
+  unclaimed: ({ builds, builders }) => !builds && !builders,
+  building: ({ builders }) => builders > 0,
+  built: ({ builds }) => builds > 0,
+};
 
 const byId = (id) => document.getElementById(id);
-const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className ?? "", text });
+const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className, title: text, text });
 
 const ask = byId("ask");
 const post = byId("post");
@@ -36,8 +43,9 @@ const postForm = byId("post-form");
 const boardError = byId("board-error");
 const order = byId("order");
 const version = byId("version");
+const progress = byId("progress");
 
-let board = { me: null, requests: [], claims: [], builds: [] };
+let board = { me: null, requests: [], claims: [], builds: [], best: [] };
 let showAll = false;
 
 const village = openVillage(byId("village")).catch((failure) => {
@@ -59,6 +67,7 @@ copyOnClick(byId("copy-prompt"), byId("prompt"));
 byId("get-key").addEventListener("click", getKey);
 order.addEventListener("change", renderRequests);
 version.addEventListener("change", renderRequests);
+progress.addEventListener("change", renderRequests);
 byId("show-all").addEventListener("click", () => {
   showAll = true;
   renderRequests();
@@ -78,7 +87,7 @@ try {
 }
 
 function render() {
-  const { me, requests, claims, builds } = board;
+  const { me, requests, claims, builds, best } = board;
   byId("account").replaceChildren(accountLine(me));
   village.then((show) => show(villageBoard(board)));
   renderLeader(requests[0], claims);
@@ -86,8 +95,8 @@ function render() {
   const work = latestWork(claims, builds);
   byId("latest").replaceChildren(...work.slice(0, 6).map(workRow));
   byId("latest-panel").hidden = work.length === 0;
-  byId("released").replaceChildren(...builds.slice(0, 2).map(releasedRow));
-  byId("released-panel").hidden = builds.length === 0;
+  byId("best-addons").replaceChildren(...best.map(addonRow));
+  byId("best-addons-panel").hidden = best.length === 0;
 }
 
 // The house being built is the request somebody claimed last, or the top one while nobody has claimed any.
@@ -125,7 +134,9 @@ function renderBest({ month: best }) {
   byId("best-title").textContent = `${month()}'s best`;
   for (const [list, leaders] of Object.entries(best)) {
     byId(`best-${list}`).replaceChildren(
-      ...placed(leaders.slice(0, 3)).map(({ place, name, score }) => el("li", {}, el("span", { text: place }), name, el("b", { text: score }))),
+      ...placed(leaders.slice(0, 3)).map(({ place, name, score }) =>
+        el("li", {}, el("span", { text: place }), el("span", { class: "line", title: name, text: name }), el("b", { text: score })),
+      ),
     );
     byId(`best-${list}-title`).hidden = byId(`best-${list}`).hidden = leaders.length === 0;
   }
@@ -133,41 +144,66 @@ function renderBest({ month: best }) {
 }
 
 function renderRequests() {
-  const newest = order.elements.order.value === "new";
-  const wanted = board.requests.filter(({ versions }) => !version.value || versions.includes(version.value));
-  const sorted = newest ? wanted.toSorted((a, b) => b.created - a.created || b.id - a.id) : wanted;
+  const wanted = board.requests.filter(
+    (request) => (!version.value || request.versions.includes(version.value)) && (!progress.value || PROGRESS[progress.value](request)),
+  );
+  const newer = (a, b) => b.created - a.created || b.id - a.id;
+  const orders = { hot: wanted, new: wanted.toSorted(newer), top: wanted.toSorted((a, b) => b.votes - a.votes || newer(a, b)) };
+  const sorted = orders[order.elements.order.value];
   const shown = showAll ? sorted : sorted.slice(0, FIRST_ROWS);
   byId("requests").replaceChildren(...shown.map(requestRow));
   byId("no-requests").hidden = sorted.length > 0;
-  byId("no-requests").textContent = version.value ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.` : "No requests yet.";
+  byId("no-requests").textContent = progress.value
+    ? "No requests match."
+    : version.value
+      ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.`
+      : "No requests yet.";
   byId("show-all").hidden = shown.length === sorted.length;
   byId("show-all").textContent = `Show all ${sorted.length} requests`;
 }
 
+function progressOf({ builds, builders }) {
+  return [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
+}
+
 function requestRow(request) {
-  const { id, title, body, icon, source, created, builds, versions } = request;
-  const text = el("span", {}, requestLink(id, title, "ask"), body && el("small", { text: body }));
+  const { id, title, body, icon, source, created, versions } = request;
+  const status = progressOf(request);
+  const text = el("span", {}, requestLink(id, title, "ask line"), body && el("small", { class: "line", text: body }));
   return el(
     "tr",
-    {},
-    el("td", { class: "vote-cell" }, voteButton(board.me, request, boardError)),
-    el("td", {}, el("span", { class: "item" }, slot(icon), text)),
+    { role: "row" },
+    el("td", { class: "vote-cell", role: "cell" }, voteButton(board.me, request, boardError)),
+    el("td", { role: "cell" }, el("span", { class: "item" }, slot(icon), text)),
     el(
       "td",
-      { class: "when" },
-      askedBy(request),
-      !source && `, ${day(created)}`,
-      el("small", { text: versionNames(versions) }),
-      builds > 0 && el("b", { text: plural(builds, "build") }),
+      { class: "when", role: "cell" },
+      el("span", { class: "line", title: source ? "" : (request.user ?? "") }, askedBy(request), !source && `, ${day(created)}`),
+      el(
+        "span",
+        { class: "facts" },
+        versions.map((id) => versionIcon(id, VERSIONS.get(id).name)),
+        el("b", { class: status ? "line" : "line unclaimed", title: status, text: status || "Unclaimed" }),
+      ),
     ),
   );
 }
 
 function workRow({ who, did, what, request, created }) {
-  return el("li", {}, el("time", { text: day(created) }), el("span", {}, el("b", { text: who }), ` ${did} `, requestLink(request, what)));
+  return el(
+    "li",
+    {},
+    el("time", { text: day(created) }),
+    el(
+      "span",
+      {},
+      el("span", { class: "did" }, el("b", { class: "line", title: who, text: who }), el("span", { text: did })),
+      requestLink(request, what, "line"),
+    ),
+  );
 }
 
-function releasedRow({ request, name, author, image, downloads, picks, created }) {
+function addonRow({ request, name, author, image, downloads, picks }) {
   const href = `/requests/${request}`;
   const src = webUrl(image)?.href;
   return el(
@@ -177,10 +213,10 @@ function releasedRow({ request, name, author, image, downloads, picks, created }
     el(
       "span",
       {},
-      el("a", { href, text: name }),
-      el("small", { text: [author, plural(downloads, "download"), picks > 0 && `picked by ${plural(picks, "player")}`].filter(Boolean).join(", ") }),
+      el("a", { class: "line", href, title: name, text: name }),
+      el("small", { class: "line", title: author, text: author }),
+      el("small", { class: "line", text: `${plural(picks, "pick")}, ${plural(downloads, "download")}` }),
     ),
-    el("span", { class: "dim", text: day(created) }),
   );
 }
 
@@ -222,7 +258,9 @@ function fillIconPicker() {
 function fillVersions() {
   const choices = [...VERSIONS].map(([id, { name }]) => ({ id, name }));
   version.append(...choices.map(({ id, name }) => el("option", { value: id, text: name })));
-  byId("versions").replaceChildren(...choices.map(({ id, name }) => el("label", {}, el("input", { type: "checkbox", name: "versions", value: id }), name)));
+  byId("versions").replaceChildren(
+    ...choices.map(({ id, name }) => el("label", {}, el("input", { type: "checkbox", name: "versions", value: id }), versionIcon(id, ""), name)),
+  );
 }
 
 function readPost() {

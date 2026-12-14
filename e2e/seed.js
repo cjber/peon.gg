@@ -24,7 +24,7 @@ export const SQL = [
     [1, ann.id, null, "Mail subject from the item", "Fill it in when I attach something."],
     [2, null, "https://us.forums.blizzard.com/en/wow/t/1", "Keep my action bars when I change spec", "The game adds abilities to them every time."],
     [3, bob.id, null, HOSTILE, HOSTILE],
-    [4, bob.id, null, "A request for the claim and comment tests", ""],
+    [4, bob.id, null, "Show which of my alts can still use a lockout this week, with the bosses each one has left", ""],
   ].map(
     ([id, user, source, title, body]) =>
       `INSERT INTO requests (id, user_id, source_url, title, body, icon, versions, created) VALUES (${id}, ${user}, ${source && text(source)}, ${text(title)}, ${text(body)}, 136243, '["forever"]', ${now - id * 60});`,

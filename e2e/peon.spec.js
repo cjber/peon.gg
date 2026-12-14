@@ -56,7 +56,7 @@ test("a player posts a request and keeps it after a reload", async ({ page, base
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Low ammo warning");
   await expect(page.locator("#request-body")).toHaveText("What happens now: I run out in the middle of a dungeon. What it should do: A warning at 200 arrows.");
-  await expect(page.locator("#request-versions")).toHaveText("Wanted in Forever, Classic Era");
+  await expect(page.locator("#request-versions")).toHaveText(/^Wanted in\s+Forever,\s+Classic Era$/);
   await expect(page.locator("#vote")).toContainText("1");
 });
 
@@ -64,9 +64,56 @@ test("a visitor sees only the requests for their version of the game", async ({ 
   await page.goto("/");
   await page.getByLabel("Game version").selectOption("Retail");
   await expect(page.locator("#requests tr")).toHaveCount(1);
-  await expect(requestRow(page, "Mail subject")).toContainText("Forever, Retail");
+  await expect(requestRow(page, "Mail subject").getByRole("img", { name: "Forever" })).toBeVisible();
+  await expect(requestRow(page, "Mail subject").getByRole("img", { name: "Retail" })).toBeVisible();
   await page.getByLabel("Game version").selectOption("Classic Era");
   await expect(page.locator("#no-requests")).toHaveText("Nobody has asked for a Classic Era addon yet.");
+});
+
+test("a visitor finds the requests nobody is building", async ({ page }) => {
+  await page.goto("/");
+  await expect(requestRow(page, "Mail subject")).toContainText("1 build, 1 building");
+  await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
+  const progress = page.getByLabel("Progress");
+  await progress.selectOption("Unclaimed");
+  await expect(page.locator("#requests tr")).toHaveCount(3);
+  await progress.selectOption("Being built");
+  await expect(page.locator("#requests tr")).toHaveCount(1);
+  await page.getByLabel("Game version").selectOption("Classic Era");
+  await expect(page.locator("#no-requests")).toHaveText("No requests match.");
+});
+
+test("a vote stays on the request when the order changes", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.ann, baseURL);
+  await page.goto("/");
+  const vote = requestRow(page, "Keep my action bars").getByRole("button");
+  await vote.click();
+  await page.getByText("Top", { exact: true }).click();
+  await expect(vote).toContainText("1");
+  await expect(vote).toHaveAttribute("aria-pressed", "true");
+  await vote.click();
+  await expect(vote).toContainText("0");
+});
+
+test("rows are one height and controls on a line are another, at every width", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#requests tr")).toHaveCount(4);
+  await page
+    .locator("#requests .version")
+    .first()
+    .evaluate((image) => image.decode());
+  const boxes = (selector) => page.locator(selector).evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+  for (const width of [1440, 1100, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const rows = (await boxes("#requests tr")).map(({ height }) => height);
+    expect(Math.max(...rows) - Math.min(...rows), `row heights at ${width}`).toBeLessThanOrEqual(1);
+    await expect(page.getByText("Unclaimed", { exact: true }).last(), `the progress at ${width}`).toBeVisible();
+    const title = await page.locator("#requests .ask").last().boundingBox();
+    expect(title.width, `the title at ${width}`).toBeGreaterThan(150);
+    expect((await boxes("#version, #progress, #order, #ask input, #ask button, #copy-prompt")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40, 40]);
+    const [version, progress] = await boxes("#version, #progress");
+    expect(version.top, `the lists side by side at ${width}`).toBe(progress.top);
+  }
 });
 
 test("the leaderboard shows who earned points", async ({ page }) => {
@@ -77,7 +124,9 @@ test("the leaderboard shows who earned points", async ({ page }) => {
   await expect(page.locator("#builds")).toContainText("Example Author");
   await expect(page.locator("#builds")).toContainText("Friendly");
   await page.getByText("All time").click();
-  await expect(page.locator("#requests")).toContainText("Ann");
+  await page.setViewportSize({ width: 390, height: 800 });
+  const name = await page.locator("#requests").getByText("Ann", { exact: true }).boundingBox();
+  expect(name.width).toBeGreaterThan(100);
 });
 
 test("a player votes, claims and comments", async ({ page, baseURL }) => {

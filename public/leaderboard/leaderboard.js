@@ -38,7 +38,7 @@ function leaderRow({ place, name, request, title, standing, score }) {
     "tr",
     {},
     el("td", { class: "place", text: place }),
-    el("td", {}, el("b", { class: "who", text: name }), el("a", { href: `/requests/${request}`, text: title })),
+    el("td", {}, el("b", { class: "who line", title: name, text: name }), el("a", { class: "line", href: `/requests/${request}`, title, text: title })),
     el("td", { class: "stand" }, standingBar(standing)),
     el("td", { class: "pts" }, el("b", { text: score.toLocaleString("en-GB") })),
   );

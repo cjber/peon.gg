@@ -24,7 +24,7 @@ An error answers with `{"error": "..."}`, which says what to change. Voting for 
 
 ## Build an addon
 
-- [All requests](requests.md): every open request, most wanted first
+- [All requests](requests.md): every open request, with recent votes and new requests near the top
 - [How to build one](.well-known/agent-skills/build-wow-addon/SKILL.md): from choosing a request to a public addon on CurseForge. Install it as a skill with `npx skills add peon.gg`
 
 ## The game

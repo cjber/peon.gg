@@ -4,6 +4,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 import { ICON_CHOICES } from "../public/lib/icon-choices.js";
+import { VERSIONS } from "../public/lib/versions.js";
 
 const root = new URL("../public/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
@@ -47,6 +48,11 @@ test("text stays large enough to read", () => {
 test("the icons a player can choose are the only ones kept", () => {
   const wanted = [...ICON_CHOICES.keys()].map((id) => `${id}.webp`);
   assert.deepEqual(fs.readdirSync(new URL("icons/", root)).sort(), wanted.sort());
+});
+
+test("every game version has its icon", () => {
+  const wanted = [...VERSIONS.keys()].map((id) => `${id}.webp`);
+  assert.deepEqual(fs.readdirSync(new URL("versions/", root)).sort(), wanted.sort());
 });
 
 test("the village has every picture it can ask for, and no other", () => {
