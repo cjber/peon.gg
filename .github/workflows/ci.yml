@@ -9,8 +9,9 @@ on:
 permissions:
   contents: read
 
+# A draft has a group of its own, so that its last run, which skips every job, cannot cancel the one of the ready PR.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-${{ github.event.pull_request.draft }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
