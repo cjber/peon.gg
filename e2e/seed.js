@@ -35,6 +35,7 @@ export const SQL = [
     [2, null, "https://us.forums.blizzard.com/en/wow/t/1", "Keep my action bars when I change spec", "The game adds abilities to them every time."],
     [3, bob.id, null, HOSTILE, HOSTILE],
     [4, bob.id, null, "Show which of my alts can still use a lockout this week, with the bosses each one has left", ""],
+    [5, ann.id, null, "Warn me before my buffs run out", ""],
   ].map(
     ([id, user, source, title, body]) =>
       `INSERT INTO requests (id, user_id, source_url, title, body, icon, versions, created) VALUES (${id}, ${user}, ${source && text(source)}, ${text(title)}, ${text(body)}, 136243, '["forever"]', ${now - id * 60});`,
@@ -50,6 +51,9 @@ export const SQL = [
     { length: 60 },
     (_, n) => `INSERT INTO comments (request_id, user_id, body, created) VALUES (3, '${ann.id}', 'Comment ${n + 1}', ${now - DAY + n});`,
   ),
+  // Somebody for the admin to ban.
+  "INSERT INTO users VALUES ('80351110224678915', 'Spammer');",
+  `INSERT INTO comments (request_id, user_id, body, created) VALUES (5, '80351110224678915', 'Buy gold here', ${now});`,
   `INSERT INTO claims VALUES (1, '${bob.id}', ${now - 60});`,
   `INSERT INTO builds (id, request_id, user_id, project_id, url, name, author, image, downloads, versions, released, checked, created)
    VALUES (1, 1, '${bob.id}', 77, 'https://www.curseforge.com/wow/addons/example-mail', 'Example Mail', 'Example Author', 'https://media.forgecdn.net/example.png', 12840, '["forever"]', ${now - DAY}, ${now}, ${now - 3600});`,

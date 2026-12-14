@@ -43,8 +43,9 @@ postForm.addEventListener("submit", sendPost);
 byId("post-cancel").addEventListener("click", () => post.close());
 byId("post-sign-in").addEventListener("click", () => sessionStorage.setItem(DRAFT, JSON.stringify(readPost())));
 
-if (new URLSearchParams(location.search).has("sign-in")) {
-  showError(boardError, "Discord could not sign you in. Try again.");
+const signInAnswer = new URLSearchParams(location.search).get("sign-in");
+if (signInAnswer) {
+  showError(boardError, signInAnswer === "banned" ? "This Discord account is banned from peon.gg." : "Discord could not sign you in. Try again.");
   history.replaceState(null, "", "/");
 }
 const leaders = api("GET", "/api/leaders").catch(console.error);

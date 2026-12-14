@@ -675,7 +675,7 @@ test("a request opens on its newest comments, and the rest come before them", as
     "not one from before the last release",
   );
   assert.equal((await before("x")).status, 400);
-  await call(ANN, "DELETE", `/api/requests/${id}`);
+  await call(ADMIN, "DELETE", `/api/requests/${id}`);
   assert.equal((await before(1)).status, 404);
 });
 
@@ -687,9 +687,17 @@ test("a problem cannot be filed against another request's build", async () => {
   assert.equal((await call(ANN, "POST", `/api/requests/${other}/comments`, { body: "broken", build: builds[0].id })).status, 400);
 });
 
-test("only its author or the admin can remove something", async () => {
+test("a request can be removed by its author until somebody else has a part in it, and by the admin", async () => {
   const id = await ask();
+  const removable = async (user) => Boolean((await call(user, "GET", `/api/requests/${id}`)).request.removable);
+  assert.deepEqual([await removable(ANN), await removable(BOB), await removable(ADMIN), await removable(null)], [true, false, true, false]);
   assert.equal((await call(BOB, "DELETE", `/api/requests/${id}`)).status, 403);
+  await call(BOB, "PUT", `/api/requests/${id}/vote`);
+  assert.equal((await call(ANN, "DELETE", `/api/requests/${id}`)).status, 403);
+  await call(BOB, "DELETE", `/api/requests/${id}/vote`);
+  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  assert.equal((await call(ANN, "DELETE", `/api/requests/${id}`)).status, 403);
+  assert.equal(await removable(ANN), false);
   assert.equal((await call(ADMIN, "DELETE", `/api/requests/${id}`)).status, 200);
   assert.equal((await call(ANN, "GET", `/api/requests/${id}`)).status, 404);
   assert.equal((await call(null, "GET", "/api/board")).requests.length, 0);
@@ -704,10 +712,9 @@ test("a request that is not needed any more leaves the lists, says why, and can 
   await call(BOB, "PUT", `${path}/claim`);
   const before = await call(null, "GET", "/api/board");
   assert.deepEqual([before.claims.length, before.builds.length, before.best.length], [1, 1, 1]);
-  assert.equal((await call(BOB, "PUT", `${path}/closed`, reason)).status, 403);
-  assert.equal((await call(ANN, "PUT", `${path}/closed`, { ...reason, link: "http://example.com" })).status, 400);
-  assert.equal((await call(ANN, "PUT", `${path}/closed`, { reason: "", link: "" })).status, 400);
-  assert.equal((await call(ANN, "PUT", `${path}/closed`, reason)).status, 200);
+  assert.equal((await call(ANN, "PUT", `${path}/unneeded`, { ...reason, link: "http://example.com" })).status, 400);
+  assert.equal((await call(ANN, "PUT", `${path}/unneeded`, { reason: "", link: "" })).status, 400);
+  assert.equal((await call(ADMIN, "PUT", `${path}/unneeded`, reason)).status, 200);
 
   const { request } = await call(null, "GET", path);
   assert.deepEqual([request.closed > 0, request.reason, request.settled], [true, reason.reason, reason.link]);
@@ -722,9 +729,98 @@ test("a request that is not needed any more leaves the lists, says why, and can 
   const markdown = await requestMarkdown({ request: new Request(`${SITE}/requests/${id}.md`), env, waitUntil: (work) => background.push(work) }, String(id));
   assert.match(await markdown.text(), /## Not needed any more\n\nDo not build this\. Since .*:\n\n> Blizzard added it/);
 
+  assert.equal((await call(ANN, "DELETE", `${path}/closed`)).status, 403, "the admin closed it");
   assert.equal((await call(ADMIN, "DELETE", `${path}/closed`)).status, 200);
   assert.equal((await call(null, "GET", "/api/board")).requests[0].id, id);
   assert.equal((await call(null, "GET", path)).request.reason, null);
+});
+
+const toldDiscord = () => sent.filter(({ url }) => url === env.DISCORD_WEBHOOK_URL).map(({ init }) => JSON.parse(init.body).content);
+
+test("the player who asked closes and opens their own request while nobody else has a part in it", async () => {
+  const id = await ask();
+  const path = `/api/requests/${id}`;
+  const close = () => call(ANN, "PUT", `${path}/unneeded`, { reason: "found one", link: "" });
+  await close();
+  assert.equal((await call(ANN, "GET", path)).request.reason, "found one");
+  assert.equal((await call(BOB, "DELETE", `${path}/closed`)).status, 403);
+  assert.equal((await call(ANN, "DELETE", `${path}/closed`)).status, 200);
+  await call(BOB, "PUT", `${path}/vote`);
+  await close();
+  const { request } = await call(ANN, "GET", path);
+  assert.deepEqual([request.closed, request.unneeded, request.my_unneeded], [null, 1, 1]);
+});
+
+test("players say a request is not needed, the channel hears once, and the admin decides", async () => {
+  const id = await ask();
+  const path = `/api/requests/${id}`;
+  const say = (user, reason, url = "") => call(user, "PUT", `${path}/unneeded`, { reason, link: url });
+  const waiting = async () => (await call(ADMIN, "GET", "/api/me")).unneeded;
+  const CAT = { id: idAged(900, 4), name: "Cat" };
+  const told = toldDiscord().length;
+  await say(BOB, "patched", "https://example.com/patch");
+  await say(CAT, "same");
+  await call(BOB, "DELETE", `${path}/unneeded`);
+  await say(BOB, "patched", "https://example.com/patch");
+  assert.equal(toldDiscord().length, told + 1);
+  assert.match(
+    toldDiscord().at(-1),
+    /^Bob says this is not needed any more: low ammo warning\. patched\nAccept or dismiss it: <https:\/\/peon\.gg\/account\/>/,
+  );
+
+  const seen = await call(null, "GET", path);
+  assert.deepEqual([seen.request.unneeded, seen.request.closed], [2, null]);
+  assert.doesNotMatch(JSON.stringify(seen), /patched|example\.com/, "reasons wait for the admin");
+  assert.deepEqual((await call(BOB, "GET", "/api/me")).unneeded, []);
+  const [{ request, said, reasons }] = await waiting();
+  assert.deepEqual([request, said, reasons.map(({ user }) => user).sort()], [id, 2, ["Bob", "Cat"]]);
+
+  assert.equal((await call(BOB, "POST", `${path}/kept`)).status, 404);
+  assert.equal((await call(ADMIN, "POST", `${path}/kept`)).status, 200);
+  assert.deepEqual(await waiting(), []);
+  assert.equal((await say(BOB, "again")).status, 409);
+
+  await call(NEW, "GET", path);
+  await say(ANN, "I found one");
+  await say(ADMIN, "Added in a patch");
+  assert.deepEqual(await waiting(), []);
+  await call(ADMIN, "DELETE", `${path}/closed`);
+  assert.equal((await call(null, "GET", path)).request.unneeded, 0);
+});
+
+test("a ban removes all a player did, ends their sign-ins and keeps them out", async () => {
+  const theirs = await ask(ANN, "spam");
+  const other = await ask(BOB, "a good idea");
+  const path = `/api/requests/${other}`;
+  await call(ANN, "PUT", `${path}/vote`);
+  await call(ANN, "POST", `${path}/comments`, { body: "spam" });
+  await call(ANN, "POST", `${path}/builds`, link);
+  await connect(ANN);
+  assert.equal((await call(BOB, "GET", path)).comments[0].player, null);
+  const { player } = (await call(ADMIN, "GET", path)).comments[0];
+  assert.equal(player, ANN.id);
+
+  assert.equal((await call(BOB, "POST", "/api/bans", { player })).status, 404);
+  assert.equal((await call(ADMIN, "POST", "/api/bans", { player: ADMIN.id })).status, 400);
+  assert.equal((await call(ADMIN, "POST", "/api/bans", { player: "1" })).status, 404);
+  assert.equal((await call(ADMIN, "POST", "/api/bans", { player })).status, 201);
+  assert.match(toldDiscord().at(-1), new RegExp(`^Banned Ann, Discord ID ${ANN.id}$`));
+
+  const left = await call(BOB, "GET", path);
+  assert.deepEqual([left.request.votes, left.comments, left.builds], [1, [], []]);
+  assert.equal((await call(BOB, "GET", `/api/requests/${theirs}`)).status, 404);
+  assert.equal((await call(BOB, "POST", `${path}/builds`, link)).status, 201, "somebody else can add the addon");
+  assert.deepEqual(
+    [...env.OAUTH_KV.kept.keys()].filter((key) => key.startsWith("grant:")),
+    [],
+  );
+
+  const start = await call(null, "GET", "/api/login");
+  const state = new URL(start.response.headers.get("Location")).searchParams.get("state");
+  const back = await call(null, "GET", `/api/login/callback?code=c&state=${state}`, null, { Cookie: start.response.headers.get("Set-Cookie").split(";")[0] });
+  assert.equal(back.response.headers.get("Location"), "/?sign-in=banned");
+  assert.ok(!back.response.headers.getSetCookie().some((value) => value.startsWith("__Host-session=")));
+  assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM users WHERE id = ?").get(ANN.id).n, 0);
 });
 
 test("new requests and reports reach the site's Discord channel without pinging anyone", async () => {
