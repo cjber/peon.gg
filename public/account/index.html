@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your account | peon.gg</title>
+<meta name="description" content="Your addon requests, what you are building, your builds and your points on peon.gg.">
+<link rel="canonical" href="https://peon.gg/account/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tools.css">
+<link rel="preload" href="/api/me" as="fetch" crossorigin>
+<link rel="modulepreload" href="/lib/data.js">
+<link rel="modulepreload" href="/lib/key.js">
+<link rel="modulepreload" href="/lib/leaders.js">
+<link rel="modulepreload" href="/lib/requests.js">
+<link rel="modulepreload" href="/lib/versions.js">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the content</a>
+
+<header class="site-head">
+  <a class="site-brand" href="/">peon<span>.gg</span></a>
+  <nav class="site-nav" aria-label="Pages">
+    <a href="/">Requests</a>
+    <a href="/build/">Build an addon</a>
+    <a href="/leaderboard/">Leaderboard</a>
+    <a href="/account/" aria-current="page">Account</a>
+  </nav>
+</header>
+
+<main class="fills page" id="content">
+  <div class="lead-head">
+    <div>
+      <h1>Account</h1>
+      <p id="account" tabindex="-1"></p>
+    </div>
+    <button class="button-quiet" id="sign-out" type="button" hidden>Sign out</button>
+    <a class="button" id="sign-in" href="/api/login?to=/account/" hidden>Sign in with Discord</a>
+  </div>
+  <p class="error" id="account-error" role="alert" hidden></p>
+  <div class="board" id="mine" hidden>
+    <div class="column">
+      <section class="panel" aria-labelledby="requests-title">
+        <div class="panel-head"><h2 id="requests-title">Your requests</h2></div>
+        <ul class="request-list" id="requests"></ul>
+        <p class="dim panel-note" id="no-requests">You haven't asked for anything yet. <a href="/">Request an addon</a>.</p>
+      </section>
+      <section class="panel" aria-labelledby="claims-title">
+        <div class="panel-head"><h2 id="claims-title">You're building</h2></div>
+        <ul class="request-list" id="claims"></ul>
+        <p class="dim panel-note" id="no-claims">Nothing at the moment. <a href="/build/">Build an addon</a> that somebody asked for.</p>
+      </section>
+      <section class="panel" aria-labelledby="builds-title">
+        <div class="panel-head"><h2 id="builds-title">Your builds</h2></div>
+        <ul class="request-list" id="builds"></ul>
+        <p class="dim panel-note" id="no-builds">None yet. Add your CurseForge link on the page of the request it was built for.</p>
+      </section>
+    </div>
+    <div class="column">
+      <section class="panel" aria-labelledby="points-title">
+        <div class="panel-head"><h2 id="points-title">Points</h2><a href="/leaderboard/">Leaderboard</a></div>
+        <ul class="points" id="points"></ul>
+      </section>
+      <section class="panel" aria-labelledby="key-title">
+        <div class="panel-head"><h2 id="key-title">Your agent's key</h2></div>
+        <div class="build-how">
+          <p id="key"></p>
+          <button class="button-quiet" id="get-key" type="button">Get a key for your agent</button>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="delete-title">
+        <div class="panel-head"><h2 id="delete-title">Delete your account</h2></div>
+        <div class="build-how">
+          <p>Your votes, comments and claims go with it. Requests and builds stay, without your name. <a href="/privacy/">Privacy</a> has the details.</p>
+          <button class="button-quiet" id="delete" type="button">Delete my account</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <p>Made by Cillian Berragan, along with <a href="https://wow.cjber.dev/">these WoW: Forever addons</a>. <a href="https://ko-fi.com/cjber">Support on Ko-fi</a>, <a href="https://discord.gg/FpHugGxRJY">join the Discord</a>, or <a href="https://github.com/cjber/peon.gg">read the source on GitHub</a>. <a href="/privacy/">Privacy</a></p>
+  <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
+</footer>
+
+<script type="module" src="/account/account.js"></script>
+</body>
+</html>

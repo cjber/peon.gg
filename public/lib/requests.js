@@ -1,6 +1,6 @@
 // What the request pages share: calls to the API, buttons that count, dialogs and dates.
 
-import { el } from "./data.js";
+import { el, slot } from "./data.js";
 import { VERSIONS } from "./versions.js";
 
 /** The answer's JSON, or an Error whose message can be shown to the player. */
@@ -90,21 +90,21 @@ export function copyOnClick(button, source) {
   });
 }
 
-const cancelButton = () => el("button", { type: "button", class: "button-quiet", text: "Cancel", onclick: (event) => event.target.closest("dialog").close() });
+export const closeButton = (text) => el("button", { type: "button", class: "button-quiet", text, onclick: (event) => event.target.closest("dialog").close() });
 
 export function askToSignIn(action) {
   openDialog(
     `Sign in with Discord to ${action}`,
-    el("div", { class: "actions" }, el("a", { class: "button", href: signInUrl(), text: "Sign in" }), cancelButton()),
+    el("div", { class: "actions" }, el("a", { class: "button", href: signInUrl(), text: "Sign in" }), closeButton("Cancel")),
   );
 }
 
-// A dialog with one action that can fail. `act` resolves when it is done, to the element that gets the focus if
-// the button that opened the dialog is gone.
+// A dialog with one action that can fail. `act` may resolve to what to do once the dialog has closed and given the
+// focus back to the button that opened it.
 function openForm(title, content, button, act) {
   const error = el("p", { class: "error", role: "alert", hidden: true });
   const submit = el("button", { class: "button", text: button });
-  const form = el("form", { class: "form" }, content, error, el("div", { class: "actions" }, submit, cancelButton()));
+  const form = el("form", { class: "form" }, content, error, el("div", { class: "actions" }, submit, closeButton("Cancel")));
   const dialog = openDialog(title, form);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -112,7 +112,7 @@ function openForm(title, content, button, act) {
     try {
       const next = await act();
       dialog.close();
-      next?.focus();
+      next?.();
     } catch (failure) {
       showError(error, failure.message);
     }
@@ -130,7 +130,10 @@ export function itemActions({ me, kind, item, name, removed }) {
     if (!me) return askToSignIn("report");
     const reason = el("textarea", { id: "reason", name: "reason", required: true, minlength: 3, maxlength: 500 });
     const field = el("div", { class: "field" }, el("label", { for: "reason", text: "What is wrong with it?" }), reason);
-    openForm(`Report ${name}`, field, "Send report", () => api("POST", "/api/reports", { kind, id: item.id, reason: reason.value }));
+    openForm(`Report ${name}`, field, "Send report", async () => {
+      await api("POST", "/api/reports", { kind, id: item.id, reason: reason.value });
+      return () => openDialog("Report sent", el("p", { text: "Thanks for telling us." }), el("div", { class: "actions" }, closeButton("Close")));
+    });
   };
   const remove = () =>
     confirmAction(`Remove ${name}?`, "It disappears for everyone and cannot be brought back.", "Remove", async () => {
@@ -183,7 +186,8 @@ export function countButton({ me, path, action, words, name, on, count, error, c
   return button;
 }
 
-export function voteButton(me, request, error) {
+/** `changed` runs when the request's votes change, and again if the server refuses. */
+export function voteButton(me, request, error, changed) {
   const { node } = countButton({
     me,
     path: `/api/requests/${request.id}/vote`,
@@ -196,25 +200,35 @@ export function voteButton(me, request, error) {
     // The list is drawn again from these when its order changes.
     changed(on) {
       const before = { voted: request.voted, votes: request.votes };
-      Object.assign(request, { voted: Number(on), votes: request.votes + (on ? 1 : -1) });
-      return () => Object.assign(request, before);
+      const set = (votes) => {
+        Object.assign(request, votes);
+        changed?.();
+      };
+      set({ voted: Number(on), votes: request.votes + (on ? 1 : -1) });
+      return () => set(before);
     },
   });
   node.className = "vote";
   return node;
 }
 
-/** The signed-in player with a way out, or the way in. */
-export function accountLine(me) {
-  if (!me) return el("a", { href: signInUrl(), text: "Sign in with Discord" });
-  const signOut = async () => {
-    await api("POST", "/api/logout").catch(() => {});
-    location.reload();
-  };
+/** True for a request that nobody is building or has built. */
+export const unclaimed = ({ builds, builders }) => !builds && !builders;
+
+/** "1 build, 2 building", or nothing while the request is unclaimed. */
+export const progressOf = ({ builds, builders }) => [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
+
+/** A list item that is one link to a request: its icon, a title with a note under it, and a fact on the right. */
+export function requestItem({ request, icon }, title, note, fact) {
   return el(
-    "span",
-    { class: "account" },
-    el("span", { class: "line", title: me.name, text: me.name }),
-    el("button", { type: "button", class: "link-button", text: "Sign out", onclick: signOut }),
+    "li",
+    {},
+    el(
+      "a",
+      { href: `/requests/${request}` },
+      slot(icon),
+      el("span", {}, el("b", { class: "line", title, text: title }), note && el("small", { class: "line", title: note, text: note })),
+      el("span", { class: "dim", text: fact }),
+    ),
   );
 }

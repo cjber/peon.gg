@@ -7,3 +7,14 @@
   Cross-Origin-Opener-Policy: same-origin
   X-Frame-Options: DENY
   Link: </llms.txt>; rel="describedby"
+  Speculation-Rules: "/speculation.json"
+/speculation.json
+  Content-Type: application/speculationrules+json
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/icons/*
+  Cache-Control: public, max-age=31536000, immutable
+/versions/*
+  Cache-Control: public, max-age=3600
+/village/*
+  Cache-Control: public, max-age=3600

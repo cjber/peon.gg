@@ -22,7 +22,11 @@
 <meta name="theme-color" content="#0b0d10">
 <link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tools.css">
+<link rel="modulepreload" href="/lib/data.js">
+<link rel="modulepreload" href="/lib/requests.js">
+<link rel="modulepreload" href="/lib/versions.js">
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the content</a>
@@ -31,25 +35,26 @@
   <a class="site-brand" href="/">peon<span>.gg</span></a>
   <nav class="site-nav" aria-label="Pages">
     <a href="/" aria-current="page">Requests</a>
-    <a href="/#build">Build an addon</a>
+    <a href="/build/">Build an addon</a>
     <a href="/leaderboard/">Leaderboard</a>
+    <a href="/account/">Account</a>
   </nav>
 </header>
 
-<main id="content">
+<main class="fills" id="content">
   <div class="page">
     <div class="request-head">
       <div id="vote"></div>
       <div id="icon"></div>
       <div>
         <h1>Addon request</h1>
-        <p class="dim"><span id="asked-by"></span> <span id="request-actions"></span></p>
+        <p class="dim asked"><span id="asked-by"></span> <span id="request-actions"></span></p>
         <p class="dim" id="request-versions"></p>
         <p class="written" id="request-body"></p>
         <p class="error" id="page-error" role="alert" hidden></p>
       </div>
     </div>
-    <div class="board">
+    <div class="board" id="answers" hidden>
       <div class="column">
         <section class="panel" aria-labelledby="builds-title">
           <div class="panel-head"><h2 id="builds-title" tabindex="-1">Builds</h2></div>
@@ -59,7 +64,6 @@
         <section class="panel" aria-labelledby="comments-title">
           <div class="panel-head">
             <h2 id="comments-title" tabindex="-1">Comments</h2>
-            <span id="account"></span>
             <button class="link-button" id="all-comments" type="button" hidden>Show all comments</button>
           </div>
           <ul class="comments" id="comments"></ul>
@@ -94,8 +98,8 @@
                 <input type="text" id="build-url" name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="CurseForge link" required>
               </div>
               <p class="dim">Needs at least one in-game screenshot on its CurseForge page.</p>
-              <button class="button-quiet">Add my build</button>
               <p class="error" id="build-error" role="alert" hidden></p>
+              <button class="button-quiet">Add my build</button>
             </form>
           </div>
         </section>

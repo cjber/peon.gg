@@ -614,6 +614,40 @@ test("points come from other players' votes and picks", async () => {
   assert.deepEqual(await leaders("all"), { requests: [], builds: [] });
 });
 
+test("a player's account has what they asked for, build and added, with all their points", async () => {
+  const id = await ask();
+  const hidden = await ask(ANN, "removed");
+  await call(ANN, "DELETE", `/api/requests/${hidden}`);
+  const other = await ask(ADMIN, "another");
+  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  await call(BOB, "PUT", `/api/requests/${other}/claim`);
+  const build = (await call(ANN, "GET", `/api/requests/${id}`)).builds[0].id;
+  await call(ADMIN, "PUT", `/api/requests/${id}/vote`);
+  await call(ADMIN, "PUT", `/api/builds/${build}/pick`);
+
+  const ann = await call(ANN, "GET", "/api/me");
+  assert.deepEqual(
+    ann.requests.map(({ request, votes, builds, builders }) => [request, votes, builds, builders]),
+    [[id, 2, 1, 0]],
+  );
+  assert.deepEqual([ann.claims, ann.builds, ann.points, ann.key], [[], [], { requests: 11, authors: [] }, null]);
+
+  const bob = await call(BOB, "GET", "/api/me");
+  assert.deepEqual(
+    bob.claims.map(({ request, title }) => [request, title]),
+    [[other, "another"]],
+  );
+  assert.ok(Math.abs(bob.claims[0].ends - seconds() - 14 * DAY) < 5);
+  assert.deepEqual(
+    bob.builds.map(({ request, name, picks, slops, gone }) => [request, name, picks, slops, gone]),
+    [[id, "Alt Cooldowns", 1, 0, 0]],
+  );
+  assert.deepEqual(bob.points, { requests: 0, authors: [{ name: "Mirelle", points: 10 }] });
+
+  const { ends } = await call(BOB, "POST", "/api/key");
+  assert.equal((await call(BOB, "GET", "/api/me")).key, ends);
+});
+
 test("the month's points start again and standing keeps them all", async () => {
   const old = await ask(ANN, "an old one");
   const recent = await ask(ANN, "a new one");

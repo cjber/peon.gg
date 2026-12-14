@@ -5,6 +5,9 @@
 import { report } from "../../lib/alerts.js";
 import { Refusal, visibleRequest } from "../../lib/board.js";
 import { requestMarkdown, wantsMarkdown } from "../../lib/board-markdown.js";
+import { VERSIONS } from "../../public/lib/versions.js";
+
+const versionHtml = (id) => `<span class="named"><img class="version" src="/versions/${id}.webp" alt="" width="22" height="22">${VERSIONS.get(id).name}</span>`;
 
 export async function onRequestGet(context) {
   const { params, env, request } = context;
@@ -22,7 +25,7 @@ export async function onRequestGet(context) {
     const instead = await page(refused ? "/404" : "/requests/");
     return new Response(instead.body, { status: refused ? 404 : 500, headers: instead.headers });
   }
-  const { title, body } = found;
+  const { title, body, versions } = found;
   const url = new URL(`/requests/${id}`, request.url).href;
   const set = (value) => ({ element: (element) => void element.setAttribute("content", value) });
   const html = new HTMLRewriter()
@@ -33,8 +36,11 @@ export async function onRequestGet(context) {
     .on('link[rel="canonical"], link[rel="alternate"]', {
       element: (element) => void element.setAttribute("href", url + (element.getAttribute("rel") === "alternate" ? ".md" : "")),
     })
+    // The page's module asks for this, and the browser can fetch it before the module has loaded.
+    .on("head", { element: (element) => void element.append(`<link rel="preload" href="/api/requests/${id}" as="fetch" crossorigin>`, { html: true }) })
     .on("h1", { element: (element) => void element.setInnerContent(title) })
     .on("#prompt", { element: (element) => void element.setInnerContent(`Read ${url}.md and build the addon it asks for.`) })
+    .on("#request-versions", { element: (element) => void element.setInnerContent(`Wanted in ${versions.map(versionHtml).join(", ")}`, { html: true }) })
     .on("#request-body", { element: (element) => void element.setInnerContent(body) })
     .transform(await page("/requests/"));
   const response = new Response(html.body, html);

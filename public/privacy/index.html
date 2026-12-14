@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#0b0d10">
 <link rel="preload" href="/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tools.css">
 </head>
 <body>
@@ -20,8 +21,9 @@
   <a class="site-brand" href="/">peon<span>.gg</span></a>
   <nav class="site-nav" aria-label="Pages">
     <a href="/">Requests</a>
-    <a href="/#build">Build an addon</a>
+    <a href="/build/">Build an addon</a>
     <a href="/leaderboard/">Leaderboard</a>
+    <a href="/account/">Account</a>
   </nav>
 </header>
 
@@ -35,9 +37,7 @@
     <p>Something you remove disappears from the site, and a copy is kept until you delete your account.</p>
     <p>One cookie keeps you signed in for 60 days. A key you make for your agent works for 60 days and is stored only as a hash. There is no advertising and no tracking.</p>
     <h2>Delete your account</h2>
-    <p>This removes your account, votes, picks, slop votes, ratings, claims, comments and reports. Requests and builds you added stay, without your name. A count of what you did that day is kept until someone signs in the next day, so the daily limits still hold. Copies in the moderation channel are removed if you <a href="https://discord.gg/FpHugGxRJY">ask on Discord</a>.</p>
-    <p id="account"></p>
-    <p class="error" id="account-error" role="alert" hidden></p>
+    <p>You can delete it on <a href="/account/">your account page</a>. This removes your account, votes, picks, slop votes, ratings, claims, comments and reports. Requests and builds you added stay, without your name. A count of what you did that day is kept until someone signs in the next day, so the daily limits still hold. Copies in the moderation channel are removed if you <a href="https://discord.gg/FpHugGxRJY">ask on Discord</a>.</p>
   </section>
 </main>
 
@@ -46,6 +46,5 @@
   <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
 </footer>
 
-<script type="module" src="/privacy/privacy.js"></script>
 </body>
 </html>

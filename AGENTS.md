@@ -27,6 +27,8 @@ CI (`ci.yml`) runs `workflows` (actionlint, zizmor), `secrets` (gitleaks), `test
 ## Pages
 
 - Each page is static HTML with one module; shared code is in `public/lib/`. The CSP allows no inline script or style.
+- A page names its module's imports and API calls in its head, so they load together. `public/speculation.json` has the browser fetch a page when its link is hovered. Nothing may move when an answer arrives: keep its room, or fill it in at once. The browser tests measure that.
+- `_headers` keeps fonts and icons in the browser for a year, so a changed one needs a new file name. Scripts and styles are checked on every load, because a page mixing old and new ones breaks.
 - Before changing how a page looks or reads, load `.agents/skills/peon-brand/SKILL.md`: the identity, the rules against generated-looking design and copy, and the checks.
 - A new icon is the game's own, saved as `public/icons/<file ID>.webp` and named in `public/lib/icon-choices.js`; a test keeps the two the same.
 

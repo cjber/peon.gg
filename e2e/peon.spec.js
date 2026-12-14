@@ -18,6 +18,12 @@ const test = base.extend({
 
 const signIn = (page, { token }, baseURL) =>
   page.context().addCookies([{ name: "__Host-session", value: token, url: baseURL, secure: true, httpOnly: true, sameSite: "Lax" }]);
+const accessibilityFailures = async (page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  return violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target.join(" "))]);
+};
+
+const PATHS = ["/", "/requests/1", "/build/", "/leaderboard/", "/account/", "/privacy/"];
 const requestRow = (page, title) => page.locator("#requests tr", { hasText: title });
 
 test("a visitor reads the board and a request, and is asked to sign in to vote", async ({ page }) => {
@@ -45,7 +51,6 @@ test("what a player typed is shown as text", async ({ page }) => {
 test("a player posts a request and keeps it after a reload", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.ann, baseURL);
   await page.goto("/");
-  await expect(page.locator("#account")).toContainText("Ann");
   await page.locator("#ask [name=title]").fill("Low ammo warning");
   await page.locator("#ask button").click();
   await page.locator("#post-form [name=now]").fill("I run out in the middle of a dungeon.");
@@ -93,6 +98,13 @@ test("a vote stays on the request when the order changes", async ({ page, baseUR
   await expect(vote).toHaveAttribute("aria-pressed", "true");
   await vote.click();
   await expect(vote).toContainText("0");
+  const top = requestRow(page, "Mail subject from the item").getByRole("button");
+  for (const _ of ["press", "press again"]) {
+    const saved = page.waitForResponse((response) => response.url().endsWith("/vote"));
+    await top.click();
+    await expect(page.locator("#leader")).toContainText(`${await top.locator("b").textContent()} vote`);
+    await saved;
+  }
 });
 
 test("rows are one height and controls on a line are another, at every width", async ({ page }) => {
@@ -110,7 +122,7 @@ test("rows are one height and controls on a line are another, at every width", a
     await expect(page.getByText("Unclaimed", { exact: true }).last(), `the progress at ${width}`).toBeVisible();
     const title = await page.locator("#requests .ask").last().boundingBox();
     expect(title.width, `the title at ${width}`).toBeGreaterThan(150);
-    expect((await boxes("#version, #progress, #order, #ask input, #ask button, #copy-prompt")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40, 40]);
+    expect((await boxes("#version, #progress, #order, #ask input, #ask button")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40]);
     const [version, progress] = await boxes("#version, #progress");
     expect(version.top, `the lists side by side at ${width}`).toBe(progress.top);
   }
@@ -143,6 +155,10 @@ test("a player votes, claims and comments", async ({ page, baseURL }) => {
   await page.reload();
   await expect(vote).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#builders")).toContainText("Ann");
+  await page.getByRole("button", { name: "Report this request" }).click();
+  await page.getByLabel("What is wrong with it?").fill("It is in here twice.");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Report sent");
 });
 
 test("a player calls a build slop, which takes back their pick", async ({ page, baseURL }) => {
@@ -183,14 +199,91 @@ test("a press on Slop waits until the pick is saved", async ({ page, baseURL }) 
   expect((await saved).ok()).toBe(true);
 });
 
+test("a player sees what is theirs, signs out and is asked to sign in", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.goto("/account/");
+  await expect(page.locator("#account")).toContainText("Bob");
+  await expect(page.locator("#requests li")).toHaveCount(2);
+  await expect(page.locator("#requests")).toContainText(HOSTILE);
+  await expect(page.locator("#claims")).toContainText("Mail subject from the item");
+  await expect(page.locator("#builds")).toContainText("1 pick");
+  await expect(page.locator("#points")).toContainText("Your requests");
+  expect(await accessibilityFailures(page)).toEqual([]);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect([width, await page.evaluate(() => document.documentElement.scrollWidth - document.body.offsetWidth)]).toEqual([width, 0]);
+  }
+  // The server is told nothing, so the other tests keep this session.
+  await page.route("**/api/logout", (route) => route.fulfill({ status: 204 }));
+  await page.context().clearCookies();
+  const signedOut = page.waitForRequest("**/api/logout");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  expect((await signedOut).method()).toBe("POST");
+  await expect(page.getByRole("link", { name: "Sign in with Discord" })).toBeVisible();
+  await expect(page.locator("#mine")).toBeHidden();
+});
+
+test("a player who deletes their account is told it is gone", async ({ page, baseURL }) => {
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.route("**/api/me", (route) => (route.request().method() === "DELETE" ? route.fulfill({ json: {} }) : route.continue()));
+  await page.goto("/account/");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByText("Your account has been deleted.")).toBeInViewport();
+});
+
+test("the build page lists what nobody is building", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("link", { name: "Build an addon" }).click();
+  await expect(page.locator("#unclaimed li")).toHaveCount(3);
+  await page.locator("#unclaimed").getByRole("link", { name: "Keep my action bars" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep my action bars when I change spec");
+});
+
+test("the header stays where it is from page to page, and nothing jumps when an answer is slow", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    window.shifts = [];
+    new PerformanceObserver((list) => {
+      for (const { value, sources } of list.getEntries())
+        window.shifts.push([value, ...sources.map(({ node }) => node?.id || node?.className || node?.nodeName)]);
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const headers = new Set();
+    for (const path of PATHS) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const shifts = await page.evaluate(() => window.shifts);
+      expect
+        .soft(
+          shifts.reduce((sum, [value]) => sum + value, 0),
+          `${path} at ${viewport.width}: ${JSON.stringify(shifts)}`,
+        )
+        .toBeLessThan(0.01);
+      headers.add(JSON.stringify(await page.locator(".site-nav a").evaluateAll((links) => links.map((link) => link.getBoundingClientRect().x))));
+    }
+    expect(headers.size, `header positions at ${viewport.width}`).toBe(1);
+  }
+});
+
 test("a key lets an agent claim and not vote, and a new key ends it", async ({ page, baseURL, playwright }) => {
   await signIn(page, PLAYERS.bob, baseURL);
-  await page.goto("/");
+  await page.goto("/build/");
   const getKey = async () => {
     await page.locator("#get-key").click();
     await page.getByRole("dialog").getByRole("button", { name: "Get a key" }).click();
     const key = await page.locator("dialog .prompt code").textContent();
     await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("#get-key")).toBeFocused();
     return key;
   };
   const key = await getKey();
@@ -222,11 +315,6 @@ test("signing in goes to Discord, and old addresses go home", async ({ request }
   }
 });
 
-const accessibilityFailures = async (page) => {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  return violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target.join(" "))]);
-};
-
 test("the request form keeps what was typed, has no accessibility failures and fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
@@ -237,14 +325,14 @@ test("the request form keeps what was typed, has no accessibility failures and f
   expect(await page.locator("#post").evaluate((form) => form.scrollWidth - form.clientWidth)).toBe(0);
 });
 
-for (const path of ["/", "/requests/1", "/leaderboard/", "/privacy/"]) {
+for (const path of PATHS) {
   test(`${path} has no accessibility failures and fits a phone`, async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     expect(await accessibilityFailures(page)).toEqual([]);
     for (const width of [1440, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
-      expect([width, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)]).toEqual([width, 0]);
+      expect([width, await page.evaluate(() => document.documentElement.scrollWidth - document.body.offsetWidth)]).toEqual([width, 0]);
     }
   });
 }

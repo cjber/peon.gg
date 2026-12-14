@@ -8,13 +8,15 @@ import { VERSIONS } from "../public/lib/versions.js";
 
 const root = new URL("../public/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
-const PAGES = ["index.html", "404.html", "requests/index.html", "privacy/index.html", "leaderboard/index.html"];
+const PAGES = ["index.html", "404.html", "requests/index.html", "privacy/index.html", "leaderboard/index.html", "build/index.html", "account/index.html"];
 const SCRIPTS = [
   "home.js",
   "request.js",
-  "privacy/privacy.js",
+  "account/account.js",
+  "build/build.js",
   "lib/data.js",
   "lib/icon-choices.js",
+  "lib/key.js",
   "lib/leaders.js",
   "lib/requests.js",
   "lib/versions.js",
@@ -105,6 +107,21 @@ test("no page or script contains a dash, arrow, middle dot or emoji", () => {
   for (const path of [...PAGES, ...SCRIPTS]) {
     const found = read(path).match(/[\u2013\u2014\u00b7\u2190-\u21ff\u2600-\u27bf]|&(?:mdash|ndash|middot|rarr);|\p{Extended_Pictographic}/u);
     assert.equal(found, null, `${path}: ${found?.[0]}`);
+  }
+});
+
+test("a page loads its module's imports with it", () => {
+  const imports = (path) => {
+    const found = [...read(path).matchAll(/^(?:import|\}) .*?from "(.+)";$/gm)].map(([, name]) =>
+      new URL(name, new URL(path, root)).href.slice(root.href.length),
+    );
+    return found.flatMap((name) => [name, ...imports(name)]);
+  };
+  for (const page of PAGES) {
+    const html = read(page);
+    const module = html.match(/<script type="module" src="\/?(.+?)">/)?.[1];
+    const named = [...html.matchAll(/rel="modulepreload" href="\/(.+?)"/g)].map(([, name]) => name);
+    assert.deepEqual(named, module ? [...new Set(imports(module))].sort() : [], page);
   }
 });
 
