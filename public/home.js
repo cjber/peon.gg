@@ -3,20 +3,13 @@
 import { el, slot } from "./lib/data.js";
 import { ICON_CHOICES } from "./lib/icon-choices.js";
 import { month, placed } from "./lib/leaders.js";
-import { api, askedBy, day, latestWork, plural, progressOf, showError, signInUrl, unclaimed, versionIcon, voteButton, webUrl } from "./lib/requests.js";
+import { api, askedBy, day, latestWork, plural, progressOf, showError, signInUrl, versionIcon, voteButton, webUrl } from "./lib/requests.js";
 import { VERSIONS } from "./lib/versions.js";
 import { openVillage } from "./lib/village.js";
 
-const FIRST_ROWS = 12;
 const DRAFT = "request-draft";
 // The optional questions of the request form, and what each answer is called in the request.
 const QUESTIONS = { now: "What happens now", want: "What it should do", close: "Addons that come close" };
-// What each choice of the progress list shows.
-const PROGRESS = {
-  unclaimed,
-  building: ({ builders }) => builders > 0,
-  built: ({ builds }) => builds > 0,
-};
 
 const byId = (id) => document.getElementById(id);
 const requestLink = (id, text, className) => el("a", { href: `/requests/${id}`, class: className, title: text, text });
@@ -30,7 +23,10 @@ const version = byId("version");
 const progress = byId("progress");
 
 let board = { me: null, requests: [], claims: [], builds: [], best: [] };
-let showAll = false;
+// The requests in the list, the choices it was read with, whether the server has more, and how many of its pages are here.
+let list = { requests: [], choice: "", more: false, page: 1 };
+// One object for each request, so a vote stays on it when the list changes.
+const known = new Map();
 
 const village = openVillage(byId("village")).catch((failure) => {
   console.error(failure);
@@ -46,13 +42,6 @@ ask.addEventListener("submit", (event) => {
 postForm.addEventListener("submit", sendPost);
 byId("post-cancel").addEventListener("click", () => post.close());
 byId("post-sign-in").addEventListener("click", () => sessionStorage.setItem(DRAFT, JSON.stringify(readPost())));
-order.addEventListener("change", renderRequests);
-version.addEventListener("change", renderRequests);
-progress.addEventListener("change", renderRequests);
-byId("show-all").addEventListener("click", () => {
-  showAll = true;
-  renderRequests();
-});
 
 if (new URLSearchParams(location.search).has("sign-in")) {
   showError(boardError, "Discord could not sign you in. Try again.");
@@ -61,7 +50,13 @@ if (new URLSearchParams(location.search).has("sign-in")) {
 const leaders = api("GET", "/api/leaders").catch(console.error);
 try {
   board = await api("GET", "/api/board");
+  board.requests = board.requests.map(know);
+  list = { ...list, requests: board.requests, more: board.more };
   render();
+  for (const choice of [order, version, progress]) choice.addEventListener("change", changeList);
+  byId("show-more").addEventListener("click", showMore);
+  // A browser that reloads a page keeps what was chosen on it.
+  if (order.elements.order.value !== "hot" || version.value || progress.value) changeList();
   restoreDraft();
   renderColumn(await leaders);
 } catch (failure) {
@@ -132,23 +127,56 @@ function renderBest({ month: best }) {
   byId("best-panel").hidden = !best.requests.length && !best.builds.length;
 }
 
+function know(request) {
+  const before = known.get(request.id) ?? request;
+  known.set(request.id, Object.assign(before, request, { votes: before.votes, voted: before.voted }));
+  return before;
+}
+
+const chosen = () => new URLSearchParams({ order: order.elements.order.value, version: version.value, progress: progress.value }).toString();
+
+// One page of a list, or nothing when it could not be read.
+async function readPage(choice, page) {
+  showError(boardError, "");
+  try {
+    const { requests, more } = await api("GET", `/api/requests?${choice}&page=${page}`);
+    return { requests: requests.map(know), choice, more, page };
+  } catch (failure) {
+    showError(boardError, failure.message);
+  }
+}
+
+async function changeList() {
+  const choice = chosen();
+  const first = await readPage(choice, 1);
+  // Another choice was made before the answer came.
+  if (!first || choice !== chosen()) return;
+  list = first;
+  renderRequests();
+}
+
+async function showMore() {
+  const before = list;
+  const next = await readPage(before.choice, before.page + 1);
+  if (!next || list !== before) return;
+  // A request that moved down since the last page was read comes again.
+  const added = next.requests.filter((request) => !before.requests.includes(request));
+  list = { ...next, requests: [...before.requests, ...added] };
+  const rows = added.map(requestRow);
+  byId("requests").append(...rows);
+  byId("show-more").hidden = !next.more;
+  (rows[0]?.querySelector("a") ?? byId("requests-title")).focus();
+}
+
 function renderRequests() {
-  const wanted = board.requests.filter(
-    (request) => (!version.value || request.versions.includes(version.value)) && (!progress.value || PROGRESS[progress.value](request)),
-  );
-  const newer = (a, b) => b.created - a.created || b.id - a.id;
-  const orders = { hot: wanted, new: wanted.toSorted(newer), top: wanted.toSorted((a, b) => b.votes - a.votes || newer(a, b)) };
-  const sorted = orders[order.elements.order.value];
-  const shown = showAll ? sorted : sorted.slice(0, FIRST_ROWS);
-  byId("requests").replaceChildren(...shown.map(requestRow));
-  byId("no-requests").hidden = sorted.length > 0;
+  byId("requests").replaceChildren(...list.requests.map(requestRow));
+  byId("show-more").hidden = !list.more;
+  byId("no-requests").hidden = list.requests.length > 0;
   byId("no-requests").textContent = progress.value
     ? "No requests match."
     : version.value
       ? `Nobody has asked for a ${VERSIONS.get(version.value).name} addon yet.`
       : "No requests yet.";
-  byId("show-all").hidden = shown.length === sorted.length;
-  byId("show-all").textContent = `Show all ${sorted.length} requests`;
 }
 
 function requestRow(request) {

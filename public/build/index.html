@@ -23,7 +23,7 @@
 <link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tools.css">
-<link rel="preload" href="/api/board" as="fetch" crossorigin>
+<link rel="preload" href="/api/requests?progress=unclaimed" as="fetch" crossorigin>
 <link rel="modulepreload" href="/lib/data.js">
 <link rel="modulepreload" href="/lib/key.js">
 <link rel="modulepreload" href="/lib/requests.js">
@@ -77,8 +77,7 @@
     <section class="panel" aria-labelledby="unclaimed-title">
       <div class="panel-head"><h2 id="unclaimed-title">Unclaimed</h2><a href="/">All requests</a></div>
       <p class="error panel-note" id="unclaimed-error" role="alert" hidden></p>
-      <p class="dim panel-note" id="no-unclaimed" hidden>Someone is building every request. You can still build your own version of any of them.</p>
-      <p class="dim panel-note" id="no-requests" hidden>No requests yet. <a href="/">Request an addon</a> to start the list.</p>
+      <p class="dim panel-note" id="no-unclaimed" hidden>No request is unclaimed right now. You can still build your own version of any of them.</p>
       <ul class="request-list" id="unclaimed"></ul>
     </section>
   </div>

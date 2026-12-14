@@ -212,9 +212,6 @@ export function voteButton(me, request, error, changed) {
   return node;
 }
 
-/** True for a request that nobody is building or has built. */
-export const unclaimed = ({ builds, builders }) => !builds && !builders;
-
 /** "1 build, 2 building", or nothing while the request is unclaimed. */
 export const progressOf = ({ builds, builders }) => [builds && plural(builds, "build"), builders && `${builders} building`].filter(Boolean).join(", ");
 

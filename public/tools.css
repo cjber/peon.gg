@@ -401,8 +401,8 @@ textarea {
 .facts { display: flex; align-items: center; gap: 5px; height: 26px; }
 .facts b { margin-left: 5px; min-width: 0; color: var(--text); }
 .facts .unclaimed { color: var(--dim); font-weight: 400; }
-.show-all { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 700; }
-.show-all:hover { background: var(--raise); }
+.show-more { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 700; }
+.show-more:hover { background: var(--raise); }
 :is(.latest, .addons, .comments, .builders, .builds) > li { border-bottom: 1px solid var(--row); }
 :is(.latest, .addons, .comments, .builders, .builds) > li:last-child { border-bottom: 0; }
 .latest li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 10px 16px; }

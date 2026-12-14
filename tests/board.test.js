@@ -79,7 +79,13 @@ beforeEach(() => {
   mods = [addon()];
   background = [];
   kept = new Map();
-  globalThis.caches = { default: { match: async (key) => kept.get(key)?.clone(), put: async (key, response) => void kept.set(key, response) } };
+  globalThis.caches = {
+    default: {
+      match: async (key) => kept.get(key)?.clone(),
+      put: async (key, response) => void kept.set(key, response),
+      delete: async (key) => kept.delete(key),
+    },
+  };
   globalThis.fetch = async (url, init = {}) => {
     sent.push({ url, init });
     if (url.startsWith("https://api.curseforge.com/")) return Response.json({ data: mods });
@@ -371,7 +377,10 @@ test("the best addons are three, each once, on the request where players picked 
   await put(2, 2, 71, NEW.id, []);
   await put(3, 2, 72, NEW.id, [ANN], [BOB, ADMIN]);
   await put(4, 2, 73, null, [BOB]);
-  const best = async () => (await call(ANN, "GET", "/api/board")).best.map(({ project, request, picks }) => [project, request, picks]);
+  const best = async () => {
+    kept.clear();
+    return (await call(ANN, "GET", "/api/board")).best.map(({ project, request, picks }) => [project, request, picks]);
+  };
   assert.deepEqual(await best(), [[71, 1, 2]], "not the one with more slop votes than picks, nor one picked only where nobody knows who added it");
   await put(5, 2, 74, ANN.id, [ADMIN]);
   for (const [id, project] of [
@@ -391,7 +400,10 @@ test("a player calls a build slop instead of picking it, and more slop than pick
   await call(BOB, "POST", `/api/requests/${id}/builds`, { url: "https://www.curseforge.com/wow/addons/cooldownbook" });
   const read = async () =>
     (await call(ANN, "GET", `/api/requests/${id}`)).builds.map(({ name, picks, picked, slops, slopped }) => [name, picks, picked, slops, slopped]);
-  const best = async () => (await call(ANN, "GET", "/api/board")).best.map(({ name }) => name);
+  const best = async () => {
+    kept.clear();
+    return (await call(ANN, "GET", "/api/board")).best.map(({ name }) => name);
+  };
   const first = (await call(ANN, "GET", `/api/requests/${id}`)).builds[0].id;
   await call(ANN, "PUT", `/api/builds/${first}/pick`);
   await call(ANN, "PUT", `/api/builds/${first}/slop`);
@@ -450,22 +462,89 @@ test("a build its author took off can be added again, one a moderator took off c
   const add = async () => (await call(BOB, "POST", `/api/requests/${id}/builds`, link)).status;
   const build = async () => (await call(BOB, "GET", `/api/requests/${id}`)).builds[0]?.id;
   assert.equal(await add(), 201);
+  const shared = async () => (await call(null, "GET", `/api/requests/${id}`)).builds.length;
+  assert.equal(await shared(), 1);
   await call(BOB, "DELETE", `/api/builds/${await build()}`);
   assert.equal(await build(), undefined);
+  assert.equal(await shared(), 0, "nor in the copy for visitors who are not signed in");
   assert.equal(await add(), 201);
   await call(ADMIN, "DELETE", `/api/builds/${await build()}`);
   assert.equal(await add(), 409);
 });
 
-test("visitors who are not signed in share a copy of a page that names no one as signed in", async () => {
-  await ask();
-  await call(ANN, "GET", "/api/board");
-  assert.equal(kept.size, 0);
-  const first = await call(null, "GET", "/api/board");
+test("everyone shares a copy of the board, with their own name and votes put on it", async () => {
+  const id = await ask();
+  const first = await call(ANN, "GET", "/api/board");
+  assert.equal(kept.size, 1);
+  await call(BOB, "PUT", `/api/requests/${id}/vote`);
+  env.DB.sqlite.prepare("UPDATE votes SET created = created + 5 WHERE user_id = ?").run(BOB.id);
+  const read = async (user) => {
+    const { me, requests } = await call(user, "GET", "/api/board");
+    return [me?.name, requests[0].votes, requests[0].voted];
+  };
+  assert.deepEqual([first.me.name, first.requests[0].votes, first.requests[0].voted], ["Ann", 1, 1]);
+  assert.deepEqual(await read(BOB), ["Bob", 2, 1], "a vote newer than the copy counts for the player who cast it");
+  assert.deepEqual(await read(ANN), ["Ann", 1, 1]);
+  assert.deepEqual(await read(null), [undefined, 1, 0]);
+
   await ask(BOB, "a later one");
-  const second = await call(null, "GET", "/api/board");
-  assert.deepEqual([second.me, second.requests], [null, first.requests]);
-  assert.equal((await call(ANN, "GET", "/api/board")).requests.length, 2);
+  assert.equal((await call(BOB, "GET", "/api/board")).requests.length, 2, "a new request shows at once");
+});
+
+test("requests come a page at a time, in every order, and only those asked for", async () => {
+  const add = env.DB.sqlite.prepare(
+    "INSERT INTO requests (id, title, body, icon, versions, created, source_url) VALUES (?, ?, '', 1, ?, ?, 'https://example.com/')",
+  );
+  for (let id = 1; id <= 45; id++) add.run(id, `request ${id}`, id % 2 ? '["retail"]' : '["forever","era"]', id);
+  for (const player of [ANN, BOB]) await signIn(player);
+  const vote = env.DB.sqlite.prepare("INSERT INTO votes (request_id, user_id, created) VALUES (?, ?, ?)");
+  vote.run(3, ANN.id, 1);
+  vote.run(3, BOB.id, 1);
+  vote.run(5, ANN.id, seconds());
+  env.DB.sqlite.prepare("INSERT INTO claims VALUES (7, ?, ?)").run(BOB.id, seconds());
+  env.DB.sqlite.prepare("INSERT INTO claims VALUES (9, ?, ?)").run(BOB.id, seconds() - 15 * DAY);
+  await call(BOB, "POST", "/api/requests/2/builds", link);
+  const read = async (query) => {
+    const { status, requests, more } = await call(null, "GET", `/api/requests?${query}`);
+    return { status, more, ids: requests?.map(({ id }) => id) };
+  };
+  const down = (from, count, step = 1) => Array.from({ length: count }, (_, n) => from - n * step);
+
+  assert.deepEqual(await read("order=new"), { status: 200, more: true, ids: down(45, 20) });
+  assert.deepEqual(await read("order=new&page=2"), { status: 200, more: true, ids: down(25, 20) });
+  assert.deepEqual(await read("order=new&page=3"), { status: 200, more: false, ids: down(5, 5) });
+  assert.deepEqual((await read("order=top")).ids.slice(0, 3), [3, 5, 45]);
+  assert.deepEqual((await read("")).ids.slice(0, 2), [5, 45], "old votes don't make a request hot");
+  assert.deepEqual((await read("version=era&order=new")).ids, down(44, 20, 2));
+  assert.deepEqual((await read("progress=building")).ids, [7]);
+  assert.deepEqual((await read("progress=built")).ids, [2]);
+  const unclaimed = (await read("progress=unclaimed&size=100")).ids;
+  assert.deepEqual([unclaimed.length, unclaimed.includes(7), unclaimed.includes(2), unclaimed.includes(9)], [43, false, false, true]);
+  for (const query of ["order=constructor", "version=wod", "progress=x", "size=5000", "page=0", "page=1e3"])
+    assert.equal((await read(query)).status, 400, query);
+});
+
+test("a request opens on its newest comments, and the rest come before them", async () => {
+  const id = await ask();
+  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
+  const build = (await call(null, "GET", `/api/requests/${id}`)).builds[0].id;
+  const add = env.DB.sqlite.prepare("INSERT INTO comments (request_id, user_id, build_id, body, created) VALUES (?, ?, ?, ?, ?)");
+  for (let n = 1; n <= 120; n++) add.run(id, ANN.id, n === 2 || n === 3 ? build : null, `comment ${n}`, n === 2 ? 1 : seconds());
+  const said = ({ comments, earlier }) => [comments.length, comments[0]?.body, comments.at(-1)?.body, earlier];
+  const open = await call(ANN, "GET", `/api/requests/${id}`);
+  assert.deepEqual(said(open), [50, "comment 71", "comment 120", true]);
+  const before = (first) => call(ANN, "GET", `/api/requests/${id}/comments?before=${first}`);
+  const middle = await before(open.comments[0].id);
+  assert.deepEqual(said(middle), [50, "comment 21", "comment 70", true]);
+  assert.deepEqual(said(await before(middle.comments[0].id)), [20, "comment 1", "comment 20", false]);
+  assert.deepEqual(
+    said(await call(ANN, "GET", `/api/requests/${id}/comments?build=${build}`)),
+    [1, "comment 3", "comment 3", false],
+    "not one from before the last release",
+  );
+  assert.equal((await before("x")).status, 400);
+  await call(ANN, "DELETE", `/api/requests/${id}`);
+  assert.equal((await before(1)).status, 404);
 });
 
 test("a problem cannot be filed against another request's build", async () => {

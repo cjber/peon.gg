@@ -28,7 +28,7 @@ const requestRow = (page, title) => page.locator("#requests tr", { hasText: titl
 
 test("a visitor reads the board and a request, and is asked to sign in to vote", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#requests tr")).toHaveCount(4);
+  await expect(page.locator("#requests tr")).toHaveCount(20);
   await expect(page.locator("#requests tr").first()).toContainText("Mail subject from the item");
   await expect(page.locator("#village a")).toHaveText(["Mail subject from the itemBeing built", "Bob", "Example Mail"]);
   await page.locator("#requests tr").first().getByRole("button").click();
@@ -64,6 +64,30 @@ test("a player posts a request and keeps it after a reload", async ({ page, base
   await expect(page.locator("#request-body")).toHaveText("What happens now: I run out in the middle of a dungeon. What it should do: A warning at 200 arrows.");
   await expect(page.locator("#request-versions")).toHaveText(/^Wanted in\s+Forever,\s+Classic Era$/);
   await expect(page.locator("#vote")).toContainText("1");
+  await page.getByRole("button", { name: "Remove this request" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(requestRow(page, "Mail subject")).toBeVisible();
+  await expect(requestRow(page, "Low ammo warning")).toHaveCount(0);
+});
+
+test("a visitor reads more requests and earlier comments", async ({ page }) => {
+  await page.goto("/");
+  const more = page.getByRole("button", { name: "Show more requests" });
+  await more.click();
+  await expect(page.locator("#requests tr")).toHaveCount(29);
+  await expect(page.locator("#requests tr").nth(20).getByRole("link").first()).toBeFocused();
+  await expect(more).toBeHidden();
+  await page.getByText("New", { exact: true }).click();
+  await expect(page.locator("#requests tr")).toHaveCount(20);
+  await expect(more).toBeVisible();
+
+  await page.goto("/requests/3");
+  await expect(page.locator("#comments li")).toHaveCount(50);
+  await page.getByRole("button", { name: "Show earlier comments" }).click();
+  await expect(page.locator("#comments li")).toHaveCount(60);
+  await expect(page.locator("#comments .written").first()).toHaveText("Comment 1");
+  await expect(page.locator("#comments-title")).toBeFocused();
 });
 
 test("a visitor sees only the requests for their version of the game", async ({ page }) => {
@@ -80,6 +104,7 @@ test("a visitor finds the requests nobody is building", async ({ page }) => {
   await page.goto("/");
   await expect(requestRow(page, "Mail subject")).toContainText("1 build, 1 building");
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
+  await page.getByLabel("Game version").selectOption("Forever");
   const progress = page.getByLabel("Progress");
   await progress.selectOption("Unclaimed");
   await expect(page.locator("#requests tr")).toHaveCount(3);
@@ -110,7 +135,7 @@ test("a vote stays on the request when the order changes", async ({ page, baseUR
 
 test("rows are one height and controls on a line are another, at every width", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#requests tr")).toHaveCount(4);
+  await expect(page.locator("#requests tr")).toHaveCount(20);
   await page
     .locator("#requests .version")
     .first()
@@ -121,7 +146,7 @@ test("rows are one height and controls on a line are another, at every width", a
     const rows = (await boxes("#requests tr")).map(({ height }) => height);
     expect(Math.max(...rows) - Math.min(...rows), `row heights at ${width}`).toBeLessThanOrEqual(1);
     await expect(page.getByText("Unclaimed", { exact: true }).last(), `the progress at ${width}`).toBeVisible();
-    const title = await page.locator("#requests .ask").last().boundingBox();
+    const title = await requestRow(page, "Show which of my alts").locator(".ask").boundingBox();
     expect(title.width, `the title at ${width}`).toBeGreaterThan(150);
     expect((await boxes("#version, #progress, #order, #ask input, #ask button")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40]);
     const [version, progress] = await boxes("#version, #progress");
@@ -246,7 +271,7 @@ test("a player who deletes their account is told it is gone", async ({ page, bas
 test("the build page lists what nobody is building", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation").getByRole("link", { name: "Build an addon" }).click();
-  await expect(page.locator("#unclaimed li")).toHaveCount(3);
+  await expect(page.locator("#unclaimed li")).toHaveCount(8);
   await page.locator("#unclaimed").getByRole("link", { name: "Keep my action bars" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep my action bars when I change spec");
 });
