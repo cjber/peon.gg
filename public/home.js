@@ -190,7 +190,10 @@ function requestRow(request) {
 // "1 build, 1 building", on a button that shows the builds when there are any.
 function progressCell(request) {
   const status = progressOf(request);
-  if (opens(request)) return el("b", {}, el("button", { type: "button", class: "open-builds", "aria-expanded": "false", text: status }));
+  if (opens(request)) {
+    const named = el("span", { class: "visually-hidden", text: ` for ${request.title}` });
+    return el("b", {}, el("button", { type: "button", class: "open-builds", "aria-expanded": "false" }, status, named));
+  }
   return el("b", { class: status ? null : "unclaimed", text: status || "Unclaimed" });
 }
 
@@ -198,9 +201,11 @@ function opens({ builds, closed }) {
   return builds > 0 && !closed;
 }
 
-// A press anywhere on the row does the same as its button, except on the row's links and its vote.
+// A press anywhere on the row does the same as its button, except on the row's links and its vote, or at the end of
+// selecting its text.
 function toggleBuilds(event, request) {
   if (event.target.closest("a, .vote")) return;
+  if (!event.target.closest("button") && getSelection().type === "Range") return;
   const row = event.currentTarget;
   const button = row.querySelector(".open-builds");
   const open = button.getAttribute("aria-expanded") === "false";

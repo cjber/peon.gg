@@ -216,7 +216,7 @@ test("a visitor sees only the requests for their version of the game", async ({ 
 test("a visitor finds the requests nobody is building", async ({ page }) => {
   await page.goto("/");
   const row = requestRow(page, "Mail subject");
-  await expect(row.locator(".facts b")).toHaveText("1 build, 1 building");
+  await expect(row.getByRole("button", { name: "1 build, 1 building for Mail subject" })).toBeVisible();
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
   await page.getByLabel("Game version").selectOption("Forever");
   const progress = page.getByLabel("Progress");
@@ -267,6 +267,12 @@ test("a press on a request shows its builds, and its links still open", async ({
   await expect(build).toBeVisible();
   await button.press("Enter");
   await expect(builds).toHaveCount(0);
+  await button.click();
+  await row.locator(".facts").selectText();
+  await row.locator(".facts").dispatchEvent("click");
+  await expect(builds).toHaveCount(1);
+  await button.press("Enter");
+  await expect(builds).toHaveCount(0);
   await row.getByRole("button", { name: "Vote: Mail subject" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await requestRow(page, "Keep my action bars").locator(".facts").click();
@@ -304,8 +310,13 @@ test("a vote stays on the request when the order changes", async ({ page, baseUR
   await signIn(page, PLAYERS.ann, baseURL);
   await page.goto("/");
   const vote = requestRow(page, "Keep my action bars").getByRole("button");
+  // A press while the one before it is being saved does nothing.
+  const saved = page.waitForResponse((answer) => answer.url().endsWith("/vote"));
   await vote.click();
+  await saved;
+  const listed = page.waitForResponse((answer) => answer.url().includes("order=top"));
   await page.getByText("Top", { exact: true }).click();
+  await listed;
   await expect(vote).toContainText("1");
   await expect(vote).toHaveAttribute("aria-pressed", "true");
   await vote.click();
@@ -461,11 +472,12 @@ test("the build page lists what nobody is building", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation").getByRole("link", { name: "Build an addon" }).click();
   await expect(page.locator("#unclaimed li")).toHaveCount(8);
+  await page.setViewportSize({ width: 390, height: 844 });
   const cut = await page
     .locator("#unclaimed b")
     .first()
     .evaluate((title) => {
-      title.textContent = "Show which of my alts can still use a lockout this week";
+      title.textContent = "Show which of my alts can still use a lockout this week and tell me who is already saved x";
       return title.scrollHeight - title.clientHeight;
     });
   expect(cut, "a long title is whole").toBeLessThanOrEqual(1);

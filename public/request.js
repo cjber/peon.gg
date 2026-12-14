@@ -71,7 +71,7 @@ byId("more-builds").addEventListener("click", () => {
 await load().catch((failure) => showError(byId("page-error"), failure.message));
 // A link to the builds, or to one of them, arrives before they do.
 const linked = byId(location.hash.slice(1));
-if (linked?.hidden || linked === byId("builds")) showAllBuilds();
+if (linked?.closest("#builds")) showAllBuilds();
 if (linked) location.replace(location.hash);
 
 async function load() {
