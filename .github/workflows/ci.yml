@@ -81,7 +81,8 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks git --redact --no-banner .
 
-  # Puts main on https://peon.gg, and a pull request on a preview with its own database.
+  # Puts main on https://staging.peon-f4l.pages.dev and a pull request on its own preview, both with the preview
+  # database. release.yml puts a tag on https://peon.gg.
   # Forks and Dependabot get no secrets, so theirs is skipped.
   deploy:
     needs: [workflows, tests, browser, secrets]
@@ -89,9 +90,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
-      group: deploy-${{ github.event.pull_request.number || 'production' }}
+      group: deploy-${{ github.event.pull_request.number || 'staging' }}
     env:
-      BRANCH: ${{ github.head_ref || github.ref_name }}
+      BRANCH: ${{ github.head_ref || 'staging' }}
       COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

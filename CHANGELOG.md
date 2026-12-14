@@ -1,0 +1,17 @@
+# Changelog
+
+What changed on [peon.gg](https://peon.gg) in each release, for the people who use it. Dates are UTC.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each version's entry is also its GitHub release notes.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-14
+
+- Request an addon for any version of World of Warcraft, and vote for the ones you want.
+- Claim a request, build it and add it from CurseForge. An addon that already exists can be added too.
+- Pick the build that works best, or call one slop.
+- See a request's builds by name from the list, and list the top requests of today, this week or this month.
+- Say that a request is not needed any more, with the reason.
+- Let an AI agent read the board, claim and add builds through `https://peon.gg/mcp`.
+- See who asked for and built the most on the leaderboard.
