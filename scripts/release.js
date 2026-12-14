@@ -25,6 +25,7 @@ if (action === "notes") {
   if (git("rev-parse", "HEAD") !== git("rev-parse", "origin/main")) stop("Tag the merged commit: check out origin/main first.");
   const tag = `v${version()}`;
   notes(changelog(), version());
+  if (!/^## \[Unreleased\]\s+## \[/m.test(changelog())) stop("CHANGELOG.md has changes that are not in a version yet. Prepare the next one first.");
   git("tag", "-s", tag, "-m", `peon.gg ${tag}`);
   console.log(`Tagged ${tag}. Once CI has passed on main, run git push origin ${tag}`);
 } else if (["patch", "minor", "major"].includes(action)) {

@@ -32,7 +32,7 @@ Two things report a failure:
 Then:
 
 - See what the functions log: `npx wrangler pages deployment tail --project-name peon`.
-- Undo a release: run the last good tag's Release workflow again under Actions, or `gh run rerun <run>`. If GitHub is down, open the Pages project in the Cloudflare dashboard, Deployments, and choose Rollback on that version. Then revert the commit on `main`, or the next release brings the fault back. A database change stays, so the older version must still work with it.
+- Undo a release: run the Release workflow on the last good tag, under Actions, or `gh workflow run release.yml --ref <tag>`. If GitHub is down, open the Pages project in the Cloudflare dashboard, Deployments, and choose Rollback on that version. Then revert the commit on `main`, or the next release brings the fault back. A database change stays, so the older version must still work with it.
 - Only downloads or builds are failing: CurseForge is down or refuses the key. The site keeps showing the last counts it has.
 - Nobody can sign in: check the Discord application's redirect address, `https://peon.gg/api/login/callback`, and its secret.
 
