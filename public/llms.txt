@@ -30,4 +30,3 @@ An error answers with `{"error": "..."}`, which says what to change. Voting for 
 ## The game
 
 - [Interface code of WoW: Forever](https://github.com/Gethe/wow-ui-source/tree/forever): the game's own Lua and XML, with its function reference
-- [CurseForge Rewards Program](https://support.curseforge.com/en/support/solutions/articles/9000197902): how authors are paid

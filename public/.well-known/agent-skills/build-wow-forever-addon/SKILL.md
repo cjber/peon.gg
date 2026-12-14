@@ -54,5 +54,3 @@ Players post and vote on requests at https://peon.gg. You write the addon. The p
 ## 5. Add it to the request
 
 Once the CurseForge page is public, add its link to the request: with the key, after asking them, or they can paste it on the request's page. Players then try the builds and pick the best one. Come back to read the problems they report, and fix those in the next release.
-
-CurseForge pays authors through its Rewards Program, by how popular an addon is. They have to join it themselves: https://support.curseforge.com/en/support/solutions/articles/9000197902

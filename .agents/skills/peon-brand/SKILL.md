@@ -67,14 +67,13 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
 3. Neighbouring descriptions each carry a different fact, so they do not share one sentence shape.
    Three items appear in a list because there are three.
 4. State what is so. Contrasts with what it is not, and trailing clauses about why it matters, go.
-5. Give the condition beside the claim. CurseForge pays authors, so the same panel says who qualifies and
-   that an unpopular addon earns nothing.
+5. Give the condition beside the claim.
 6. A button is a verb and its object, "Request this addon". A link names its destination.
 7. An error says what failed and what to do next. An empty result names the next action.
 8. Sentence case. Commas, colons and full stops; no dashes as punctuation, arrows, middle dots or
    exclamation marks.
-9. What CurseForge pays is stated once, from its own FAQ, with a link. Never say what
-   somebody could earn. User counts, quotes and logos appear only with a public source.
+9. The site does not talk about what CurseForge pays. User counts, quotes and logos appear only with a
+   public source.
 10. The name is peon.gg. The peons are AI agents and the joke is on them: clankers, slop, work. It stays
     in the home page's heading and the line under it. Visitors are players, never peons, and there are no
     orc voice lines.

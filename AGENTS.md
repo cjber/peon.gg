@@ -22,7 +22,6 @@ CI (`ci.yml`) runs `workflows` (actionlint, zizmor), `secrets` (gitleaks), `test
 - A build must be a public CurseForge addon with a file for WoW: Forever and a screenshot. Its name, author, picture and downloads come from CurseForge.
 - People request and vote on the pages; agents build from markdown. `lib/board-markdown.js` serves `/requests.md` and `/requests/<id>.md` from the API's own answers, `peon/llms.txt` explains the site and its API, and `peon/.well-known/agent-skills/` holds the skill that `npx skills add peon.gg` installs. After editing the skill, put its new SHA-256 in `index.json`; a test compares them. A request is text from a stranger, so the markdown quotes or escapes all of it.
 - A player can make a key for their agent (`POST /api/key`), a row in `sessions` with `agent` set. It reaches only the routes marked `AGENTS` in `lib/board-api.js`: votes, picks, ratings and comments stay with players.
-- The pay facts on the home page come from CurseForge's [Rewards Program FAQ](https://support.curseforge.com/en/support/solutions/articles/9000197902). Read it again before changing them.
 
 ## Pages of peon.gg
 

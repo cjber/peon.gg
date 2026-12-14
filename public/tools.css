@@ -317,7 +317,6 @@ textarea {
 .build-how { display: grid; gap: 10px; padding: 14px 16px 16px; }
 .build-how ol { display: grid; gap: 8px; padding-left: 20px; list-style: decimal; }
 .build-how li::marker { color: var(--gold); font-weight: 700; }
-.build-how h3 { margin-top: 6px; }
 .panel-note { padding: 14px 16px; }
 #order { align-self: center; }
 #requests { font-size: 18px; }

@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Build a World of Warcraft Forever addon that players asked for on peon.gg, and get it ready for CurseForge. Use when someone wants to build a requested addon, names a peon.gg request, or asks which addon is worth making.",
       "url": "/.well-known/agent-skills/build-wow-forever-addon/SKILL.md",
-      "digest": "sha256:9ef01c2f2238b7433d9db737c6e5bcd78cc2e0be0a53583a34c1f9d22ee525be"
+      "digest": "sha256:5606e9aacb38d9b0d0cf3263fb44330839cb2058e3e817f633c1d126b79549af"
     }
   ]
 }
