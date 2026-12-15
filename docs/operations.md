@@ -43,11 +43,17 @@ D1 keeps every minute of the last 7 days (30 on the Workers Paid plan). To go ba
 1. `npx wrangler d1 time-travel info peon --timestamp <time>` shows the bookmark it would use.
 2. `npx wrangler d1 time-travel restore peon --timestamp <time>` replaces the whole database and prints the bookmark that undoes it. Everything posted since that time is lost, so prefer repairing single rows.
 
-For a copy that outlives those days, or the Cloudflare account: `npx wrangler d1 export peon --remote --output <file>`. The database cannot answer while it exports. The file holds Discord IDs, names and session hashes: keep it private, and never in this repository or its CI artifacts.
+For a copy that outlives those days, or the Cloudflare account, `backup.yml` exports the database every Monday at 04:41 UTC and keeps the copy for 90 days as the `peon-database` artifact of its run. The database cannot answer while it exports, for a second or two. The export holds Discord IDs, names and session hashes, so the job encrypts it to the SSH keys in `.github/backup-recipients` before uploading; an unencrypted export never goes in this repository or its artifacts. A failed run emails the owner, like any failed workflow. To restore one:
+
+1. Download the artifact from the run and unzip it.
+2. `age -d -i ~/.ssh/id_ed25519 -o peon.sql peon-<date>.sql.age`, with the private half of one of those keys.
+3. Load it into an empty database: `npx wrangler d1 create peon-restored`, then `npx wrangler d1 execute peon-restored --remote --file peon.sql`, and point `database_id` in `wrangler.jsonc` at it.
+
+When the owner's keys change, update `.github/backup-recipients` from https://github.com/cjber.keys, or the next copies are encrypted to keys nobody holds.
 
 ## Secrets
 
-`CLOUDFLARE_API_TOKEN`, which `deploy` uses, is an Actions secret of this repository. `.tally.yaml` says what it may do, and `tally.yml` opens an issue before it expires.
+`CLOUDFLARE_API_TOKEN`, which `deploy` uses, and `CLOUDFLARE_D1_TOKEN`, which `backup` uses, are Actions secrets of this repository. `.tally.yaml` says what it may do, and `tally.yml` opens an issue before it expires.
 
 The rest are encrypted variables on the Pages project, set only by the owner. To replace one, make the new value at its source, set it under the project's Settings, Variables and Secrets, and deploy again.
 
@@ -63,6 +69,10 @@ The rest are encrypted variables on the Pages project, set only by the owner. To
 `lib/finder.js` reads new threads on Blizzard's World of Warcraft forums (UI and Macro, and each version's forum) and StarCraft II forums (General and Editor Discussion), with a model on Workers AI (`@cf/openai/gpt-oss-120b`). A scheduled Worker (`workers/finder`, deployed by hand with `npx wrangler deploy -c workers/finder/wrangler.jsonc` when it changes) POSTs to `https://peon.gg/api/finder` every five minutes, and that route runs one small step to completion and returns what it did. An idea that no addon on CurseForge already answers goes straight on its game's board with a link to its thread, starts with no votes, and is announced in the private channel with links to both. To take one down, remove the request; the finder will not post the same idea again. Other games' players ask on sites with no open way to read them, such as Reddit, which needs an approved data access request first.
 
 It reads at most 100 threads a day: on the Workers Paid plan each thread costs roughly half a cent, so the cap is a cost ceiling. A thread that fails is tried again 12 hours later, three times in all. It sees the newest 30 threads of each forum every six hours and reads the newest first, so a busy forum is sampled, not covered. To turn it off, remove `ai` from `wrangler.jsonc` (the route then returns `nothing`) or remove the Worker's cron trigger. What it has seen: `SELECT forum, state, COUNT(*) FROM finder_threads GROUP BY forum, state`.
+
+## Traffic
+
+A rate limiting rule on the peon.gg zone (Security, WAF, Rate limiting rules) blocks an IP address for 10 seconds once it sends more than 50 requests to `/api/` in 10 seconds. That stops a script hammering the database without touching players: a page reads a handful of answers, most of them cached. Static files are served by Pages and are not counted. The free plan allows this one rule, with a 10 second window and block.
 
 ## Moderation
 

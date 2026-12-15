@@ -1,0 +1,5 @@
+# The owner's SSH keys from https://github.com/cjber.keys. backup.yml encrypts every database copy to them with age.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFSztzO+sk8AvNXD1w7wuvSVVdJq2GzYn+0IKgE33XQS cjber
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPatB/cb37CtUMvVbag2Dp3+rxNeBmeBnqZ4wfpD+tDn cjber
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBhwj5HonxMZN8IkRA8BMGe8yyX067KoaKyMBuTPF9Tj cjber
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAdQYmvdtIm344Gt21gNchlHOjXh9GZpuo0O+7f9uenj cjber
