@@ -27,7 +27,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: sudo apt-get install -y --no-install-recommends age
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends age
       - name: Export and encrypt
         env:
           CLOUDFLARE_ACCOUNT_ID: 7534012e1cadd09ca79a60ebc4131216
