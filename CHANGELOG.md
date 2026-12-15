@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-15
+
 - The site now also finds ideas on the Terraria and Stardew Valley forums and on Reddit, and reads back over recent threads when it starts on a forum.
 
 ## [0.4.3] - 2026-12-15
