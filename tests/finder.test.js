@@ -11,8 +11,38 @@ const WOW = "https://us.forums.blizzard.com/en/wow";
 const SC2 = "https://us.forums.blizzard.com/en/sc2";
 const TERRARIA = "https://forums.terraria.org/index.php";
 const SDV = "https://forums.stardewvalley.net";
+const ARCTIC = "https://arctic-shift.photon-reddit.com/api";
 const IDEA = { title: "Show who rolled need", details: "A list of rolls.", version: "era", icon: "Gold Bar", searches: ["loot roll", "rolls"] };
-const FORUMS = ["wow:35", "wow:347", "wow:171", "wow:254", "wow:335", "wow:172", "sc2:5", "sc2:12", "terraria:119", "terraria:41", "sdv:27", "sdv:22"];
+const REDDIT_FORUMS = [
+  "reddit:wowaddons",
+  "reddit:feedthebeast",
+  "reddit:fabricmc",
+  "reddit:MinecraftMod",
+  "reddit:BedrockAddons",
+  "reddit:thesims4mods",
+  "reddit:tModLoader",
+  "reddit:StardewValleyMods",
+  "reddit:HytaleModding",
+  "reddit:inZOImods",
+  "reddit:PalworldMods",
+  "reddit:KerbalAcademy",
+  "reddit:civ6",
+];
+const FORUMS = [
+  "wow:35",
+  "wow:347",
+  "wow:171",
+  "wow:254",
+  "wow:335",
+  "wow:172",
+  "sc2:5",
+  "sc2:12",
+  "terraria:119",
+  "terraria:41",
+  "sdv:27",
+  "sdv:22",
+  ...REDDIT_FORUMS,
+];
 const FEED_BY_KEY = new Map([
   ["terraria:119", "https://forums.terraria.org/index.php?forums/mods-tools.119/index.rss"],
   ["terraria:41", "https://forums.terraria.org/index.php?forums/game-suggestions.41/index.rss"],
@@ -25,6 +55,7 @@ const feedItem = ({ id, title, rawTitle, date = "Thu, 14 Jan 2027 10:00:00 +0000
   `<item><title>${rawTitle ?? title}</title><pubDate>${date}</pubDate><link>https://forums.example/threads/${id}/</link><guid isPermaLink="false">urn:xenforo:thread:${id}</guid></item>`;
 const feedXml = (...items) => `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>${items.join("")}</channel></rss>`;
 let env, answers, asked, alerts, topics, topicPages, posts, clock, forumStatus, reads, searches, feeds, threadPages;
+let redditPosts, redditComments, redditStatus, redditNull, agents;
 
 beforeEach(() => {
   asked = [];
@@ -36,6 +67,11 @@ beforeEach(() => {
   topicPages = null;
   feeds = new Map();
   threadPages = new Map();
+  redditPosts = [];
+  redditComments = [];
+  redditStatus = 200;
+  redditNull = false;
+  agents = [];
   topics = [
     { id: 11, title: "Who rolled need?", created_at: "2027-01-14T10:00:00Z" },
     { id: 12, title: "Nerf paladins", created_at: "2027-01-14T11:00:00Z" },
@@ -69,6 +105,17 @@ beforeEach(() => {
       });
     }
     reads.push(url);
+    agents.push(init?.headers?.["User-Agent"]);
+    if (url.startsWith(ARCTIC)) {
+      if (redditStatus !== 200) return new Response("", { status: redditStatus });
+      if (redditNull) return Response.json({ data: null, error: "Timeout. Maybe slow down a bit" });
+      if (url.startsWith(`${ARCTIC}/posts/search`)) return Response.json({ data: redditPosts });
+      if (url.startsWith(`${ARCTIC}/posts/ids`)) {
+        const id = new URL(url).searchParams.get("ids");
+        return Response.json({ data: redditPosts.filter((post) => post.id === id) });
+      }
+      if (url.startsWith(`${ARCTIC}/comments/search`)) return Response.json({ data: redditComments });
+    }
     if (forumStatus !== 200) return new Response("", { status: forumStatus });
     if (/\/c\/\d+\.json/.test(url)) {
       const page = new URL(url).searchParams.get("page") ?? "0";
@@ -100,7 +147,8 @@ const lookedAt = (...left) =>
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(Math.floor(clock / 1000), JSON.stringify(FORUMS.filter((id) => !left.includes(id))));
-const forumKey = (url) => FEEDS.get(url) ?? url.replace(/^.*\/en\/(\w+)\/c\/(\d+).*$/, "$1:$2");
+const forumKey = (url) =>
+  url.startsWith(ARCTIC) ? `reddit:${new URL(url).searchParams.get("subreddit")}` : (FEEDS.get(url) ?? url.replace(/^.*\/en\/(\w+)\/c\/(\d+).*$/, "$1:$2"));
 
 test("a wish no addon answers goes on its game's board, and one an addon answers does not", async () => {
   answers = [{ threads: [1, 2, 9] }, { reason: "", idea: IDEA }, { addons: [] }, { reason: "", idea: IDEA }, { addons: [1] }];
@@ -235,7 +283,7 @@ test("a forum with no newest reads back a page per request until its days have p
   assert.equal(forumRow("wow:35").newest, 102);
   assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
   assert.equal(reads[2], `${WOW}/c/35.json?order=created&page=2`);
-  assert.equal(asked[2][1].content, "1. Inside the year\n2. Too old");
+  assert.equal(asked[2][1].content, "1. Inside the year");
   assert.equal(forumRow("wow:35").backfill, null);
   assert.equal(forumRow("wow:35").newest, 102);
   // Caught up and looked at just now, so it waits its six hours.
@@ -246,6 +294,31 @@ test("a forum with no newest reads back a page per request until its days have p
   await step();
   assert.equal(reads[3], `${WOW}/c/35.json?order=created`);
   assert.equal(asked[3][1].content, "1. Fresh now");
+});
+
+test("an empty first Discourse page leaves the forum caught up", async () => {
+  env.DB.sqlite.prepare("DELETE FROM finder_forums WHERE id = 'wow:35'").run();
+  lookedAt("wow:35");
+  topics = [];
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  assert.equal(reads[0], `${WOW}/c/35.json?order=created&page=0`);
+  assert.equal(forumRow("wow:35").backfill, null);
+  assert.equal(forumRow("wow:35").newest, 1);
+  // Caught up and looked at just now, so it waits its six hours rather than being picked again.
+  assert.deepEqual(await step(), { did: "nothing" });
+});
+
+test("a back-fill page queues only threads inside its days", async () => {
+  lookedAt("wow:35");
+  topics = [
+    { id: 8, title: "Inside the year", created_at: "2026-06-01T10:00:00Z" },
+    { id: 7, title: "Too old", created_at: "2025-01-01T10:00:00Z" },
+  ];
+  answers = [{ threads: [1, 2] }];
+  await step();
+  assert.equal(asked[0][1].content, "1. Inside the year");
+  assert.equal(thread("wow:8").title, "Inside the year");
+  assert.equal(thread("wow:7"), undefined);
 });
 
 test("a back-fill page queues its picked threads", async () => {
@@ -274,7 +347,7 @@ test("the year-long forums read further back than the 14 day ones", async () => 
   answers = [{ threads: [] }];
   await step();
   assert.equal(reads[0], `${SC2}/c/5.json?order=created&page=0`);
-  assert.equal(asked.length, 1);
+  assert.equal(asked.length, 0);
   assert.equal(forumRow("sc2:5").backfill, null);
   assert.equal(forumRow("sc2:5").newest, 5);
 
@@ -284,7 +357,7 @@ test("the year-long forums read further back than the 14 day ones", async () => 
   answers = [{ threads: [] }];
   await step();
   assert.equal(reads[1], `${WOW}/c/35.json?order=created&page=0`);
-  assert.equal(asked.length, 2);
+  assert.equal(asked.length, 1);
   assert.equal(forumRow("wow:35").backfill, 1);
   assert.equal(forumRow("wow:35").newest, 5);
 });
@@ -389,6 +462,33 @@ test("a Stardew Valley feed reads CDATA titles and falls back to its Misc icon",
   assert.deepEqual(requests(), [{ game: 669, title: IDEA.title, body: IDEA.details, icon: 6420, versions: "[]", source_url: pageUrl, user_id: null }]);
 });
 
+test("a XenForo post drops quotes, scripts and styles", async () => {
+  lookedAt("terraria:119");
+  const feedUrl = FEED_BY_KEY.get("terraria:119");
+  feeds.set(feedUrl, feedXml(feedItem({ id: 62571, title: "Clean up my bags" })));
+  const pageUrl = `${TERRARIA}?threads/62571/`;
+  threadPages.set(
+    pageUrl,
+    `<html><body>
+      <div class="bbWrapper">I want a bag search.<script>alert("script")</script><style>.x{color:red}</style>
+        <blockquote class="bbCodeBlock bbCodeBlock--expandable bbCodeBlock--quote js-expandWatch">
+          <div class="bbCodeBlock-title"><a href="/goto/post?id=1" class="bbCodeBlock-sourceJump">Player said:</a></div>
+          <div class="bbCodeBlock-content"><div class="bbCodeBlock-expandContent js-expandContent">Old quoted words</div></div>
+        </blockquote>
+        Please make it.
+      </div>
+      <div class="bbWrapper"><aside class="quote">Discourse aside</aside>Reply text</div>
+    </body></html>`,
+  );
+  answers = [{ threads: [1] }, { reason: "", idea: null }];
+  await step();
+  assert.deepEqual(await step(), { did: "thread", id: "terraria:62571", posted: false });
+  const prompt = asked[1][1].content;
+  assert.match(prompt, /First post: I want a bag search\. Please make it\./);
+  assert.doesNotMatch(prompt, /alert|color:red|Old quoted words|Discourse aside/);
+  assert.match(prompt, /Reply: Reply text/);
+});
+
 test("a XenForo feed reads only threads newer than newest and has no back-fill", async () => {
   lookedAt("terraria:41");
   const feedUrl = FEED_BY_KEY.get("terraria:41");
@@ -410,6 +510,130 @@ test("a XenForo feed that cannot be read fails with its address and status", asy
   assert.deepEqual(await step(), { did: "error" });
   assert.ok(alerts[0].includes(FEED_BY_KEY.get("sdv:22")));
   assert.match(alerts[0], /500/);
+});
+
+test("a Reddit subreddit skips adult, removed and deleted posts, then reads a post and its replies", async () => {
+  env.DB.sqlite.prepare("DELETE FROM finder_forums WHERE id = 'reddit:wowaddons'").run();
+  lookedAt("reddit:wowaddons");
+  const second = Math.floor(clock / 1000);
+  const created = second - 600;
+  redditPosts = [
+    { id: "adult1", title: "Adult post", selftext: "x", created_utc: second - 60, over_18: true },
+    { id: "removed1", title: "Removed post", selftext: "[removed]", created_utc: second - 120, over_18: false },
+    { id: "deleted1", title: "Deleted post", selftext: "[deleted]", created_utc: second - 180, over_18: false },
+    { id: "wish1", title: "A bag searcher", selftext: "I want to search my bags.", created_utc: created, over_18: false },
+  ];
+  redditComments = [{ body: "An addon already does that." }, { body: "Try the built in search." }];
+  answers = [{ threads: [1] }, { reason: "", idea: IDEA }, { addons: [] }];
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
+  assert.equal(reads[0], `${ARCTIC}/posts/search?subreddit=wowaddons&after=${second - 2 * 86_400}&limit=100&fields=id,title,selftext,created_utc,over_18`);
+  assert.equal(agents[0], "peon.gg finder");
+  assert.equal(asked[0][1].content, "1. A bag searcher");
+  assert.match(asked[0][0].content, /World of Warcraft/);
+  assert.deepEqual(
+    { ...thread("reddit:wish1") },
+    { id: "reddit:wish1", forum: "reddit:wowaddons", state: "new", tries: 0, tried: 0, created, title: "A bag searcher" },
+  );
+  assert.equal(forumRow("reddit:wowaddons").newest, second - 60);
+  assert.equal(forumRow("reddit:wowaddons").backfill, null);
+
+  assert.deepEqual(await step(), { did: "thread", id: "reddit:wish1", posted: true });
+  assert.equal(reads[1], `${ARCTIC}/posts/ids?ids=wish1&fields=title,selftext`);
+  assert.equal(reads[2], `${ARCTIC}/comments/search?link_id=wish1&after=${created - 1}&limit=8&fields=body`);
+  assert.match(asked[1][1].content, /Forum: r\/wowaddons/);
+  assert.match(asked[1][1].content, /Title: A bag searcher/);
+  assert.match(asked[1][1].content, /First post: A bag searcher\n\nI want to search my bags\./);
+  assert.match(asked[1][1].content, /Reply: An addon already does that\.\n\nReply: Try the built in search\./);
+  assert.match(asked[1][0].content, /- era: Classic Era/);
+  assert.deepEqual(requests(), [
+    {
+      game: 1,
+      title: IDEA.title,
+      body: IDEA.details,
+      icon: 133217,
+      versions: '["era"]',
+      source_url: "https://www.reddit.com/comments/wish1/",
+      user_id: null,
+    },
+  ]);
+});
+
+test("a Reddit forum scans again six hours later with its newest time and has no back-fill", async () => {
+  const second = Math.floor(clock / 1000);
+  env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, ?, NULL)").run(second - 1000);
+  lookedAt("reddit:civ6");
+  redditPosts = [
+    { id: "seen", title: "Seen before", selftext: "old", created_utc: second - 1000, over_18: false },
+    { id: "new1", title: "A fresh wish", selftext: "new", created_utc: second - 500, over_18: false },
+  ];
+  answers = [{ threads: [1] }];
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:civ6", posted: false });
+  assert.equal(reads[0], `${ARCTIC}/posts/search?subreddit=civ6&after=${second - 1000}&limit=100&fields=id,title,selftext,created_utc,over_18`);
+  assert.equal(asked[0][1].content, "1. A fresh wish");
+  assert.equal(thread("reddit:seen"), undefined);
+  assert.equal(thread("reddit:new1").title, "A fresh wish");
+  assert.equal(forumRow("reddit:civ6").newest, second - 500);
+  assert.equal(forumRow("reddit:civ6").backfill, null);
+
+  env.DB.sqlite.prepare("DELETE FROM finder_threads WHERE id = 'reddit:new1'").run();
+  assert.deepEqual(await step(), { did: "nothing" });
+  clock += 7 * 3_600_000;
+  lookedAt("reddit:civ6");
+  redditPosts = [{ id: "new2", title: "Another wish", selftext: "new", created_utc: second + 3_600, over_18: false }];
+  answers = [{ threads: [1] }];
+  await step();
+  assert.equal(reads[1], `${ARCTIC}/posts/search?subreddit=civ6&after=${second - 500}&limit=100&fields=id,title,selftext,created_utc,over_18`);
+  assert.equal(thread("reddit:new2").title, "Another wish");
+});
+
+test("a Minecraft Reddit post is read with its Java versions and facts", async () => {
+  env.DB.sqlite.prepare("DELETE FROM finder_forums WHERE id = 'reddit:feedthebeast'").run();
+  lookedAt("reddit:feedthebeast");
+  const second = Math.floor(clock / 1000);
+  redditPosts = [{ id: "mc1", title: "Search every chest", selftext: "Find one item across all my chests.", created_utc: second - 500, over_18: false }];
+  answers = [
+    { threads: [1] },
+    { reason: "", idea: { ...IDEA, version: "minecraft-1-21", icon: "No Such Icon", searches: ["quality of life", "chests"] } },
+    { addons: [] },
+  ];
+  await step();
+  assert.deepEqual(await step(), { did: "thread", id: "reddit:mc1", posted: true });
+  assert.match(asked[1][0].content, /Minecraft/);
+  assert.match(asked[1][0].content, /Mojang/);
+  assert.match(asked[1][0].content, /- minecraft-1-21: Java Edition 1\.21/);
+  assert.match(asked[1][0].content, /"Show where I died on the map", "Search every chest for one item"/);
+  assert.equal(searches[0].get("gameId"), "432");
+  assert.equal(searches[0].get("gameVersionTypeId"), "77784");
+  assert.deepEqual(requests(), [
+    {
+      game: 432,
+      title: IDEA.title,
+      body: IDEA.details,
+      icon: 425,
+      versions: '["minecraft-1-21"]',
+      source_url: "https://www.reddit.com/comments/mc1/",
+      user_id: null,
+    },
+  ]);
+});
+
+test("a Reddit listing that returns no data or is rate limited fails", async () => {
+  for (const failure of ["null", 422, 429]) {
+    redditNull = false;
+    redditStatus = 200;
+    alerts = [];
+    reads = [];
+    env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, 0, NULL)").run();
+    lookedAt("reddit:civ6");
+    if (failure === "null") redditNull = true;
+    else redditStatus = failure;
+    assert.deepEqual(await step(), { did: "error" });
+    assert.equal(reads.length, 1);
+    assert.match(alerts[0], /arctic-shift\.photon-reddit\.com\/api\/posts\/search/);
+    assert.ok(alerts[0].includes("subreddit=civ6"));
+    if (failure === "null") assert.match(alerts[0], /Timeout/);
+    else assert.match(alerts[0], new RegExp(String(failure)));
+  }
 });
 
 test("a thread that fails is tried three times, and one that is gone is not", async () => {
