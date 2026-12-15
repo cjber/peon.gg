@@ -589,7 +589,7 @@ test("a page arrives with the answers it draws first", async ({ page }) => {
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/")) asked.push(request.url());
   });
-  for (const path of ["/requests/1", "/build/", "/leaderboard/", "/account/"]) {
+  for (const path of ["/wow", "/minecraft", "/requests/1", "/build/", "/leaderboard/", "/account/"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await expect.soft(page.locator(".bones"), `${path} drew without waiting`).toHaveCount(0);
