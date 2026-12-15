@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { arctic, d1Query, databaseId, listNew, postPosts, redditText, scanForum } from "../scripts/reddit.js";
+import { arctic, d1Query, databaseId, listNew, postPosts, redditText, runReddit, scanForum } from "../scripts/reddit.js";
 import { D1 } from "./d1.js";
 
 const ARCTIC = "https://arctic-shift.photon-reddit.com/api";
@@ -173,7 +173,7 @@ test("a forum's recent posts, text and comments are staged in D1 with bound para
   };
   const fetch = async (url, init) => (url === D1_URL ? d1Fetch(db, d1)(url, init) : archive(url, init));
   const result = await scanForum(forum, "reddit:civ6", scanOptions(fetch, now));
-  assert.deepEqual(result, { staged: 1 });
+  assert.deepEqual(result, { staged: 1, listed: true });
   assert.equal(requests[0], `${ARCTIC}/posts/search?subreddit=civ6&after=${second - 2 * 86_400}&limit=100&fields=id,title,selftext,created_utc,over_18`);
   assert.deepEqual(requests, [
     `${ARCTIC}/posts/search?subreddit=civ6&after=${second - 2 * 86_400}&limit=100&fields=id,title,selftext,created_utc,over_18`,
@@ -201,12 +201,13 @@ test("a forum's recent posts, text and comments are staged in D1 with bound para
   assert.deepEqual(rows, [{ id: "reddit:wish1", scanned: 0 }]);
 });
 
-test("a partial failure keeps staged posts and is retried on the next run", async () => {
+test("a failing post is skipped and the others staged", async () => {
   const now = 1_800_000_000_000;
   const second = now / 1000;
   const db = new D1();
   let secondDown = true;
   const requested = [];
+  const errors = [];
   const archive = async (url) => {
     requested.push(url);
     if (url.startsWith(`${ARCTIC}/posts/search`)) {
@@ -220,15 +221,16 @@ test("a partial failure keeps staged posts and is retried on the next run", asyn
     if (url.startsWith(`${ARCTIC}/posts/ids?ids=first1`)) return Response.json({ data: [{ title: "First wish", selftext: "first" }] });
     if (url.startsWith(`${ARCTIC}/comments/search?link_id=first1`)) return Response.json({ data: [] });
     if (url.startsWith(`${ARCTIC}/posts/ids?ids=second2`)) {
-      if (secondDown) return new Response("", { status: 500 });
+      if (secondDown) return new Response("", { status: 422 });
       return Response.json({ data: [{ title: "Second wish", selftext: "second" }] });
     }
     if (url.startsWith(`${ARCTIC}/comments/search?link_id=second2`)) return Response.json({ data: [] });
     throw new Error(`unexpected request to ${url}`);
   };
   const fetch = async (url, init) => (url === D1_URL ? d1Fetch(db)(url, init) : archive(url, init));
+  const options = { ...scanOptions(fetch, now), error: (message) => errors.push(message) };
 
-  await assert.rejects(scanForum(forum, "reddit:civ6", scanOptions(fetch, now)), /answered 500/);
+  assert.deepEqual(await scanForum(forum, "reddit:civ6", options), { staged: 1, listed: true });
   assert.deepEqual(
     db.sqlite
       .prepare("SELECT id, scanned FROM finder_reddit")
@@ -236,9 +238,11 @@ test("a partial failure keeps staged posts and is retried on the next run", asyn
       .map((row) => ({ ...row })),
     [{ id: "reddit:first1", scanned: 0 }],
   );
+  assert.equal(requested.filter((url) => url.includes("ids=second2")).length, 3);
+  assert.ok(errors.some((message) => message.includes("reddit:second2") && message.includes("422")));
 
   secondDown = false;
-  assert.deepEqual(await scanForum(forum, "reddit:civ6", scanOptions(fetch, now)), { staged: 1 });
+  assert.deepEqual(await scanForum(forum, "reddit:civ6", options), { staged: 1, listed: true });
   assert.deepEqual(
     db.sqlite
       .prepare("SELECT id, scanned FROM finder_reddit ORDER BY id")
@@ -250,7 +254,56 @@ test("a partial failure keeps staged posts and is retried on the next run", asyn
     ],
   );
   assert.equal(requested.filter((url) => url.includes("ids=first1")).length, 1);
-  assert.equal(requested.filter((url) => url.includes("ids=second2")).length, 2);
+  assert.equal(requested.filter((url) => url.includes("ids=second2")).length, 4);
+});
+
+test("all forum listings failing exits nonzero", async () => {
+  const now = 1_800_000_000_000;
+  const db = new D1();
+  const errors = [];
+  const fetch = async (url, init) => {
+    if (url === D1_URL) return d1Fetch(db)(url, init);
+    if (url.startsWith(`${ARCTIC}/posts/search`)) return new Response("", { status: 422 });
+    throw new Error(`unexpected request to ${url}`);
+  };
+  const forums = [
+    ["reddit:civ6", forum],
+    ["reddit:stardew", { ...forum, subreddit: "StardewValley", name: "r/StardewValley" }],
+  ];
+  const code = await runReddit(forums, {
+    ...scanOptions(fetch, now),
+    log: () => {},
+    error: (message) => errors.push(message),
+  });
+  assert.equal(code, 1);
+  assert.equal(errors.length, 2);
+  assert.ok(errors.every((message) => message.includes("listing failed") && message.includes("422")));
+});
+
+test("some forum listings failing exits zero", async () => {
+  const now = 1_800_000_000_000;
+  const db = new D1();
+  const errors = [];
+  const logs = [];
+  const fetch = async (url, init) => {
+    if (url === D1_URL) return d1Fetch(db)(url, init);
+    if (url.startsWith(`${ARCTIC}/posts/search?subreddit=civ6`)) return new Response("", { status: 422 });
+    if (url.startsWith(`${ARCTIC}/posts/search?subreddit=StardewValley`)) return Response.json({ data: [] });
+    throw new Error(`unexpected request to ${url}`);
+  };
+  const forums = [
+    ["reddit:civ6", forum],
+    ["reddit:stardew", { ...forum, subreddit: "StardewValley", name: "r/StardewValley" }],
+  ];
+  const code = await runReddit(forums, {
+    ...scanOptions(fetch, now),
+    log: (message) => logs.push(message),
+    error: (message) => errors.push(message),
+  });
+  assert.equal(code, 0);
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].includes("reddit:civ6") && errors[0].includes("listing failed"));
+  assert.ok(logs.includes("reddit:stardew: 0 new thread(s) staged"));
 });
 
 test("re-listing an already scanned post does not reset it or fetch it again", async () => {
@@ -277,7 +330,7 @@ test("re-listing an already scanned post does not reset it or fetch it again", a
     throw new Error(`unexpected request to ${url}`);
   };
   const fetch = async (url, init) => (url === D1_URL ? d1Fetch(db, d1)(url, init) : archive(url, init));
-  assert.deepEqual(await scanForum(forum, "reddit:civ6", scanOptions(fetch, now)), { staged: 1 });
+  assert.deepEqual(await scanForum(forum, "reddit:civ6", scanOptions(fetch, now)), { staged: 1, listed: true });
   assert.ok(!requested.some((url) => url.includes("ids=seen")));
   assert.deepEqual(
     d1.filter(({ sql }) => sql.startsWith("INSERT")).flatMap(({ params }) => params.filter((_, index) => index === 0)),
