@@ -55,8 +55,9 @@ Each line is what to do, then the generated default it replaces.
 6. Set labels in sentence case. Replaces spaced capitals and a short label above a heading.
 7. Show the game's own icon for anything the game gives one. Replaces icon sets and emoji.
 8. Number only what happens in order.
-9. Keep still. State changes are immediate. The village alone moves by itself, and stands still
-   for a player who asked for less motion.
+9. Keep still. State changes are immediate, except that a dialog or a dropdown list fades in over
+   about 140 ms as it opens. The village alone moves by itself. Both stand still for a player who
+   asked for less motion.
 10. Use native inputs, with a visible label and the browser's own behaviour.
 11. Leave out parchment, scrolls, wax seals, bevels and blackletter: an old-map version of this site
     was built and rejected as too far.

@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Each game has its own address to share, such as peon.gg/wow or peon.gg/minecraft. The home page shows every game, with the most asked for first.
 - While a list loads, plain grey rows hold its place, so a slow answer no longer leaves the page blank.
 - A request, the builder's page, the leaderboard and your account arrive with their lists already in them, so they no longer flash empty for a moment.
+- Dialogs and dropdown lists fade in as they open, and the dropdowns use the site's colours in Chrome and Edge. Both stay still if your system asks for less motion.
 
 ## [0.2.0] - 2026-12-15
 
