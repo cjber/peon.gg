@@ -36,7 +36,7 @@ beforeEach(() => {
         asked.push(messages);
         const answer = answers.shift();
         if (answer instanceof Error) throw answer;
-        return { choices: [{ message: { content: JSON.stringify(answer) } }] };
+        return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] };
       },
     },
   };
@@ -66,7 +66,7 @@ afterEach(() => {
   delete globalThis.caches;
 });
 
-const step = () => findIdeas({ env, url: new URL("https://peon.gg/api/board") });
+const step = () => findIdeas({ env, url: new URL("https://peon.gg/api/finder") });
 const thread = (id) => env.DB.sqlite.prepare("SELECT * FROM finder_threads WHERE id = ?").get(id);
 const requests = () =>
   env.DB.sqlite
@@ -81,12 +81,12 @@ const lookedAt = (...left) =>
 
 test("a wish no addon answers goes on its game's board, and one an addon answers does not", async () => {
   answers = [{ threads: [1, 2, 9] }, { reason: "", idea: IDEA }, { addons: [] }, { reason: "", idea: IDEA }, { addons: [1] }];
-  await step();
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
   assert.equal(reads[0], `${WOW}/c/35.json?order=created`);
   assert.equal(asked[0][1].content, "1. Who rolled need?\n2. Nerf paladins");
   assert.match(asked[0][0].content, /World of Warcraft/);
   // The newest first.
-  assert.equal(await step(), true);
+  assert.deepEqual(await step(), { did: "thread", id: "wow:12", posted: true });
   assert.equal(reads[1], `${WOW}/t/12.json`);
   assert.match(asked[1][1].content, /First post: I can't see & want to\n\nReply: Same\n\n# Requests already on the board\n\nNone yet\.$/);
   assert.match(asked[1][1].content, /Forum: UI and Macro, for every version/);
@@ -104,7 +104,7 @@ test("a wish no addon answers goes on its game's board, and one an addon answers
   assert.equal(alerts.length, 1);
   assert.match(alerts[0], /World of Warcraft board: Show who rolled need[\s\S]*\/requests\/1>[\s\S]*\/t\/12>/);
 
-  assert.equal(await step(), false);
+  assert.deepEqual(await step(), { did: "thread", id: "wow:11", posted: false });
   assert.match(asked[3][1].content, /# Requests already on the board\n\n- Show who rolled need$/);
   assert.equal(thread("wow:11").state, "nothing");
   assert.equal(requests().length, 1);
@@ -204,19 +204,57 @@ test("a thread that fails is tried three times, and one that is gone is not", as
   assert.equal(thread("wow:11").state, "nothing");
 });
 
-test("twenty threads a day are read at most", async () => {
+test("a hundred threads a day are read at most", async () => {
   const add = env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES (?, 'wow:35', 'x')");
-  for (let n = 100; n < 130; n++) add.run(`wow:${n}`);
+  for (let n = 100; n < 230; n++) add.run(`wow:${n}`);
   lookedAt();
-  for (let n = 0; n < 25; n++) {
+  for (let n = 0; n < 105; n++) {
     answers.push({ reason: "", idea: null });
     await step();
   }
-  assert.equal(reads.length, 20);
+  assert.equal(reads.length, 100);
+});
+
+test("a model answer cut off by the length limit reports its finish reason and the start of the content", async () => {
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  const content = "x".repeat(250);
+  env.AI.run = async () => ({ choices: [{ finish_reason: "length", message: { content } }] });
+  assert.deepEqual(await step(), { did: "error" });
+  assert.equal(alerts.length, 1);
+  assert.ok(alerts[0].includes("finish\\_reason length"));
+  assert.ok(alerts[0].includes("x".repeat(200)));
+  assert.ok(!alerts[0].includes("x".repeat(201)));
+});
+
+test("a model answer that is not JSON reports its finish reason and content", async () => {
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  const content = "I think it is a loot roll tracker";
+  env.AI.run = async () => ({ choices: [{ finish_reason: "stop", message: { content } }] });
+  assert.deepEqual(await step(), { did: "error" });
+  assert.equal(alerts.length, 1);
+  assert.ok(alerts[0].includes("finish\\_reason stop"));
+  assert.ok(alerts[0].includes(content));
+});
+
+test("an empty model answer reports its finish reason", async () => {
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  env.AI.run = async () => ({ choices: [{ finish_reason: "stop", message: { content: "" } }] });
+  assert.deepEqual(await step(), { did: "error" });
+  assert.equal(alerts.length, 1);
+  assert.ok(alerts[0].includes("finish\\_reason stop"));
+});
+
+test("a forum that cannot be read fails with its address and status", async () => {
+  lookedAt("wow:35");
+  forumStatus = 404;
+  assert.deepEqual(await step(), { did: "error" });
+  assert.equal(alerts.length, 1);
+  assert.ok(alerts[0].includes(`${WOW}/c/35.json?order=created`));
+  assert.match(alerts[0], /404/);
 });
 
 test("without the model nothing is looked for", async () => {
   delete env.AI;
-  await step();
+  assert.deepEqual(await step(), { did: "nothing" });
   assert.deepEqual(reads, []);
 });
