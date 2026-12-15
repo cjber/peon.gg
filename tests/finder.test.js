@@ -681,6 +681,19 @@ test("a queued thread is read before a back-fill page", async () => {
   assert.equal(reads[1], `${WOW}/c/35.json?order=created&page=1`);
 });
 
+test("a back-filling forum's scheduled scan reads its newest page and keeps its back-fill cursor", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("UPDATE finder_forums SET newest = 102, backfill = 1, checked = 0 WHERE id = 'wow:35'").run();
+  topics = [{ id: 103, title: "Fresh while back-filling", created_at: "2027-01-15T07:00:00Z" }];
+  answers = [{ threads: [1] }];
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  assert.equal(reads[0], `${WOW}/c/35.json?order=created`);
+  assert.equal(asked[0][1].content, "1. Fresh while back-filling");
+  assert.equal(thread("wow:103").title, "Fresh while back-filling");
+  assert.equal(forumRow("wow:35").newest, 103);
+  assert.equal(forumRow("wow:35").backfill, 1);
+});
+
 test("a failing back-fill page ends the back-fill and reports once", async () => {
   lookedAt();
   env.DB.sqlite.prepare("UPDATE finder_forums SET newest = 102, backfill = 1 WHERE id = 'wow:35'").run();
@@ -711,9 +724,11 @@ test("a hundred threads a day are read at most", async () => {
 
 test("a model answer cut off by the length limit reports its finish reason and the start of the content", async () => {
   env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  lookedAt();
   const content = "x".repeat(250);
   env.AI.run = async () => ({ choices: [{ finish_reason: "length", message: { content } }] });
   assert.deepEqual(await step(), { did: "error" });
+  assert.equal(reads[0], `${WOW}/t/1.json`);
   assert.equal(alerts.length, 1);
   assert.ok(alerts[0].includes("finish\\_reason length"));
   assert.ok(alerts[0].includes("x".repeat(200)));
@@ -722,9 +737,11 @@ test("a model answer cut off by the length limit reports its finish reason and t
 
 test("a model answer that is not JSON reports its finish reason and content", async () => {
   env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  lookedAt();
   const content = "I think it is a loot roll tracker";
   env.AI.run = async () => ({ choices: [{ finish_reason: "stop", message: { content } }] });
   assert.deepEqual(await step(), { did: "error" });
+  assert.equal(reads[0], `${WOW}/t/1.json`);
   assert.equal(alerts.length, 1);
   assert.ok(alerts[0].includes("finish\\_reason stop"));
   assert.ok(alerts[0].includes(content));
@@ -732,8 +749,10 @@ test("a model answer that is not JSON reports its finish reason and content", as
 
 test("an empty model answer reports its finish reason", async () => {
   env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  lookedAt();
   env.AI.run = async () => ({ choices: [{ finish_reason: "stop", message: { content: "" } }] });
   assert.deepEqual(await step(), { did: "error" });
+  assert.equal(reads[0], `${WOW}/t/1.json`);
   assert.equal(alerts.length, 1);
   assert.ok(alerts[0].includes("finish\\_reason stop"));
 });
