@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- On phones, the space beside the peon.gg name in the header no longer opens the home page.
+
 ## [0.4.0] - 2026-12-15
 
 - Ideas found on the World of Warcraft forums now go straight on the board for players to vote on, and the StarCraft II forums are read too.

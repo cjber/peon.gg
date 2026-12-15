@@ -1,0 +1,74 @@
+name: UI
+
+# Compares every page of a pull request with the same page on its base branch, pixel for pixel, and fails on any
+# change or layout fault (scripts/ui). A pull request that changes the look on purpose carries the ui-change label:
+# the job still runs and uploads the report, and passes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            base/package-lock.json
+            head/package-lock.json
+      - run: npm ci
+        working-directory: head
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: head
+      # The base branch's pages, captured on this machine, are the baselines. A base without scripts/ui has none, and
+      # the head's run then only records its own. The base installs its own Chromium, since its lockfile may pin another
+      # Playwright.
+      - name: Capture the base branch
+        working-directory: base
+        run: |
+          if [ -x scripts/ui ]; then
+            npm ci
+            npx playwright install --only-shell chromium
+            scripts/ui
+            mkdir -p ../head/.bugpatrol/runs
+            cp -R .bugpatrol/runs/baselines ../head/.bugpatrol/runs/
+            cp .bugpatrol/baselines.manifest.json ../head/.bugpatrol/
+          fi
+      - name: Compare the pull request
+        working-directory: head
+        env:
+          INTENDED: ${{ contains(github.event.pull_request.labels.*.name, 'ui-change') }}
+        run: |
+          status=0
+          scripts/ui || status=$?
+          if [ "$status" = 1 ] && [ "$INTENDED" = true ]; then
+            echo "::notice::The pages changed, and the ui-change label says that is intended. The report is in the ui-report artifact."
+            exit 0
+          fi
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ui-report
+          path: head/.bugpatrol/runs/gate
+          retention-days: 7

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Captures the main pages in Chromium, wide and narrow, and compares each with its baseline in .bugpatrol/runs.
+# The first run on a machine records the baselines and passes. Exit 1 is a changed page or a layout fault.
+set -e
+cd "$(dirname "$0")/.."
+exec npx --no-install bugpatrol run --no-models --screens /,/wow,/minecraft,/requests/1,/build/,/leaderboard/,/account/ "$@"
