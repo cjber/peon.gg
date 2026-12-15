@@ -3,9 +3,9 @@
 // the same address with .md or when it asks for that type.
 
 import { report } from "../../lib/alerts.js";
-import { withAnswers } from "../../lib/first-answers.js";
 import { Refusal, visibleRequest } from "../../lib/board.js";
 import { requestMarkdown, wantsMarkdown } from "../../lib/board-markdown.js";
+import { withAnswers } from "../../lib/first-answers.js";
 import { aWord, GAMES } from "../../public/lib/games.js";
 import { VERSIONS } from "../../public/lib/versions.js";
 
