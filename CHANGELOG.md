@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Reddit scans and thread reads that hit the Arctic Shift rate limit wait for a reset within a minute and try once more.
+
 ## [0.4.6] - 2026-12-15
 
 - The site checks game forums and subreddits for new ideas on time, reads queued threads next, and reads back over older threads in the gaps.

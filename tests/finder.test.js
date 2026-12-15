@@ -7,6 +7,7 @@ import { D1 } from "./d1.js";
 
 const realFetch = globalThis.fetch;
 const realNow = Date.now;
+const realSetTimeout = globalThis.setTimeout;
 const WOW = "https://us.forums.blizzard.com/en/wow";
 const SC2 = "https://us.forums.blizzard.com/en/sc2";
 const TERRARIA = "https://forums.terraria.org/index.php";
@@ -54,22 +55,25 @@ const EMPTY_FEED = '<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><ch
 const feedItem = ({ id, title, rawTitle, date = "Thu, 14 Jan 2027 10:00:00 +0000" }) =>
   `<item><title>${rawTitle ?? title}</title><pubDate>${date}</pubDate><link>https://forums.example/threads/${id}/</link><guid isPermaLink="false">urn:xenforo:thread:${id}</guid></item>`;
 const feedXml = (...items) => `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>${items.join("")}</channel></rss>`;
-let env, answers, asked, alerts, topics, topicPages, posts, clock, forumStatus, reads, searches, feeds, threadPages;
-let redditPosts, redditComments, redditStatus, redditNull, agents;
+let env, answers, asked, alerts, topics, topicPages, posts, clock, waits, forumStatus, forumHeaders, reads, searches, feeds, threadPages;
+let redditPosts, redditComments, redditStatus, redditHeaders, redditNull, agents;
 
 beforeEach(() => {
   asked = [];
   alerts = [];
+  waits = [];
   reads = [];
   searches = [];
   answers = [];
   forumStatus = 200;
+  forumHeaders = {};
   topicPages = null;
   feeds = new Map();
   threadPages = new Map();
   redditPosts = [];
   redditComments = [];
   redditStatus = 200;
+  redditHeaders = {};
   redditNull = false;
   agents = [];
   topics = [
@@ -79,6 +83,12 @@ beforeEach(() => {
   posts = [{ cooked: '<aside class="quote">old words</aside><p>I can&#39;t see &amp; want to</p>' }, { cooked: "<p>Same</p>" }];
   clock = 1_800_000_000_000;
   Date.now = () => clock;
+  globalThis.setTimeout = (fn, ms) => {
+    waits.push(ms);
+    clock += ms;
+    queueMicrotask(fn);
+    return 0;
+  };
   env = {
     DB: new D1(),
     DISCORD_WEBHOOK_URL: "https://discord.invalid/hook",
@@ -107,7 +117,9 @@ beforeEach(() => {
     reads.push(url);
     agents.push(init?.headers?.["User-Agent"]);
     if (url.startsWith(ARCTIC)) {
-      if (redditStatus !== 200) return new Response("", { status: redditStatus });
+      const status = Array.isArray(redditStatus) ? redditStatus.shift() : redditStatus;
+      const headers = Array.isArray(redditHeaders) ? redditHeaders.shift() : redditHeaders;
+      if (status !== 200) return new Response("", { status, headers });
       if (redditNull) return Response.json({ data: null, error: "Timeout. Maybe slow down a bit" });
       if (url.startsWith(`${ARCTIC}/posts/search`)) return Response.json({ data: redditPosts });
       if (url.startsWith(`${ARCTIC}/posts/ids`)) {
@@ -116,7 +128,9 @@ beforeEach(() => {
       }
       if (url.startsWith(`${ARCTIC}/comments/search`)) return Response.json({ data: redditComments });
     }
-    if (forumStatus !== 200) return new Response("", { status: forumStatus });
+    const status = Array.isArray(forumStatus) ? forumStatus.shift() : forumStatus;
+    const headers = Array.isArray(forumHeaders) ? forumHeaders.shift() : forumHeaders;
+    if (status !== 200) return new Response("", { status, headers });
     if (/\/c\/\d+\.json/.test(url)) {
       const page = new URL(url).searchParams.get("page") ?? "0";
       return Response.json({ topic_list: { topics: topicPages ? (topicPages[page] ?? []) : topics } });
@@ -131,6 +145,7 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = realFetch;
   Date.now = realNow;
+  globalThis.setTimeout = realSetTimeout;
   delete globalThis.caches;
 });
 
@@ -619,8 +634,8 @@ test("a Minecraft Reddit post is read with its Java versions and facts", async (
   ]);
 });
 
-test("a Reddit listing that returns no data or is rate limited fails", async () => {
-  for (const failure of ["null", 422, 429]) {
+test("a Reddit listing that returns no data or times out fails", async () => {
+  for (const failure of ["null", 422]) {
     redditNull = false;
     redditStatus = 200;
     alerts = [];
@@ -635,6 +650,66 @@ test("a Reddit listing that returns no data or is rate limited fails", async () 
     assert.ok(alerts[0].includes("subreddit=civ6"));
     if (failure === "null") assert.match(alerts[0], /Timeout/);
     else assert.match(alerts[0], new RegExp(String(failure)));
+  }
+});
+
+test("a rate-limited Reddit scan waits for a reset within a minute and retries once", async () => {
+  const cases = [() => ({ "x-ratelimit-reset": "45" }), () => ({ "retry-after": "45" }), (base) => ({ "x-ratelimit-reset-at": String(base + 45_000) })];
+  for (const headers of cases) {
+    clock = 1_800_000_000_000;
+    redditPosts = [];
+    redditStatus = [429, 200];
+    redditHeaders = [headers(clock), {}];
+    alerts = [];
+    waits = [];
+    reads = [];
+    env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, 0, NULL)").run();
+    lookedAt("reddit:civ6");
+    assert.deepEqual(await step(), { did: "scan", id: "reddit:civ6", posted: false });
+    assert.equal(reads.length, 2);
+    assert.deepEqual(waits, [45_000]);
+    assert.equal(alerts.length, 0);
+  }
+});
+
+test("a Reddit scan rate limited twice fails as usual", async () => {
+  redditStatus = [429, 429];
+  redditHeaders = [{ "x-ratelimit-reset": "45" }, { "x-ratelimit-reset": "45" }];
+  env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, 0, NULL)").run();
+  lookedAt("reddit:civ6");
+  const second = Math.floor(clock / 1000);
+  assert.deepEqual(await step(), { did: "error" });
+  assert.equal(reads.length, 2);
+  assert.deepEqual(waits, [45_000]);
+  assert.match(alerts[0], /429/);
+  assert.equal(forumRow("reddit:civ6").checked, second);
+  assert.deepEqual(await step(), { did: "nothing" });
+});
+
+test("a 429 with a reset beyond a minute, past, zero or missing fails at once", async () => {
+  const cases = [
+    { "x-ratelimit-reset": "61" },
+    { "x-ratelimit-reset-at": String(1_800_000_000_000 + 61_000) },
+    { "x-ratelimit-reset": "0" },
+    { "x-ratelimit-reset-at": String(1_800_000_000_000 - 1000) },
+    { "retry-after": "Wed, 21 Oct 2015 07:28:00 GMT" },
+    {},
+  ];
+  for (const headers of cases) {
+    clock = 1_800_000_000_000;
+    redditStatus = 429;
+    redditHeaders = headers;
+    alerts = [];
+    waits = [];
+    reads = [];
+    env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, 0, NULL)").run();
+    lookedAt("reddit:civ6");
+    assert.deepEqual(await step(), { did: "error" });
+    assert.equal(reads.length, 1);
+    assert.equal(waits.length, 0);
+    assert.match(alerts[0], /429/);
+    assert.equal(forumRow("reddit:civ6").checked, Math.floor(clock / 1000));
+    assert.deepEqual(await step(), { did: "nothing" });
   }
 });
 
