@@ -41,15 +41,17 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: head
       # The base branch's pages, captured on this machine, are the baselines. A base without scripts/ui has none, and
-      # the head's run then only records its own.
+      # the head's run then only records its own. The base installs its own Chromium, since its lockfile may pin another
+      # Playwright.
       - name: Capture the base branch
         working-directory: base
         run: |
           if [ -x scripts/ui ]; then
             npm ci
+            npx playwright install --only-shell chromium
             scripts/ui
             mkdir -p ../head/.bugpatrol/runs
-            cp -r .bugpatrol/runs/baselines ../head/.bugpatrol/runs/
+            cp -R .bugpatrol/runs/baselines ../head/.bugpatrol/runs/
             cp .bugpatrol/baselines.manifest.json ../head/.bugpatrol/
           fi
       - name: Compare the pull request
