@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 - Search the requests. A search that finds nothing can be posted as a request.
 - Your account page lists new addons on the requests you asked or voted for, and the header counts those you have not seen.
 - Lists and account pages open faster, and stay that way as the board grows.
