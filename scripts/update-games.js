@@ -102,12 +102,12 @@ console.log(`${games.length} games`);
 const taken = readdirSync(new URL("../public", import.meta.url)).map((name) => name.replace(/\.[^.]*$/, ""));
 for (const { slug } of games) if (taken.includes(slug)) wrong.push(`The game slug ${slug} is the name of something in public/`);
 const routesFile = new URL("../public/_routes.json", import.meta.url);
-const routes = JSON.parse(readFileSync(routesFile, "utf8"));
+const routesBefore = readFileSync(routesFile, "utf8");
+const routes = JSON.parse(routesBefore);
 const before = new Set([...GAMES.values()].map(({ slug }) => `/${slug}`));
 routes.include = [...routes.include.filter((path) => !before.has(path)), ...games.map(({ slug }) => `/${slug}`)];
 const routesText = `${JSON.stringify(routes, null, 2)}\n`;
-const sameRoutes = JSON.stringify(routes) === JSON.stringify(JSON.parse(readFileSync(routesFile, "utf8")));
-if (check && !sameRoutes) wrong.push("public/_routes.json is out of date: run scripts/update-games.js");
+if (check && routesText !== routesBefore) wrong.push("public/_routes.json is out of date: run scripts/update-games.js");
 if (!check) writeFileSync(routesFile, routesText);
 
 for (const game of new Set([...VERSIONS.values()].map((version) => version.game))) {
