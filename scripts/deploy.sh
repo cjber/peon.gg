@@ -26,7 +26,4 @@ url="$(jq -r 'select(.type == "pages-deploy").url' "$output")"
 
 # The deployment's own address first: it shows this version even while peon.gg still answers with the last one.
 node scripts/smoke.js "$url" "$COMMIT"
-if [ "$BRANCH" = main ]; then
-	node scripts/smoke.js https://peon.gg "$COMMIT"
-	npx --no-install wrangler deploy -c workers/finder/wrangler.jsonc
-fi
+if [ "$BRANCH" = main ]; then node scripts/smoke.js https://peon.gg "$COMMIT"; fi
