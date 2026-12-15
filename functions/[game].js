@@ -33,7 +33,9 @@ export async function onRequestGet(context) {
     .on('link[rel="canonical"]', set("href", url))
     .on('link[rel="alternate"][type="text/markdown"]', set("href", `/requests.md?game=${id}`))
     .on("#requests-title", text(`${name} requests`))
-    .on("#game-tile", {
+    .on("#game-name", text(name))
+    .on("#game-word", text(`${word[0].toUpperCase()}${word.slice(1)} requests`))
+    .on("img.game-tile", {
       element: (element) => void (tile ? element.setAttribute("src", tile) : element.setAttribute("src", icon).setAttribute("class", "game-tile is-icon")),
     })
     .on("#ask-label", text(`What should the ${word} do?`))
