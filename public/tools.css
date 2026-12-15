@@ -339,6 +339,14 @@ td:last-child { padding-right: 16px; }
   border: 1px solid var(--line);
 }
 .ask-box h1 { font-size: 36px; }
+/* Which game's board this is, so the page never reads as another game's. */
+.ask-game { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.ask-game .game-tile { width: 54px; height: 72px; }
+.ask-game p { flex: 1; display: grid; margin: 0; }
+.ask-game strong { color: var(--bright); font-family: var(--title); font-size: 30px; line-height: 1.1; text-wrap: balance; }
+.ask-game p > span { display: flex; justify-content: space-between; gap: 12px; color: var(--dim); font-size: 15px; }
+/* 44px tall to the finger, without moving the line. */
+.ask-game a { padding-block: 12px; margin-block: -12px; white-space: nowrap; }
 .define { color: var(--dim); font-size: 15px; }
 .define dfn { color: var(--text); font-style: normal; font-weight: 700; }
 
@@ -590,6 +598,9 @@ tr:first-child .place { color: var(--gold); }
 .add-build > :is(label, p) { grid-column: 1 / -1; }
 .builders li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; }
 .builders > li > .dim { flex: none; }
+.builders a { padding-block: 12px; margin-block: -12px; }
+.claim-form { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px 12px; }
+.claim-form > :is(label, input) { grid-column: 1 / -1; }
 .app { min-width: 0; }
 .app b { color: var(--bright); }
 

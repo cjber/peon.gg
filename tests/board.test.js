@@ -756,8 +756,8 @@ test("requests come a page at a time, in every order, and only those asked for",
   vote.run(3, ANN.id, 1);
   vote.run(3, BOB.id, 1);
   vote.run(5, ANN.id, seconds());
-  env.DB.sqlite.prepare("INSERT INTO claims VALUES (7, ?, ?)").run(BOB.id, seconds());
-  env.DB.sqlite.prepare("INSERT INTO claims VALUES (9, ?, ?)").run(BOB.id, seconds() - 15 * DAY);
+  env.DB.sqlite.prepare("INSERT INTO claims (request_id, user_id, created) VALUES (7, ?, ?)").run(BOB.id, seconds());
+  env.DB.sqlite.prepare("INSERT INTO claims (request_id, user_id, created) VALUES (9, ?, ?)").run(BOB.id, seconds() - 15 * DAY);
   await call(BOB, "POST", "/api/requests/2/builds", link);
   const read = async (query) => {
     const { status, requests, more } = await call(null, "GET", `/api/requests?${query}`);
@@ -888,6 +888,29 @@ test("a request can be removed by its author until somebody else has a part in i
   assert.equal((await call(ADMIN, "DELETE", `/api/requests/${id}`)).status, 200);
   assert.equal((await call(ANN, "GET", `/api/requests/${id}`)).status, 404);
   assert.equal((await call(null, "GET", "/api/board")).requests.length, 0);
+});
+
+test("a claim can link the GitHub repository it is being built in", async () => {
+  const id = await ask();
+  const path = `/api/requests/${id}`;
+  for (const repo of [
+    "https://gitlab.com/bob/carts",
+    "http://github.com/bob/carts",
+    "https://github.com/bob",
+    "github.com/bob/carts",
+    "https://github.com/-bob/carts",
+  ])
+    assert.equal((await call(BOB, "PUT", `${path}/claim`, { repo })).status, 400, repo);
+  assert.equal((await call(BOB, "PUT", `${path}/claim`, { repo: "https://github.com/bob/better-carts.git" })).status, 200);
+  await call(ANN, "PUT", `${path}/claim`);
+  await call(BOB, "PUT", `${path}/claim`, undefined, { "Content-Length": "0" });
+  const { claims } = await call(null, "GET", path);
+  assert.deepEqual(claims.map(({ user, repo }) => [user, repo]).sort(), [
+    ["Ann", null],
+    ["Bob", "https://github.com/bob/better-carts"],
+  ]);
+  const markdown = await requestMarkdown({ request: new Request(`${SITE}/requests/${id}.md`), env, waitUntil: (work) => background.push(work) }, String(id));
+  assert.match(await markdown.text(), /not checked by CurseForge: https:\/\/github\.com\/bob\/better-carts/);
 });
 
 test("a request that is not needed any more leaves the lists, says why, and can be opened again", async () => {

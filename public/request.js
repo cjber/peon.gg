@@ -45,7 +45,21 @@ let thread;
 let asked;
 
 copyOnClick(byId("copy-prompt"), byId("prompt"));
-byId("claim").addEventListener("click", () => send("build it", byId("claim-error"), () => api(myClaim() ? "DELETE" : "PUT", path + "/claim")));
+const claimForm = byId("claim-form");
+claimForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const repo = claimForm.elements.repo.value.trim();
+  send("build it", byId("claim-error"), async () => {
+    await api("PUT", path + "/claim", { repo });
+    claimForm.reset();
+  });
+});
+byId("unclaim").addEventListener("click", () =>
+  send("build it", byId("claim-error"), async () => {
+    await api("DELETE", path + "/claim");
+    claimForm.reset();
+  }),
+);
 buildForm.addEventListener("submit", (event) => {
   event.preventDefault();
   send("add an addon", byId("build-error"), async () => {
@@ -368,18 +382,23 @@ function renderComments() {
 }
 
 function renderBuilders() {
-  const claim = byId("claim");
-  claim.textContent = myClaim() ? "Stop building this" : "I'm building this";
+  const mine = myClaim();
+  byId("claim").textContent = mine ? "Save the link" : "I'm building this";
+  byId("unclaim").hidden = !mine;
+  // A link being typed stays; an untouched field shows the saved one.
+  claimForm.elements.repo.defaultValue = mine?.repo ?? "";
   byId("builders").replaceChildren(
     ...page.claims.map((claim) =>
       el(
         "li",
         {},
         el("b", { class: "line", title: claim.user, text: claim.user }),
+        claim.repo && el("a", { class: "line", href: claim.repo, rel: "nofollow ugc noopener", text: claim.repo.slice("https://github.com/".length) }),
         el("span", { class: "dim", text: "since " + day(claim.created) }),
         banButton(claim, () => reloadTo("builds-title")),
       ),
     ),
   );
   byId("builders-panel").hidden = page.claims.length === 0 || Boolean(page.request.closed);
+  byId("repo-note").hidden = !page.claims.some(({ repo }) => repo);
 }
