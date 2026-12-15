@@ -129,40 +129,81 @@ export async function d1Query({ account, token, database, fetch: fetchImpl = glo
 }
 
 // Lists one Reddit forum's posts from the last two days, fetches text and comments only for ids not already staged,
-// stages them in D1 with bound parameters, and deletes rows older than four days. Returns how many posts were staged.
+// stages them in D1 with bound parameters, and deletes rows older than four days. Returns how many posts were staged
+// and whether the forum's listing succeeded.
 export async function scanForum(
   forum,
   forumId,
-  { fetch: fetchImpl = globalThis.fetch, sleep: sleepImpl = sleep, now = () => Date.now(), account, token, database } = {},
+  { fetch: fetchImpl = globalThis.fetch, sleep: sleepImpl = sleep, now = () => Date.now(), account, token, database, error = console.error } = {},
 ) {
   const archive = { fetch: fetchImpl, sleep: sleepImpl, now };
   const d1 = { account, token, database, fetch: fetchImpl };
   const known = new Set((await d1Query(d1, "SELECT id FROM finder_reddit WHERE forum = ?", [forumId])).map(({ id }) => id));
   const nowSeconds = Math.floor(now() / 1000);
   const url = `${ARCTIC}/posts/search?subreddit=${encodeURIComponent(forum.subreddit)}&after=${nowSeconds - 2 * 86_400}&limit=100&fields=id,title,selftext,created_utc,over_18`;
-  const posts = await arctic(url, archive);
+  let posts;
+  try {
+    posts = await arctic(url, archive);
+  } catch (err) {
+    error(`${forumId}: listing failed: ${err.message}`);
+    return { staged: 0, listed: false };
+  }
   const listed = listNew(posts).filter(({ id }) => !known.has(`reddit:${id}`));
   let staged = 0;
   for (const { id, created, title } of listed) {
-    const post = (await arctic(`${ARCTIC}/posts/ids?ids=${encodeURIComponent(id)}&fields=title,selftext`, { ...archive, gone: true }))?.[0];
-    if (!post) continue;
-    const comments = await arctic(`${ARCTIC}/comments/search?link_id=${encodeURIComponent(id)}&after=${created - 1}&limit=${POSTS}&fields=body`, {
-      ...archive,
-      gone: true,
-    });
-    if (!comments) continue;
+    let post;
+    let comments;
+    try {
+      post = (await arctic(`${ARCTIC}/posts/ids?ids=${encodeURIComponent(id)}&fields=title,selftext`, { ...archive, gone: true }))?.[0];
+      if (!post) continue;
+      comments = await arctic(`${ARCTIC}/comments/search?link_id=${encodeURIComponent(id)}&after=${created - 1}&limit=${POSTS}&fields=body`, {
+        ...archive,
+        gone: true,
+      });
+      if (!comments) continue;
+    } catch (err) {
+      error(`${forumId}: skipped post reddit:${id}: ${err.message}`);
+      continue;
+    }
     const texts = postPosts(post, comments, title);
-    await d1Query(d1, "INSERT OR IGNORE INTO finder_reddit (id, forum, created, title, posts) VALUES (?, ?, ?, ?, ?)", [
-      `reddit:${id}`,
-      forumId,
-      created,
-      title,
-      JSON.stringify(texts),
-    ]);
+    try {
+      await d1Query(d1, "INSERT OR IGNORE INTO finder_reddit (id, forum, created, title, posts) VALUES (?, ?, ?, ?, ?)", [
+        `reddit:${id}`,
+        forumId,
+        created,
+        title,
+        JSON.stringify(texts),
+      ]);
+    } catch (err) {
+      error(`${forumId}: skipped post reddit:${id}: ${err.message}`);
+      continue;
+    }
     staged += 1;
   }
-  await d1Query(d1, "DELETE FROM finder_reddit WHERE created < ?", [nowSeconds - 4 * 86_400]);
-  return { staged };
+  try {
+    await d1Query(d1, "DELETE FROM finder_reddit WHERE created < ?", [nowSeconds - 4 * 86_400]);
+  } catch (err) {
+    error(`${forumId}: could not delete old posts: ${err.message}`);
+  }
+  return { staged, listed: true };
+}
+
+// Scans each Reddit forum and returns the process exit code. Exit 1 only when no forum's listing succeeded in the run,
+// since that is when Reddit is really not being scanned; a skipped post is retried on the next run.
+export async function runReddit(forums, { log = console.log, error = console.error, ...config } = {}) {
+  let listedAny = false;
+  for (const [forumId, forum] of forums) {
+    if (forum.site !== "reddit") continue;
+    try {
+      const result = await scanForum(forum, forumId, { ...config, error });
+      if (!result.listed) continue;
+      listedAny = true;
+      log(`${forumId}: ${result.staged} new thread(s) staged`);
+    } catch (err) {
+      error(`${forumId}: ${err.message}`);
+    }
+  }
+  return listedAny ? 0 : 1;
 }
 
 async function main() {
@@ -172,18 +213,7 @@ async function main() {
     database: databaseId(),
   };
   if (!config.account || !config.token) throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are needed");
-  let failed = false;
-  for (const [forumId, forum] of FORUMS) {
-    if (forum.site !== "reddit") continue;
-    try {
-      const result = await scanForum(forum, forumId, config);
-      console.log(`${forumId}: ${result.staged} new thread(s) staged`);
-    } catch (error) {
-      failed = true;
-      console.error(`${forumId}: ${error.message}`);
-    }
-  }
-  if (failed) process.exitCode = 1;
+  process.exitCode = await runReddit(FORUMS, config);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
