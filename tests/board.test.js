@@ -905,6 +905,7 @@ test("an expired claim restarts, and an old receipt never hides a subsequent bui
   );
   await call(ADMIN, "PUT", "/api/me/news", { until: seconds() });
   await call(BOB, "POST", `${path}/builds`, link);
+  await call(ADMIN, "PUT", "/api/me/news", { until: seconds() - 1 });
   assert.equal((await requestNews(ADMIN)).unread, 2);
 });
 

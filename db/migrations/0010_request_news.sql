@@ -54,7 +54,7 @@ SELECT request_id, id, 'build', created FROM builds WHERE created > unixepoch() 
 
 -- Limit the old timestamp receipt to events that existed when it was written.
 -- Old Pages deployments can still update news_seen during the rollout.
-CREATE TRIGGER legacy_news_seen AFTER UPDATE OF news_seen ON users BEGIN
+CREATE TRIGGER legacy_news_seen AFTER UPDATE OF news_seen ON users WHEN NEW.news_seen > OLD.news_seen BEGIN
   UPDATE users SET legacy_news_through = (SELECT COALESCE(MAX(id), 0) FROM request_news) WHERE id = NEW.id;
 END;
 UPDATE users SET legacy_news_through = (SELECT COALESCE(MAX(id), 0) FROM request_news) WHERE news_seen > 0;
