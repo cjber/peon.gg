@@ -89,7 +89,12 @@ test("a wish no addon answers goes on its game's board, and one an addon answers
   assert.equal(await step(), true);
   assert.equal(reads[1], `${WOW}/t/12.json`);
   assert.match(asked[1][1].content, /First post: I can't see & want to\n\nReply: Same\n\n# Requests already on the board\n\nNone yet\.$/);
+  assert.match(asked[1][1].content, /Forum: UI and Macro, for every version/);
   assert.match(asked[1][0].content, /- era: Classic Era/);
+  assert.match(asked[1][0].content, /a reply, a setting, a macro or a named addon already solves it/);
+  assert.match(asked[1][0].content, /the thread offers or announces an addon, asks for macro text, or reports a bug that Blizzard has to fix/);
+  assert.match(asked[1][0].content, /"Show who rolled need or greed", "A compact button for my bags"/);
+  assert.match(asked[1][0].content, /such as "loot roll"/);
   assert.equal(searches[0].get("gameId"), "1");
   assert.equal(searches[0].get("gameVersionTypeId"), "67408");
   assert.deepEqual(requests(), [
@@ -113,10 +118,59 @@ test("a StarCraft II forum's wish has no version and searches that game", async 
   assert.match(asked[0][0].content, /StarCraft II/);
   await step();
   assert.equal(reads[1], `${SC2}/t/11.json`);
+  assert.match(asked[1][1].content, /Forum: General Discussion/);
   assert.doesNotMatch(asked[1][0].content, /version/);
+  assert.match(asked[1][0].content, /a reply, a setting or a named mod already solves it/);
+  assert.match(asked[1][0].content, /the thread offers or announces a mod, or reports a bug that Blizzard has to fix/);
+  assert.doesNotMatch(asked[1][0].content, /macro/);
+  assert.match(asked[1][0].content, /"A co-op map where you defend a moving train", "Show each player's army value in my map"/);
+  assert.match(asked[1][0].content, /such as "tower defense"/);
+  assert.doesNotMatch(asked[1][0].content, /loot roll|rolled need|compact button/);
   assert.equal(searches[0].get("gameId"), "65");
   assert.equal(searches[0].get("gameVersionTypeId"), null);
   assert.deepEqual(requests(), [{ game: 65, title: IDEA.title, body: IDEA.details, icon: 80, versions: "[]", source_url: `${SC2}/t/11`, user_id: null }]);
+});
+
+test("each forum is named in the thread prompt", async () => {
+  lookedAt("wow:172");
+  answers = [{ threads: [1] }, { reason: "", idea: null }];
+  await step();
+  await step();
+  assert.match(asked[1][1].content, /Forum: Classic Era\n/);
+
+  env.DB.sqlite.prepare("UPDATE finder_forums SET checked = 0 WHERE id = 'sc2:12'").run();
+  answers = [{ threads: [1] }, { reason: "", idea: null }];
+  await step();
+  await step();
+  assert.match(asked[3][1].content, /Forum: Editor Discussion\n/);
+});
+
+test("an icon name is matched without its case and falls back to the game's own", async () => {
+  answers = [
+    { threads: [1, 2] },
+    { reason: "", idea: { ...IDEA, title: "First", icon: "gold bar" } },
+    { addons: [] },
+    { reason: "", idea: { ...IDEA, title: "Second", icon: "No Such Icon" } },
+    { addons: [] },
+  ];
+  await step();
+  await step();
+  await step();
+  assert.deepEqual(
+    requests().map(({ icon }) => icon),
+    [133217, 134328],
+  );
+});
+
+test("a StarCraft II icon falls back to Miscellaneous", async () => {
+  lookedAt("sc2:5");
+  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon" } }, { addons: [] }];
+  await step();
+  await step();
+  assert.deepEqual(
+    requests().map(({ icon }) => icon),
+    [82],
+  );
 });
 
 test("each forum is looked at every six hours, and only its new threads", async () => {
