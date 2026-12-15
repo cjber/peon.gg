@@ -161,29 +161,6 @@ test("the admin bans a player from their comment", async ({ page, baseURL }) => 
   await expect(page.locator("#comments")).not.toContainText("Buy gold here");
 });
 
-test("the admin adds one found idea and drops another, and nobody else sees them", async ({ page, baseURL }) => {
-  await signIn(page, PLAYERS.ann, baseURL);
-  await page.goto("/account/");
-  await expect(page.locator("#mine")).toBeVisible();
-  await expect(page.locator("#ideas-panel")).toBeHidden();
-
-  await signIn(page, PLAYERS.admin, baseURL);
-  await page.goto("/account/");
-  await expect(page.locator("#ideas li")).toHaveCount(2);
-  await fits(page);
-  await page.getByRole("button", { name: "Drop: Make every quest easier" }).click();
-  await expect(page.locator("#ideas li")).toHaveCount(1);
-  await page.getByRole("button", { name: "Add: Show who rolled need or greed" }).click();
-  await page.getByRole("dialog").getByLabel("What should the addon do?").fill("Show every roll on an item");
-  await page.getByRole("dialog").getByRole("button", { name: "Add it" }).click();
-  await expect(page).toHaveURL(/\/requests\/\d+$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Show every roll on an item");
-  await expect(page.locator("#asked-by").getByRole("link")).toHaveAttribute("href", "https://us.forums.blizzard.com/en/wow/t/21");
-  await page.getByRole("button", { name: "Remove this request" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
-  await expect(page).toHaveURL("/wow");
-});
-
 test("a visitor reads more requests and earlier comments", async ({ page }) => {
   await page.goto("/wow");
   const more = page.getByRole("button", { name: "Show more requests" });

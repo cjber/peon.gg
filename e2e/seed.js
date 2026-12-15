@@ -64,11 +64,4 @@ export const SQL = [
    VALUES (1, 1, '${bob.id}', 77, 'https://www.curseforge.com/wow/addons/example-mail', 'Example Mail', 'Example Author', 'https://media.forgecdn.net/example.png', 12840, '["forever"]', ${now - DAY}, ${now}, ${now - 3600});`,
   `INSERT INTO picks (request_id, user_id, build_id, created) VALUES (1, '${ann.id}', 1, ${now});`,
   `UPDATE requests SET versions = '["forever","retail"]' WHERE id = 1;`,
-  ...[
-    [21, "Show who rolled need or greed"],
-    [22, "Make every quest easier"],
-  ].map(
-    ([thread, title]) =>
-      `INSERT INTO ideas (thread, forum, state, title, body, icon, versions, near) VALUES (${thread}, 172, 'waiting', '${title}', 'A list of every roll on an item.', 133217, '["era"]', '[{"name":"Roll Lister","url":"https://www.curseforge.com/wow/addons/roll-lister"}]');`,
-  ),
 ].join("\n");

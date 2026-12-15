@@ -576,7 +576,7 @@ tr:first-child .place { color: var(--gold); }
 .build-links .link-button { color: var(--warn); }
 .build-links .item-actions { margin-left: auto; }
 .comments li { padding: 11px 16px; }
-#ideas li, #unneeded li { display: grid; gap: 6px; }
+#unneeded li { display: grid; gap: 6px; }
 .comment-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .comment-head b { color: var(--bright); }
 .comment-head .dim { font-size: 15px; }
