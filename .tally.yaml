@@ -19,4 +19,4 @@ keys:
       - github: CLOUDFLARE_D1_TOKEN
     expires: unknown
     limit: none
-    note: "An account token limited to D1: Edit, which the export needs. backup.yml uses it weekly. Make a new one at dash.cloudflare.com under My Profile, API Tokens, then set the secret again."
+    note: "An account token limited to D1: Edit, which the export and queries need. backup.yml exports with it weekly and reddit.yml reads staged ids and stages Reddit posts with it. Make a new one at dash.cloudflare.com under My Profile, API Tokens, then set the secret again."

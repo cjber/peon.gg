@@ -12,7 +12,6 @@ const WOW = "https://us.forums.blizzard.com/en/wow";
 const SC2 = "https://us.forums.blizzard.com/en/sc2";
 const TERRARIA = "https://forums.terraria.org/index.php";
 const SDV = "https://forums.stardewvalley.net";
-const ARCTIC = "https://arctic-shift.photon-reddit.com/api";
 const IDEA = { title: "Show who rolled need", details: "A list of rolls.", version: "era", icon: "Gold Bar", searches: ["loot roll", "rolls"] };
 const REDDIT_FORUMS = [
   "reddit:wowaddons",
@@ -56,7 +55,6 @@ const feedItem = ({ id, title, rawTitle, date = "Thu, 14 Jan 2027 10:00:00 +0000
   `<item><title>${rawTitle ?? title}</title><pubDate>${date}</pubDate><link>https://forums.example/threads/${id}/</link><guid isPermaLink="false">urn:xenforo:thread:${id}</guid></item>`;
 const feedXml = (...items) => `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>${items.join("")}</channel></rss>`;
 let env, answers, asked, alerts, topics, topicPages, posts, clock, waits, forumStatus, forumHeaders, reads, searches, feeds, threadPages;
-let redditPosts, redditComments, redditStatus, redditHeaders, redditNull, agents;
 
 beforeEach(() => {
   asked = [];
@@ -70,12 +68,6 @@ beforeEach(() => {
   topicPages = null;
   feeds = new Map();
   threadPages = new Map();
-  redditPosts = [];
-  redditComments = [];
-  redditStatus = 200;
-  redditHeaders = {};
-  redditNull = false;
-  agents = [];
   topics = [
     { id: 11, title: "Who rolled need?", created_at: "2027-01-14T10:00:00Z" },
     { id: 12, title: "Nerf paladins", created_at: "2027-01-14T11:00:00Z" },
@@ -115,19 +107,6 @@ beforeEach(() => {
       });
     }
     reads.push(url);
-    agents.push(init?.headers?.["User-Agent"]);
-    if (url.startsWith(ARCTIC)) {
-      const status = Array.isArray(redditStatus) ? redditStatus.shift() : redditStatus;
-      const headers = Array.isArray(redditHeaders) ? redditHeaders.shift() : redditHeaders;
-      if (status !== 200) return new Response("", { status, headers });
-      if (redditNull) return Response.json({ data: null, error: "Timeout. Maybe slow down a bit" });
-      if (url.startsWith(`${ARCTIC}/posts/search`)) return Response.json({ data: redditPosts });
-      if (url.startsWith(`${ARCTIC}/posts/ids`)) {
-        const id = new URL(url).searchParams.get("ids");
-        return Response.json({ data: redditPosts.filter((post) => post.id === id) });
-      }
-      if (url.startsWith(`${ARCTIC}/comments/search`)) return Response.json({ data: redditComments });
-    }
     const status = Array.isArray(forumStatus) ? forumStatus.shift() : forumStatus;
     const headers = Array.isArray(forumHeaders) ? forumHeaders.shift() : forumHeaders;
     if (status !== 200) return new Response("", { status, headers });
@@ -162,8 +141,7 @@ const lookedAt = (...left) =>
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(Math.floor(clock / 1000), JSON.stringify(FORUMS.filter((id) => !left.includes(id))));
-const forumKey = (url) =>
-  url.startsWith(ARCTIC) ? `reddit:${new URL(url).searchParams.get("subreddit")}` : (FEEDS.get(url) ?? url.replace(/^.*\/en\/(\w+)\/c\/(\d+).*$/, "$1:$2"));
+const forumKey = (url) => FEEDS.get(url) ?? url.replace(/^.*\/en\/(\w+)\/c\/(\d+).*$/, "$1:$2");
 
 test("a wish no addon answers goes on its game's board, and one an addon answers does not", async () => {
   answers = [{ threads: [1, 2, 9] }, { reason: "", idea: IDEA }, { addons: [] }, { reason: "", idea: IDEA }, { addons: [1] }];
@@ -262,16 +240,124 @@ test("a StarCraft II icon falls back to Miscellaneous", async () => {
 });
 
 test("each forum is looked at every six hours, and only its new threads", async () => {
+  const networked = FORUMS.filter((id) => !id.startsWith("reddit:"));
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, 0, 1, NULL FROM json_each(?)")
     .run(JSON.stringify(FORUMS));
   for (let n = 0; n < 8; n++) answers.push({ threads: [] });
-  for (let n = 0; n < FORUMS.length + 2; n++) await step();
-  assert.deepEqual(reads.map(forumKey), FORUMS);
+  const scanned = [];
+  for (let n = 0; n < FORUMS.length + 2; n++) {
+    const result = await step();
+    if (result.did === "scan") scanned.push(result.id);
+  }
+  assert.deepEqual(scanned.toSorted(), FORUMS.toSorted());
+  assert.deepEqual(reads.map(forumKey), networked);
   clock += 7 * 3_600_000;
-  await step();
-  assert.equal(reads.length, FORUMS.length + 1);
+  assert.equal((await step()).did, "scan");
+  assert.equal(reads.length, networked.length + 1);
   assert.equal(asked.length, 8);
+});
+
+test("a Reddit forum scans unscanned rows, stores their posts on the queued thread, and marks them scanned", async () => {
+  lookedAt();
+  const second = Math.floor(clock / 1000);
+  env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:wowaddons', 0, ?, NULL)").run(second + 1000);
+  const stage = env.DB.sqlite.prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES (?, 'reddit:wowaddons', ?, ?, ?, ?)");
+  const posts = ["A fresh Reddit wish\n\nSearch my bags.", "An addon already does that."];
+  stage.run("reddit:old", second - 1500, "An old wish", JSON.stringify(["Old text."]), 1);
+  stage.run("reddit:new", second - 500, "A fresh Reddit wish", JSON.stringify(posts), 0);
+  answers = [{ threads: [1] }, { reason: "", idea: IDEA }, { addons: [] }];
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
+  assert.equal(reads.length, 0);
+  assert.equal(asked[0][1].content, "1. A fresh Reddit wish");
+  const queued = thread("reddit:new");
+  assert.deepEqual(
+    { ...queued, posts: JSON.parse(queued.posts) },
+    { id: "reddit:new", forum: "reddit:wowaddons", state: "new", tries: 0, tried: 0, created: second - 500, title: "A fresh Reddit wish", posts },
+  );
+  assert.equal(thread("reddit:old"), undefined);
+  assert.equal(forumRow("reddit:wowaddons").newest, second + 1000);
+  assert.deepEqual(
+    env.DB.sqlite
+      .prepare("SELECT id, scanned FROM finder_reddit ORDER BY id")
+      .all()
+      .map((row) => ({ ...row })),
+    [
+      { id: "reddit:new", scanned: 1 },
+      { id: "reddit:old", scanned: 1 },
+    ],
+  );
+
+  assert.deepEqual(await step(), { did: "thread", id: "reddit:new", posted: true });
+  assert.equal(reads.length, 0);
+  assert.match(asked[1][1].content, /Forum: r\/wowaddons/);
+  assert.match(asked[1][1].content, /First post: A fresh Reddit wish\n\nSearch my bags\.\n\nReply: An addon already does that\./);
+  assert.deepEqual(requests(), [
+    { game: 1, title: IDEA.title, body: IDEA.details, icon: 133217, versions: '["era"]', source_url: "https://www.reddit.com/comments/new/", user_id: null },
+  ]);
+});
+
+test("a Reddit scan marks only the rows it read, so a concurrent insert is not lost", async () => {
+  lookedAt();
+  const second = Math.floor(clock / 1000);
+  env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:wowaddons', 0, 1, NULL)").run();
+  env.DB.sqlite
+    .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts) VALUES ('reddit:old', 'reddit:wowaddons', ?, 'An old wish', ?)")
+    .run(second - 1000, JSON.stringify(["Old text."]));
+  answers = [{ threads: [1] }];
+  const run = env.AI.run;
+  let inserted = false;
+  env.AI.run = async (...args) => {
+    if (!inserted) {
+      inserted = true;
+      env.DB.sqlite
+        .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts) VALUES ('reddit:later', 'reddit:wowaddons', ?, 'Concurrent wish', ?)")
+        .run(second - 1500, JSON.stringify(["Concurrent text."]));
+    }
+    return run(...args);
+  };
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
+  assert.deepEqual(
+    env.DB.sqlite
+      .prepare("SELECT id, scanned FROM finder_reddit ORDER BY id")
+      .all()
+      .map((row) => ({ ...row })),
+    [
+      { id: "reddit:later", scanned: 0 },
+      { id: "reddit:old", scanned: 1 },
+    ],
+  );
+  assert.equal(thread("reddit:later"), undefined);
+
+  clock += 7 * 3_600_000;
+  lookedAt("reddit:wowaddons");
+  answers = [{ threads: [1] }];
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
+  assert.equal(asked[1][1].content, "1. Concurrent wish");
+  assert.equal(thread("reddit:later").title, "Concurrent wish");
+  assert.equal(env.DB.sqlite.prepare("SELECT scanned FROM finder_reddit WHERE id = 'reddit:later'").get().scanned, 1);
+});
+
+test("re-listing an already scanned post does not requeue it", async () => {
+  lookedAt();
+  const second = Math.floor(clock / 1000);
+  env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:wowaddons', 0, ?, NULL)").run(second);
+  env.DB.sqlite
+    .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES ('reddit:seen', 'reddit:wowaddons', ?, 'Already read', ?, 1)")
+    .run(second - 500, JSON.stringify(["Text."]));
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
+  assert.equal(reads.length, 0);
+  assert.equal(asked.length, 0);
+  assert.equal(thread("reddit:seen"), undefined);
+  assert.equal(env.DB.sqlite.prepare("SELECT scanned FROM finder_reddit WHERE id = 'reddit:seen'").get().scanned, 1);
+});
+
+test("a due Reddit forum with no staged rows is scanned on its normal schedule", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("UPDATE finder_forums SET checked = ?, newest = 1 WHERE id = 'reddit:civ6'").run(Math.floor(clock / 1000) - 7 * 3600);
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:civ6", posted: false });
+  assert.equal(reads.length, 0);
+  assert.deepEqual(await step(), { did: "nothing" });
 });
 
 test("a forum with no newest reads back a page per request until its days have passed, then scans as before", async () => {
@@ -353,6 +439,7 @@ test("a back-fill page queues its picked threads", async () => {
       tried: 0,
       created: Math.floor(Date.parse("2026-06-01T10:00:00Z") / 1000),
       title: "A past wish",
+      posts: null,
     },
   );
 });
@@ -425,6 +512,7 @@ test("a Terraria feed's threads are read from their pages and posted with the ga
       tried: 0,
       created: Math.floor(Date.parse("Thu, 14 Jan 2027 10:00:00 +0000") / 1000),
       title: "Search my chests & bags",
+      posts: null,
     },
   );
   assert.equal(forumRow("terraria:119").newest, 62570);
@@ -527,190 +615,6 @@ test("a XenForo feed that cannot be read fails with its address and status", asy
   assert.deepEqual(await step(), { did: "error" });
   assert.ok(alerts[0].includes(FEED_BY_KEY.get("sdv:22")));
   assert.match(alerts[0], /500/);
-});
-
-test("a Reddit subreddit skips adult, removed and deleted posts, then reads a post and its replies", async () => {
-  env.DB.sqlite.prepare("DELETE FROM finder_forums WHERE id = 'reddit:wowaddons'").run();
-  lookedAt("reddit:wowaddons");
-  const second = Math.floor(clock / 1000);
-  const created = second - 600;
-  redditPosts = [
-    { id: "adult1", title: "Adult post", selftext: "x", created_utc: second - 60, over_18: true },
-    { id: "removed1", title: "Removed post", selftext: "[removed]", created_utc: second - 120, over_18: false },
-    { id: "deleted1", title: "Deleted post", selftext: "[deleted]", created_utc: second - 180, over_18: false },
-    { id: "wish1", title: "A bag searcher", selftext: "I want to search my bags.", created_utc: created, over_18: false },
-  ];
-  redditComments = [{ body: "An addon already does that." }, { body: "Try the built in search." }];
-  answers = [{ threads: [1] }, { reason: "", idea: IDEA }, { addons: [] }];
-  assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
-  assert.equal(reads[0], `${ARCTIC}/posts/search?subreddit=wowaddons&after=${second - 2 * 86_400}&limit=100&fields=id,title,selftext,created_utc,over_18`);
-  assert.equal(agents[0], "peon.gg finder");
-  assert.equal(asked[0][1].content, "1. A bag searcher");
-  assert.match(asked[0][0].content, /World of Warcraft/);
-  assert.deepEqual(
-    { ...thread("reddit:wish1") },
-    { id: "reddit:wish1", forum: "reddit:wowaddons", state: "new", tries: 0, tried: 0, created, title: "A bag searcher" },
-  );
-  assert.equal(forumRow("reddit:wowaddons").newest, second - 60);
-  assert.equal(forumRow("reddit:wowaddons").backfill, null);
-
-  assert.deepEqual(await step(), { did: "thread", id: "reddit:wish1", posted: true });
-  assert.equal(reads[1], `${ARCTIC}/posts/ids?ids=wish1&fields=title,selftext`);
-  assert.equal(reads[2], `${ARCTIC}/comments/search?link_id=wish1&after=${created - 1}&limit=8&fields=body`);
-  assert.match(asked[1][1].content, /Forum: r\/wowaddons/);
-  assert.match(asked[1][1].content, /Title: A bag searcher/);
-  assert.match(asked[1][1].content, /First post: A bag searcher\n\nI want to search my bags\./);
-  assert.match(asked[1][1].content, /Reply: An addon already does that\.\n\nReply: Try the built in search\./);
-  assert.match(asked[1][0].content, /- era: Classic Era/);
-  assert.deepEqual(requests(), [
-    {
-      game: 1,
-      title: IDEA.title,
-      body: IDEA.details,
-      icon: 133217,
-      versions: '["era"]',
-      source_url: "https://www.reddit.com/comments/wish1/",
-      user_id: null,
-    },
-  ]);
-});
-
-test("a Reddit forum scans again six hours later with its newest time and has no back-fill", async () => {
-  const second = Math.floor(clock / 1000);
-  env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, ?, NULL)").run(second - 1000);
-  lookedAt("reddit:civ6");
-  redditPosts = [
-    { id: "seen", title: "Seen before", selftext: "old", created_utc: second - 1000, over_18: false },
-    { id: "new1", title: "A fresh wish", selftext: "new", created_utc: second - 500, over_18: false },
-  ];
-  answers = [{ threads: [1] }];
-  assert.deepEqual(await step(), { did: "scan", id: "reddit:civ6", posted: false });
-  assert.equal(reads[0], `${ARCTIC}/posts/search?subreddit=civ6&after=${second - 1000}&limit=100&fields=id,title,selftext,created_utc,over_18`);
-  assert.equal(asked[0][1].content, "1. A fresh wish");
-  assert.equal(thread("reddit:seen"), undefined);
-  assert.equal(thread("reddit:new1").title, "A fresh wish");
-  assert.equal(forumRow("reddit:civ6").newest, second - 500);
-  assert.equal(forumRow("reddit:civ6").backfill, null);
-
-  env.DB.sqlite.prepare("DELETE FROM finder_threads WHERE id = 'reddit:new1'").run();
-  assert.deepEqual(await step(), { did: "nothing" });
-  clock += 7 * 3_600_000;
-  lookedAt("reddit:civ6");
-  redditPosts = [{ id: "new2", title: "Another wish", selftext: "new", created_utc: second + 3_600, over_18: false }];
-  answers = [{ threads: [1] }];
-  await step();
-  assert.equal(reads[1], `${ARCTIC}/posts/search?subreddit=civ6&after=${second - 500}&limit=100&fields=id,title,selftext,created_utc,over_18`);
-  assert.equal(thread("reddit:new2").title, "Another wish");
-});
-
-test("a Minecraft Reddit post is read with its Java versions and facts", async () => {
-  env.DB.sqlite.prepare("DELETE FROM finder_forums WHERE id = 'reddit:feedthebeast'").run();
-  lookedAt("reddit:feedthebeast");
-  const second = Math.floor(clock / 1000);
-  redditPosts = [{ id: "mc1", title: "Search every chest", selftext: "Find one item across all my chests.", created_utc: second - 500, over_18: false }];
-  answers = [
-    { threads: [1] },
-    { reason: "", idea: { ...IDEA, version: "minecraft-1-21", icon: "No Such Icon", searches: ["quality of life", "chests"] } },
-    { addons: [] },
-  ];
-  await step();
-  assert.deepEqual(await step(), { did: "thread", id: "reddit:mc1", posted: true });
-  assert.match(asked[1][0].content, /Minecraft/);
-  assert.match(asked[1][0].content, /Mojang/);
-  assert.match(asked[1][0].content, /- minecraft-1-21: Java Edition 1\.21/);
-  assert.match(asked[1][0].content, /"Show where I died on the map", "Search every chest for one item"/);
-  assert.equal(searches[0].get("gameId"), "432");
-  assert.equal(searches[0].get("gameVersionTypeId"), "77784");
-  assert.deepEqual(requests(), [
-    {
-      game: 432,
-      title: IDEA.title,
-      body: IDEA.details,
-      icon: 425,
-      versions: '["minecraft-1-21"]',
-      source_url: "https://www.reddit.com/comments/mc1/",
-      user_id: null,
-    },
-  ]);
-});
-
-test("a Reddit listing that returns no data or times out fails", async () => {
-  for (const failure of ["null", 422]) {
-    redditNull = false;
-    redditStatus = 200;
-    alerts = [];
-    reads = [];
-    env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, 0, NULL)").run();
-    lookedAt("reddit:civ6");
-    if (failure === "null") redditNull = true;
-    else redditStatus = failure;
-    assert.deepEqual(await step(), { did: "error" });
-    assert.equal(reads.length, 1);
-    assert.match(alerts[0], /arctic-shift\.photon-reddit\.com\/api\/posts\/search/);
-    assert.ok(alerts[0].includes("subreddit=civ6"));
-    if (failure === "null") assert.match(alerts[0], /Timeout/);
-    else assert.match(alerts[0], new RegExp(String(failure)));
-  }
-});
-
-test("a rate-limited Reddit scan waits for a reset within a minute and retries once", async () => {
-  const cases = [() => ({ "x-ratelimit-reset": "45" }), () => ({ "retry-after": "45" }), (base) => ({ "x-ratelimit-reset-at": String(base + 45_000) })];
-  for (const headers of cases) {
-    clock = 1_800_000_000_000;
-    redditPosts = [];
-    redditStatus = [429, 200];
-    redditHeaders = [headers(clock), {}];
-    alerts = [];
-    waits = [];
-    reads = [];
-    env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, 0, NULL)").run();
-    lookedAt("reddit:civ6");
-    assert.deepEqual(await step(), { did: "scan", id: "reddit:civ6", posted: false });
-    assert.equal(reads.length, 2);
-    assert.deepEqual(waits, [45_000]);
-    assert.equal(alerts.length, 0);
-  }
-});
-
-test("a Reddit scan rate limited twice fails as usual", async () => {
-  redditStatus = [429, 429];
-  redditHeaders = [{ "x-ratelimit-reset": "45" }, { "x-ratelimit-reset": "45" }];
-  env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, 0, NULL)").run();
-  lookedAt("reddit:civ6");
-  const second = Math.floor(clock / 1000);
-  assert.deepEqual(await step(), { did: "error" });
-  assert.equal(reads.length, 2);
-  assert.deepEqual(waits, [45_000]);
-  assert.match(alerts[0], /429/);
-  assert.equal(forumRow("reddit:civ6").checked, second);
-  assert.deepEqual(await step(), { did: "nothing" });
-});
-
-test("a 429 with a reset beyond a minute, past, zero or missing fails at once", async () => {
-  const cases = [
-    { "x-ratelimit-reset": "61" },
-    { "x-ratelimit-reset-at": String(1_800_000_000_000 + 61_000) },
-    { "x-ratelimit-reset": "0" },
-    { "x-ratelimit-reset-at": String(1_800_000_000_000 - 1000) },
-    { "retry-after": "Wed, 21 Oct 2015 07:28:00 GMT" },
-    {},
-  ];
-  for (const headers of cases) {
-    clock = 1_800_000_000_000;
-    redditStatus = 429;
-    redditHeaders = headers;
-    alerts = [];
-    waits = [];
-    reads = [];
-    env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:civ6', 0, 0, NULL)").run();
-    lookedAt("reddit:civ6");
-    assert.deepEqual(await step(), { did: "error" });
-    assert.equal(reads.length, 1);
-    assert.equal(waits.length, 0);
-    assert.match(alerts[0], /429/);
-    assert.equal(forumRow("reddit:civ6").checked, Math.floor(clock / 1000));
-    assert.deepEqual(await step(), { did: "nothing" });
-  }
 });
 
 test("a thread that fails is tried three times, and one that is gone is not", async () => {
