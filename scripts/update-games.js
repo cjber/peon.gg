@@ -5,7 +5,7 @@
 //   CURSEFORGE_API_KEY=... node scripts/update-games.js [--check]
 //
 // --check writes nothing, and fails when games.js is out of date too.
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { GAMES } from "../public/lib/games.js";
 import { VERSIONS } from "../public/lib/versions.js";
 
@@ -32,6 +32,10 @@ for (let index = 0; ; index += 50) {
   if (page.length < 50) break;
 }
 
+// Box art only from CurseForge's own servers, the only others the site loads pictures from.
+const TILE_HOSTS = new Set(["media.forgecdn.net", "cfcore-assets.forgecdn.net"]);
+const tileOf = (url) => (url && TILE_HOSTS.has(URL.parse(url)?.hostname) ? url : null);
+
 const games = [];
 for (const game of served) {
   const categories = await call(`/categories?gameId=${game.id}`);
@@ -54,7 +58,8 @@ for (const game of served) {
     slug: game.slug,
     name: game.name,
     word: wordFor(classes),
-    cover: game.assets.coverUrl || game.assets.tileUrl || null,
+    tile: tileOf(game.assets.tileUrl),
+    icon: game.assets.iconUrl,
     icons,
   });
 }
@@ -75,8 +80,9 @@ if (!check)
   writeFileSync(
     new URL("../public/lib/games.js", import.meta.url),
     `// Written by scripts/update-games.js from the CurseForge Core API; run it again rather than editing this file. Each game by its
-// CurseForge id: \`word\` is what its players call what they ask for ("addon" or "mod"), \`cover\` its art, and \`icons\` the category
-// icons a request for it can wear, as [category id, name, address]. World of Warcraft's requests wear the game's own icons instead,
+// CurseForge id: \`word\` is what its players call what they ask for ("addon" or "mod"), \`tile\` its box art (null when CurseForge
+// keeps none on its own servers), \`icon\` its square icon, and \`icons\` the category icons a request for it can wear, as
+// [category id, name, address]. World of Warcraft's requests wear the game's own icons instead,
 // from icon-choices.js.
 export const GAMES = new Map([
 ${lines.join("\n")}
@@ -90,6 +96,19 @@ export const aWord = (words) => \`\${/^[aeiou]/i.test(words) ? "an" : "a"} \${wo
 `,
   );
 console.log(`${games.length} games`);
+
+// Each game's page is peon.gg/<slug>, from functions/[game].js. Only the paths in public/_routes.json reach a function, so each
+// game's path is listed there. A slug can never be a page's own folder or file, which it would hide.
+const taken = readdirSync(new URL("../public", import.meta.url)).map((name) => name.replace(/\.[^.]*$/, ""));
+for (const { slug } of games) if (taken.includes(slug)) wrong.push(`The game slug ${slug} is the name of something in public/`);
+const routesFile = new URL("../public/_routes.json", import.meta.url);
+const routes = JSON.parse(readFileSync(routesFile, "utf8"));
+const before = new Set([...GAMES.values()].map(({ slug }) => `/${slug}`));
+routes.include = [...routes.include.filter((path) => !before.has(path)), ...games.map(({ slug }) => `/${slug}`)];
+const routesText = `${JSON.stringify(routes, null, 2)}\n`;
+const sameRoutes = JSON.stringify(routes) === JSON.stringify(JSON.parse(readFileSync(routesFile, "utf8")));
+if (check && !sameRoutes) wrong.push("public/_routes.json is out of date: run scripts/update-games.js");
+if (!check) writeFileSync(routesFile, routesText);
 
 for (const game of new Set([...VERSIONS.values()].map((version) => version.game))) {
   const newest = Math.max(...[...VERSIONS.values()].filter((version) => version.game === game).map(({ curseforge }) => curseforge));

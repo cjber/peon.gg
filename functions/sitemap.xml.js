@@ -1,9 +1,10 @@
-// Every page a search engine should find: the site's own and one for each request.
+// Every page a search engine should find: the site's own, one for each game and one for each request.
 
 import { report } from "../lib/alerts.js";
+import { GAMES } from "../public/lib/games.js";
 
 const SITE = "https://peon.gg";
-const PAGES = ["/", "/build/", "/leaderboard/", "/privacy/"];
+const PAGES = ["/", ...[...GAMES.values()].map(({ slug }) => `/${slug}`), "/build/", "/leaderboard/", "/privacy/"];
 
 export async function onRequestGet({ request, env, waitUntil }) {
   let requests;

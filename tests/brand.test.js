@@ -11,6 +11,7 @@ const root = new URL("../public/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
 const PAGES = [
   "index.html",
+  "game/index.html",
   "404.html",
   "requests/index.html",
   "privacy/index.html",
@@ -21,6 +22,7 @@ const PAGES = [
 ];
 const SCRIPTS = [
   "home.js",
+  "game.js",
   "request.js",
   "account/account.js",
   "build/build.js",

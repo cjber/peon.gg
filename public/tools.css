@@ -291,7 +291,6 @@ td:last-child { padding-right: 16px; }
    house being built stays in the middle of the room beside the form. */
 .village { position: absolute; right: min(0px, max(50vw - 762px, 100vw - 1354px)); bottom: 0; width: max(100%, calc(var(--yard) * 2.88)); aspect-ratio: 2.88; }
 .village img { display: block; width: 100%; height: 100%; }
-.village img.cover { object-fit: cover; }
 .orc { position: absolute; background-repeat: no-repeat; pointer-events: none; }
 /* Lettered like the names over heads and quests in the game. */
 .nameplate {
@@ -325,6 +324,25 @@ td:last-child { padding-right: 16px; }
   border: 1px solid var(--line);
 }
 .ask-box h1 { font-size: 36px; }
+.define { color: var(--dim); font-size: 15px; }
+.define dfn { color: var(--text); font-style: normal; font-weight: 700; }
+
+/* Games */
+
+.games { padding-bottom: 8px; }
+.games section + section { margin-top: 30px; }
+.games h2 { margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; margin: 0; padding: 0; list-style: none; }
+.tiles.top { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.tile { display: grid; gap: 2px; color: var(--text); }
+/* Box art keeps its shape. A game with only a square icon shows it whole in the same frame. */
+.tile img { display: block; width: 100%; height: auto; aspect-ratio: 285 / 380; margin-bottom: 6px; object-fit: cover; background: var(--panel); border: 1px solid var(--line); }
+.tile img.is-icon { padding: 30%; object-fit: contain; }
+.tile:hover img, .tile:focus-visible img { border-color: var(--gold); }
+.tile:hover .tile-name { color: var(--gold); }
+.tile-name { font-weight: 700; line-height: 1.25; }
+.tile-count { min-height: 1lh; color: var(--dim); font-size: 15px; }
+.game-tile { flex: none; width: 36px; height: 48px; object-fit: cover; border: 1px solid var(--line); }
 
 /* Requests */
 
@@ -374,12 +392,6 @@ textarea {
 .points .rep { grid-column: 1 / -1; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .filters select { width: auto; }
-/* The longest game names would make the list of games wider than the panel. */
-#game { max-width: 150px; }
-/* A game's page has one list more, so the time and the order always take a second line and nothing moves when the time shows. */
-.filters:has(#version:not([hidden]))::before { content: ""; flex-basis: 100%; order: 1; }
-.filters:has(#version:not([hidden])) :is(#period, #order) { order: 2; }
-.filters:has(#version:not([hidden])) #order { margin-left: auto; }
 .panel-head > #search { flex: 1 0 100%; }
 /* Beside the heading there is no room for every filter, so they have a line of their own before one more shows. */
 .panel-head:has(.filters) { container-type: inline-size; }
@@ -604,6 +616,10 @@ code { font: 14px/1.6 ui-monospace, monospace; }
   .nameplate { font-size: 15px; }
   .ask-box { position: static; width: auto; padding: 16px; border-width: 1px 0 0; }
   .ask-box h1 { font-size: 32px; }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+  /* The most asked for scroll sideways in one row, with a tile and a part of the next in view. */
+  .tiles.top { grid-template-columns: none; grid-auto-columns: 40%; grid-auto-flow: column; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .tiles.top > li { scroll-snap-align: start; }
   /* The title gets two lines, with the versions under it. */
   .requests, .requests tbody { display: block; }
   .requests tr { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-content: center; height: 98px; border-bottom: 1px solid var(--row); }
@@ -638,12 +654,9 @@ code { font: 14px/1.6 ui-monospace, monospace; }
 
 @media (max-width: 700px) {
   .filters { display: grid; flex: 1 0 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #game { max-width: none; }
-  .filters::before { display: none; }
   .filters select { width: 100%; padding: 0 26px 0 9px; background-position: right 14px center, right 9px center; }
   #order { grid-column: span 2; width: 100%; }
   #period:not([hidden]) + #order { grid-column: auto; }
-  #game:has(+ #version:not([hidden])) { grid-column: span 2; }
   #order label { flex: 1; justify-content: center; padding: 0 4px; }
   .site-head { display: block; height: auto; padding: 0; }
   .site-brand { display: block; padding: 11px 16px 5px; }

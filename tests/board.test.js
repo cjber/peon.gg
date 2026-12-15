@@ -8,6 +8,7 @@ import { handle } from "../lib/board-api.js";
 import { boardMarkdown, requestMarkdown } from "../lib/board-markdown.js";
 import { serveMcp } from "../lib/mcp.js";
 import { authorizationServer, connect as connectApp } from "../lib/oauth.js";
+import { GAMES } from "../public/lib/games.js";
 import { D1 } from "./d1.js";
 
 const SITE = "https://peon.gg";
@@ -176,8 +177,20 @@ test("a request can be for any game on CurseForge, with its own icons, versions 
   // A new request shows at once on its game's board too, which is kept apart from the board for every game.
   const stardewBoard = async () => (await call(null, "GET", "/api/board?game=669")).requests.length;
   const shown = await stardewBoard();
+  // The home page counts each game's open requests, most first, and counts a new one at once.
+  const counts = async () => (await call(null, "GET", "/api/games")).games;
+  assert.deepEqual(await counts(), [
+    [1, 1],
+    [432, 1],
+    [669, 1],
+  ]);
   await call(ANN, "POST", "/api/requests", asked({ game: 669, icon: 4644, versions: [], title: "Sort the chests by colour" }));
   assert.equal(await stardewBoard(), shown + 1);
+  assert.deepEqual(await counts(), [
+    [669, 2],
+    [1, 1],
+    [432, 1],
+  ]);
 
   mods = [addon({ gameId: 669, slug: "tractor-mod", latestFiles: [file(587, "2026-12-01T00:00:00Z")] })];
   const wrongGame = await call(BOB, "POST", `/api/requests/${stardew.id}/builds`, link);
@@ -1030,7 +1043,7 @@ test("the sitemap lists visible requests at the site's own address, whichever ho
   const listed = [...(await (await get()).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => address);
   assert.deepEqual(
     listed,
-    ["/", "/build/", "/leaderboard/", "/privacy/", `/requests/${shown}`].map((path) => SITE + path),
+    ["/", ...[...GAMES.values()].map(({ slug }) => `/${slug}`), "/build/", "/leaderboard/", "/privacy/", `/requests/${shown}`].map((path) => SITE + path),
   );
 
   t.mock.method(console, "error", () => {});

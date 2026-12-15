@@ -1,6 +1,7 @@
 // Written by scripts/update-games.js from the CurseForge Core API; run it again rather than editing this file. Each game by its
-// CurseForge id: `word` is what its players call what they ask for ("addon" or "mod"), `cover` its art, and `icons` the category
-// icons a request for it can wear, as [category id, name, address]. World of Warcraft's requests wear the game's own icons instead,
+// CurseForge id: `word` is what its players call what they ask for ("addon" or "mod"), `tile` its box art (null when CurseForge
+// keeps none on its own servers), `icon` its square icon, and `icons` the category icons a request for it can wear, as
+// [category id, name, address]. World of Warcraft's requests wear the game's own icons instead,
 // from icon-choices.js.
 export const GAMES = new Map([
   [
@@ -9,7 +10,8 @@ export const GAMES = new Map([
       slug: "wow",
       name: "World of Warcraft",
       word: "addon",
-      cover: "https://media.forgecdn.net/game-covers/1_953f85b1-1a49-456b-be44-657ea7fb7e5d.jpg",
+      tile: "https://media.forgecdn.net/game-box-art/1_b6157245-1827-4f52-82ac-2b8b67d38521.jpg",
+      icon: "https://media.forgecdn.net/avatars/63/986/636148993918069601.png",
       icons: [
         [1067, "Achievements", "https://media.forgecdn.net/avatars/54/462/636135209763346389.png"],
         [1018, "Action Bars", "https://media.forgecdn.net/avatars/54/454/636135209718137182.png"],
@@ -51,7 +53,8 @@ export const GAMES = new Map([
       slug: "tsw",
       name: "The Secret World",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/64_f1e0afa1-fb84-4b30-be7b-668e6fd37894.webp",
+      tile: "https://media.forgecdn.net/game-tiles/tsw.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/760/638054972345226215.png",
       icons: [
         [223, "Achievements", "https://media.forgecdn.net/avatars/77/408/636174089522212293.jpg"],
         [224, "Action Bars", "https://media.forgecdn.net/avatars/77/409/636174089545246048.jpg"],
@@ -80,7 +83,8 @@ export const GAMES = new Map([
       slug: "sc2",
       name: "StarCraft II",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/65_84b1bfee-fb4a-488c-8c47-328ecac0de2f.webp",
+      tile: "https://media.forgecdn.net/game-tiles/StarCraft+II+Tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/1070/16/638605222444192313.webp",
       icons: [
         [87, "3D Models", "https://media.forgecdn.net/avatars/79/214/636177561110879482.png"],
         [86, "AI", "https://media.forgecdn.net/avatars/79/213/636177561086073526.png"],
@@ -111,7 +115,8 @@ export const GAMES = new Map([
       slug: "rom",
       name: "Runes of Magic",
       word: "addon",
-      cover: "https://media.forgecdn.net/game-covers/335_f02f336b-ca21-49ac-9576-aaea45642302.webp",
+      tile: "https://media.forgecdn.net/game-tiles/Runes+of+Magic+Tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/76/698/636173120361240569.png",
       icons: [
         [4582, "Action Bars", "https://media.forgecdn.net/avatars/76/692/636173044727261190.png"],
         [4575, "Artwork", "https://media.forgecdn.net/avatars/76/685/636173044628279840.png"],
@@ -138,7 +143,8 @@ export const GAMES = new Map([
       slug: "worldoftanks",
       name: "World of Tanks",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/423_67ef25da-ad0a-4191-9b65-d1420caf4b4e.webp",
+      tile: "https://media.forgecdn.net/game-tiles/World+of+Tanks+Tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/77/677/636174916166063366.png",
       icons: [
         [188, "Sounds", "https://media.forgecdn.net/avatars/77/656/636174838211769453.jpg"],
         [210, "Tools", "https://media.forgecdn.net/avatars/77/657/636174838224313111.jpg"],
@@ -153,7 +159,8 @@ export const GAMES = new Map([
       slug: "rift",
       name: "Rift",
       word: "addon",
-      cover: "https://media.forgecdn.net/game-covers/424_66a99950-2169-4a89-a392-79f28434b11c.webp",
+      tile: "https://media.forgecdn.net/game-tiles/rift_tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/751/638054969923607845.png",
       icons: [
         [4568, "Action Bars", "https://media.forgecdn.net/avatars/76/342/636172220670459722.png"],
         [4565, "Buffs & Debuffs", "https://media.forgecdn.net/avatars/76/339/636172220599408033.png"],
@@ -171,7 +178,8 @@ export const GAMES = new Map([
       slug: "terraria",
       name: "Terraria",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/431_21b31ce9-7f83-4a5a-8669-34d72434055d.webp",
+      tile: null,
+      icon: "https://media.forgecdn.net/avatars/65/488/636162973579653614.png",
       icons: [
         [4745, "Items", "https://media.forgecdn.net/avatars/173/54/636741008356743707.png"],
         [4747, "Optimizations", "https://media.forgecdn.net/avatars/173/57/636741008783617052.png"],
@@ -186,7 +194,8 @@ export const GAMES = new Map([
       slug: "minecraft",
       name: "Minecraft",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/432_5076448d-feda-439b-9d63-ce86b70459ef.webp",
+      tile: "https://media.forgecdn.net/game-box-art/432_bc6c42ce-5dd9-496a-a5cd-a51cf3584008.jpg",
+      icon: "https://media.forgecdn.net/avatars/1070/13/638605220544214742.webp",
       icons: [
         [426, "Addons", "https://media.forgecdn.net/avatars/5/998/635351477886290676.png"],
         [422, "Adventure and RPG", "https://media.forgecdn.net/avatars/6/37/635351497295252123.png"],
@@ -223,7 +232,8 @@ export const GAMES = new Map([
       slug: "wildstar",
       name: "WildStar",
       word: "addon",
-      cover: "https://media.forgecdn.net/game-covers/454_a66a9b93-561f-48de-ac37-c98efb833811.webp",
+      tile: "https://media.forgecdn.net/game-tiles/WildStar+Tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/762/638054972820516108.png",
       icons: [
         [4401, "Action Bars", "https://media.forgecdn.net/avatars/2/550/635302141103625369.png"],
         [4402, "Artwork and Decoration", "https://media.forgecdn.net/avatars/2/502/635301627919403436.png"],
@@ -257,7 +267,8 @@ export const GAMES = new Map([
       slug: "teso",
       name: "The Elder Scrolls Online",
       word: "addon",
-      cover: "https://media.forgecdn.net/game-covers/455_0f804f70-a0aa-49a4-8ca4-a87ecde9f0b1.webp",
+      tile: "https://media.forgecdn.net/game-tiles/The+Elder+Scrolls+Online+Tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/77/188/636173283407439352.png",
       icons: [
         [332, "Action Bars", "https://media.forgecdn.net/avatars/77/157/636173207883337008.png"],
         [346, "Artwork and Decoration", "https://media.forgecdn.net/avatars/77/161/636173207936805791.png"],
@@ -290,7 +301,8 @@ export const GAMES = new Map([
       slug: "darkestdungeon",
       name: "Darkest Dungeon",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/608_b4b08960-1bc0-463b-b925-b6a53c8bf94c.webp",
+      tile: "https://media.forgecdn.net/game-tiles/Darkest+Dungeon+Tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/742/638054967772267278.png",
       icons: [
         [4619, "Classes", "https://media.forgecdn.net/avatars/128/684/636449822998535721.png"],
         [4614, "Gameplay", "https://media.forgecdn.net/avatars/128/679/636449820118611738.png"],
@@ -307,7 +319,8 @@ export const GAMES = new Map([
       slug: "stardewvalley",
       name: "Stardew Valley",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/669_2f52477c-020b-4c7e-b999-42a8b70c6854.webp",
+      tile: "https://media.forgecdn.net/game-box-art/669_209fe9db-8194-4f08-9361-108da5e1759a.webp",
+      icon: "https://media.forgecdn.net/avatars/1070/14/638605221454973991.webp",
       icons: [
         [4644, "Achivements", "https://media.forgecdn.net/avatars/144/82/636553634488252483.jpeg"],
         [6401, "Audio", "https://media.forgecdn.net/avatars/824/494/638209644315552714.png"],
@@ -355,7 +368,8 @@ export const GAMES = new Map([
       slug: "civ6",
       name: "Sid Meier's Civilization VI",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/727_05c0bca5-466e-45de-bbad-62ae2f58a667.webp",
+      tile: "https://media.forgecdn.net/game-tiles/civilization-6.png",
+      icon: "https://media.forgecdn.net/avatars/652/740/638054967355252694.png",
       icons: [
         [4855, "Building", "https://media.forgecdn.net/avatars/369/581/637539137601059034.png"],
         [4853, "Civilization", "https://media.forgecdn.net/avatars/369/582/637539137693835607.png"],
@@ -372,7 +386,8 @@ export const GAMES = new Map([
       slug: "kerbal",
       name: "Kerbal Space Program",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/4401_e37cf34f-71b8-48b0-a877-712349fff968.webp",
+      tile: "https://media.forgecdn.net/game-box-art/4401_adcb13d8-0eec-420b-8b01-ede89646f57f.webp",
+      icon: "https://media.forgecdn.net/avatars/1070/101/638605301275466053.webp",
       icons: [
         [4448, "Command and Control", "https://media.forgecdn.net/avatars/2/707/635326313224460818.png"],
         [4456, "Gameplay", "https://media.forgecdn.net/avatars/2/715/635326316294929313.png"],
@@ -396,7 +411,8 @@ export const GAMES = new Map([
       slug: "swlegends",
       name: "Secret World Legends",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/4455_d5a9f326-3d63-494e-b080-cd58260f6067.webp",
+      tile: "https://media.forgecdn.net/game-tiles/Secret+World+Legends+Tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/754/638054970768371241.png",
       icons: [
         [4593, "Achievements", "https://media.forgecdn.net/avatars/77/408/636174089522212293.jpg"],
         [4594, "Action Bars", "https://media.forgecdn.net/avatars/77/409/636174089545246048.jpg"],
@@ -425,7 +441,8 @@ export const GAMES = new Map([
       slug: "final-fantasy-iv",
       name: "Final Fantasy IV",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-box-art/4741_b22d5fcb-ee2f-445a-8f1e-958be5a3889c.png",
+      tile: "https://media.forgecdn.net/game-box-art/4741_b22d5fcb-ee2f-445a-8f1e-958be5a3889c.png",
+      icon: null,
       icons: [
         [5851, "Battle Scene", "https://media.forgecdn.net/avatars/629/876/638028224719361036.png"],
         [5852, "Enemy Sprite", "https://media.forgecdn.net/avatars/629/877/638028224794390919.png"],
@@ -447,7 +464,8 @@ export const GAMES = new Map([
       slug: "final-fantasy-vi",
       name: "Final Fantasy VI",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/4773_b64449b5-cb2d-492a-bb73-e9ad1ab2dce4.webp",
+      tile: "https://media.forgecdn.net/game-box-art/4773_0069c4c2-18b0-4885-a439-25adb81b9a82.png",
+      icon: "https://media.forgecdn.net/avatars/652/745/638054968911430508.png",
       icons: [
         [5751, "Battle Scene", "https://media.forgecdn.net/avatars/615/215/638000573061940135.png"],
         [5784, "Enemy Sprite", "https://media.forgecdn.net/avatars/629/748/638028119090889920.png"],
@@ -469,7 +487,8 @@ export const GAMES = new Map([
       slug: "final-fantasy-ii",
       name: "Final Fantasy II",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-box-art/5001_2e6573c1-186c-4259-9d1b-ead9dad7d381.png",
+      tile: "https://media.forgecdn.net/game-box-art/5001_2e6573c1-186c-4259-9d1b-ead9dad7d381.png",
+      icon: null,
       icons: [
         [5817, "Battle Scene", "https://media.forgecdn.net/avatars/629/836/638028218085036413.png"],
         [5818, "Enemy Sprite", "https://media.forgecdn.net/avatars/629/838/638028218171356347.png"],
@@ -491,7 +510,8 @@ export const GAMES = new Map([
       slug: "final-fantasy-v",
       name: "Final Fantasy V",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-box-art/5021_e7882608-f934-457d-8b8f-1b584a9df1c0.png",
+      tile: "https://media.forgecdn.net/game-box-art/5021_e7882608-f934-457d-8b8f-1b584a9df1c0.png",
+      icon: null,
       icons: [
         [5869, "Battle Scene", "https://media.forgecdn.net/avatars/629/908/638028237563445762.png"],
         [5870, "Enemy Sprite", "https://media.forgecdn.net/avatars/629/909/638028237630185601.png"],
@@ -513,7 +533,8 @@ export const GAMES = new Map([
       slug: "final-fantasy-iii",
       name: "Final Fantasy III",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-box-art/5026_3912d352-bdf6-496a-bbee-a07d2377771b.png",
+      tile: "https://media.forgecdn.net/game-box-art/5026_3912d352-bdf6-496a-bbee-a07d2377771b.png",
+      icon: null,
       icons: [
         [5834, "Battle Scene", "https://media.forgecdn.net/avatars/629/858/638028222178164877.png"],
         [5835, "Enemy Sprite", "https://media.forgecdn.net/avatars/629/859/638028222279884940.png"],
@@ -535,7 +556,8 @@ export const GAMES = new Map([
       slug: "final-fantasy-i",
       name: "Final Fantasy I",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-box-art/5230_eb60e5f3-b539-4f2b-b76b-21ba5df40519.png",
+      tile: "https://media.forgecdn.net/game-box-art/5230_eb60e5f3-b539-4f2b-b76b-21ba5df40519.png",
+      icon: null,
       icons: [
         [5800, "Battle Scene", "https://media.forgecdn.net/avatars/629/814/638028214329410855.png"],
         [5801, "Enemy Sprite", "https://media.forgecdn.net/avatars/629/815/638028214434870457.png"],
@@ -557,7 +579,8 @@ export const GAMES = new Map([
       slug: "surviving-mars",
       name: "Surviving Mars",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/61489_b2d9b15d-35d2-4e5f-a8bd-ccc25e2dee11.webp",
+      tile: "https://media.forgecdn.net/game-tiles/Surviving+Mars+Tile.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/758/638054971686927279.png",
       icons: [
         [4663, "Buildings", "https://media.forgecdn.net/avatars/156/559/636639926339742402.png"],
         [4665, "Crops", "https://media.forgecdn.net/avatars/156/560/636639926563027994.png"],
@@ -575,7 +598,8 @@ export const GAMES = new Map([
       slug: "minecraft-dungeons",
       name: "Minecraft Dungeons",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/69271_eee4443c-d02f-4054-a5f1-fd4952744a4f.webp",
+      tile: "https://media.forgecdn.net/game-tiles/minecraft-dungeons.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/749/638054969632688688.png",
       icons: [
         [4945, "Capes", "https://media.forgecdn.net/avatars/403/773/637613294606606179.png"],
         [4947, "Maps", "https://media.forgecdn.net/avatars/403/776/637613294999444507.png"],
@@ -594,7 +618,8 @@ export const GAMES = new Map([
       slug: "among-us",
       name: "Among Us",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/69761_8f3e6ae0-c19e-4f6c-9b9c-5267e88cc588.webp",
+      tile: "https://media.forgecdn.net/game-tiles/among-us.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/737/638054966435845908.png",
       icons: [
         [4821, "Game Modes", "https://media.forgecdn.net/avatars/336/803/637473449840111630.png"],
         [4816, "GUIs", "https://media.forgecdn.net/avatars/335/942/637471553083979151.png"],
@@ -612,7 +637,8 @@ export const GAMES = new Map([
       slug: "hytale",
       name: "Hytale",
       word: "mod",
-      cover: "https://cfcore-assets.forgecdn.net/game-covers/03280f8d-059b-496c-9f0c-7333fc0c8cc3.png",
+      tile: "https://media.forgecdn.net/game-box-art/70216_fa616440-8ef1-4dd1-80dc-1bd2b2d92fc0.jpg",
+      icon: "https://media.forgecdn.net/avatars/1524/507/638989900160249730.png",
       icons: [
         [10794, '"New Worlds" Finalists', "https://media.forgecdn.net/avatars/1792/800/639135848719663571.png"],
         [9285, "Blocks", "https://media.forgecdn.net/avatars/1598/255/639032878915275566.png"],
@@ -638,7 +664,8 @@ export const GAMES = new Map([
       slug: "chronicles-of-arcadia",
       name: "Chronicles of Arcadia",
       word: "addon",
-      cover: "https://cfcore-assets.forgecdn.net/game-covers/51e467e7-da28-4980-bdb1-4a1787389ecd.jpg",
+      tile: "https://cfcore-assets.forgecdn.net/game-tiles/7ad5975f-81c5-4ffb-b809-c283dc1ac986.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/741/638054967544087957.png",
       icons: [
         [4784, "Action Bars", "https://media.forgecdn.net/avatars/187/431/636839522363983310.png"],
         [4785, "Artwork", "https://media.forgecdn.net/avatars/187/432/636839522506169875.png"],
@@ -665,7 +692,8 @@ export const GAMES = new Map([
       slug: "minecraft-bedrock",
       name: "Minecraft Bedrock",
       word: "addon",
-      cover: "https://media.forgecdn.net/game-covers/78022_3a995bc2-3138-4b4b-b009-42df48eee1aa.webp",
+      tile: "https://media.forgecdn.net/game-box-art/78022_9a53743e-4327-4532-ae9d-298208adacb6.jpg",
+      icon: "https://media.forgecdn.net/avatars/652/316/638053973637065420.png",
       icons: [
         [8834, "Armor, Tools, and Weapons", "https://media.forgecdn.net/avatars/1376/210/638893032951644741.png"],
         [8825, "Cosmetics", "https://media.forgecdn.net/avatars/1376/160/638893011170738948.png"],
@@ -695,7 +723,8 @@ export const GAMES = new Map([
       slug: "sims4",
       name: "The Sims 4",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/78062_f27b573d-a698-4755-9861-ca6f910a9196.webp",
+      tile: "https://media.forgecdn.net/game-box-art/78062_716f85f4-3daa-4c95-977b-d615d192ca63.webp",
+      icon: "https://media.forgecdn.net/avatars/1070/17/638605223094593241.webp",
       icons: [
         [5924, "Aspirations", "https://media.forgecdn.net/avatars/636/615/638039386272936362.png"],
         [5941, "Bug Fixes", "https://media.forgecdn.net/avatars/637/383/638040367074191968.png"],
@@ -720,7 +749,8 @@ export const GAMES = new Map([
       slug: "demeo",
       name: "Demeo",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/78135_b8970d8d-91f4-4353-8e67-2aa5f3e499bb.webp",
+      tile: "https://cfcore-assets.forgecdn.net/game-tiles/eaf07d14-8695-4f69-bd0c-78af44f94b4c.png",
+      icon: "https://media.forgecdn.net/avatars/468/250/637751406649699690.png",
       icons: [
         [5226, "Gameplay", "https://media.forgecdn.net/avatars/470/584/637757743107393558.png"],
         [5227, "Libraries", "https://media.forgecdn.net/avatars/470/582/637757742803294423.png"],
@@ -736,7 +766,8 @@ export const GAMES = new Map([
       slug: "rushdown-revolt",
       name: "Rushdown Revolt",
       word: "mod",
-      cover: "https://cfcore-assets.forgecdn.net/game-covers/ffc7dc1a-65d7-43c0-94c3-d9be782b0dae.png",
+      tile: "https://cfcore-assets.forgecdn.net/game-tiles/123da7b8-996e-47be-a65f-da96368ccad4.png",
+      icon: "https://media.forgecdn.net/avatars/862/643/638271244666920150.png",
       icons: [[6558, "Skins", "https://media.forgecdn.net/avatars/869/325/638284440301098279.png"]],
     },
   ],
@@ -746,7 +777,8 @@ export const GAMES = new Map([
       slug: "tennis-elbow-4",
       name: "Tennis Elbow 4",
       word: "mod",
-      cover: "https://cfcore-assets.forgecdn.net/game-covers/db5df989-a709-4fa0-9400-90669456e126.png",
+      tile: "https://cfcore-assets.forgecdn.net/game-tiles/5ce2a487-5c5f-4756-a530-cde687972281.png",
+      icon: "https://media.forgecdn.net/avatars/861/359/638268958862786751.png",
       icons: [
         [6547, "Animations", "https://media.forgecdn.net/avatars/861/363/638268959907176935.png"],
         [6548, "Audio", "https://media.forgecdn.net/avatars/861/364/638268960006842616.png"],
@@ -764,7 +796,8 @@ export const GAMES = new Map([
       slug: "palworld",
       name: "Palworld",
       word: "mod",
-      cover: "https://cfcore-assets.forgecdn.net/game-covers/4bc0dfdd-aa26-46d7-ae7a-e23f2905c9cd.jpg",
+      tile: "https://cfcore-assets.forgecdn.net/game-tiles/88960e8a-e16b-42d5-9224-1754b66d2fee.png",
+      icon: "https://media.forgecdn.net/avatars/936/141/638413534976321166.jpg",
       icons: [
         [6897, "Audio", "https://media.forgecdn.net/avatars/940/732/638421385979210289.png"],
         [6898, "Gameplay", "https://media.forgecdn.net/avatars/940/733/638421386049750443.png"],
@@ -788,7 +821,8 @@ export const GAMES = new Map([
       slug: "helldivers-2",
       name: "Helldivers 2",
       word: "mod",
-      cover: "https://cfcore-assets.forgecdn.net/game-covers/1a77bb75-1f11-417c-9ea2-294aff1dcc84.png",
+      tile: "https://cfcore-assets.forgecdn.net/game-tiles/4c15b7e5-8bd9-4073-b233-9543f6c81b4d.png",
+      icon: "https://media.forgecdn.net/avatars/952/28/638441936476298295.png",
       icons: [
         [6987, "Audio", "https://media.forgecdn.net/avatars/952/29/638441936935830357.png"],
         [6988, "Gameplay", "https://media.forgecdn.net/avatars/952/30/638441937053618492.png"],
@@ -804,7 +838,8 @@ export const GAMES = new Map([
       slug: "hogwarts-legacy",
       name: "Hogwarts Legacy",
       word: "mod",
-      cover: "https://cfcore-assets.forgecdn.net/game-covers/f15f6468-e0d2-493a-a45c-30fa2ea60647.jpg",
+      tile: "https://cfcore-assets.forgecdn.net/game-tiles/99f48389-b49e-4b9f-b6ef-a0979638cf5b.jpg",
+      icon: "https://media.forgecdn.net/avatars/1069/302/638604223320170936.png",
       icons: [[87986, "Hogwarts Legacy", "https://media.forgecdn.net/avatars/1069/302/638604223320170936.png"]],
     },
   ],
@@ -814,7 +849,8 @@ export const GAMES = new Map([
       slug: "inzoi",
       name: "inZOI",
       word: "mod",
-      cover: "https://cfcore-assets.forgecdn.net/game-covers/73d5730f-02cc-497f-9e38-aaee2e002824.png",
+      tile: "https://cfcore-assets.forgecdn.net/game-tiles/7398ff8f-718c-4eba-9f67-e08a5fef68df.png",
+      icon: "https://media.forgecdn.net/avatars/1309/398/638851405399194385.png",
       icons: [
         [8373, "Gameplay", "https://media.forgecdn.net/avatars/1488/100/638966966164245145.png"],
         [8375, "Translation", "https://media.forgecdn.net/avatars/1488/102/638966966614769079.png"],
@@ -827,7 +863,8 @@ export const GAMES = new Map([
       slug: "windrose",
       name: "Windrose",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/99078_d1033352-0756-4114-9f44-86a1d2608bd7.jpg",
+      tile: "https://media.forgecdn.net/game-box-art/99078_e3efaee4-8f2e-4dcb-891a-413307a6129d.jpg",
+      icon: "https://media.forgecdn.net/avatars/1757/931/639118427749872653.jpg",
       icons: [
         [10763, "Admin Tools", "https://media.forgecdn.net/avatars/1766/608/639122915842419363.png"],
         [10762, "Armor/Weapons", "https://media.forgecdn.net/avatars/1766/607/639122915754919486.png"],
@@ -847,7 +884,8 @@ export const GAMES = new Map([
       slug: "subnautica-2",
       name: "Subnautica 2",
       word: "mod",
-      cover: "https://media.forgecdn.net/game-covers/99704_31c31ffa-2be3-4eeb-ab6b-c8aa9d2fcc8e.webp",
+      tile: "https://media.forgecdn.net/game-box-art/99704_00bc89a7-b7b6-4a18-9843-589ab41b4aac.webp",
+      icon: "https://media.forgecdn.net/avatars/1812/954/639146242997546464.webp",
       icons: [
         [10810, "Adventure", "https://media.forgecdn.net/avatars/1795/618/639137466419738898.png"],
         [10811, "Audio", "https://media.forgecdn.net/avatars/1795/619/639137466586318609.png"],

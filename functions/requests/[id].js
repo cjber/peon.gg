@@ -30,7 +30,7 @@ export async function onRequestGet(context) {
     return new Response(instead.body, { status: refused ? 404 : 500, headers: instead.headers });
   }
   const { game, title, body, versions } = found;
-  const { name: gameName, word } = GAMES.get(game);
+  const { name: gameName, slug, word } = GAMES.get(game);
   const anItem = aWord(word);
   const url = new URL(`/requests/${id}`, request.url).href;
   const set = (value) => ({ element: (element) => void element.setAttribute("content", value) });
@@ -48,8 +48,12 @@ export async function onRequestGet(context) {
     .on("#prompt", { element: (element) => void element.setInnerContent(`Read ${url}.md and build the ${word} it asks for.`) })
     .on("#request-versions", {
       element: (element) =>
-        // The game's name is text; only the versions, which are ours, are markup.
-        void element.setInnerContent(`For ${gameName}`).append(versions.length ? `: ${versions.map(versionHtml).join(", ")}` : "", { html: true }),
+        // The game's name is text, linked to the game's page; only the slug and the versions, which are ours, are markup.
+        void element
+          .setInnerContent("For ")
+          .append(`<a href="/${slug}">`, { html: true })
+          .append(gameName)
+          .append(`</a>${versions.length ? `: ${versions.map(versionHtml).join(", ")}` : ""}`, { html: true }),
     })
     .on('label[for="build-url"]', { element: (element) => void element.setInnerContent(`Know ${anItem} that does this?`) })
     .on("#build-form button", { element: (element) => void element.setInnerContent(`Add this ${word}`) })

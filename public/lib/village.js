@@ -16,6 +16,24 @@ const BUILDERS = ["w0", "w1", "w2", "w3"];
 const percent = (share) => `${share * 100}%`;
 
 /**
+ * What the village shows of a board: the house being built is the request somebody claimed last, or the top one without a
+ * build while nobody has claimed any.
+ */
+export function villageOf({ requests, claims, builds }) {
+  const href = (id) => `/requests/${id}`;
+  const [claim] = claims;
+  const top = requests.find(({ builds }) => !builds);
+  const once = (list) => list.filter(({ name }, index) => list.findIndex((other) => other.name === name) === index);
+  return {
+    site: claim
+      ? { name: claim.title, note: "Being built", href: href(claim.request) }
+      : top && { name: top.title, note: "Needs a builder", href: href(top.id) },
+    builders: once(claims.map(({ user, request }) => ({ name: user, href: href(request) }))),
+    houses: once(builds.map(({ name, request }) => ({ name, href: href(request) }))),
+  };
+}
+
+/**
  * Fills `root`, which holds the picture. Returns a function that shows the board: `site` is the request on the
  * half-built house ({ name, note, href }), `builders` and `houses` are lists of { name, href }, newest first.
  */
@@ -31,10 +49,10 @@ export async function openVillage(root) {
     const { orcs, site, plots, yard } = layout[view];
     const houses = board.houses.slice(0, plots.length).reverse();
     const builders = board.builders.slice(0, BUILDERS.length);
-    const orc = (name, time) => sprite(`village/${view}-${name}.webp`, orcs[name].rect, still.matches ? 0 : time);
+    const orc = (name, time) => sprite(`/village/${view}-${name}.webp`, orcs[name].rect, still.matches ? 0 : time);
 
-    picture.querySelector("source").srcset = `village/phone-${houses.length}.webp`;
-    picture.querySelector("img").src = `village/wide-${houses.length}.webp`;
+    picture.querySelector("source").srcset = `/village/phone-${houses.length}.webp`;
+    picture.querySelector("img").src = `/village/wide-${houses.length}.webp`;
     root.replaceChildren(
       picture,
       ...builders.map((_, index) => orc(BUILDERS[index], SWING)),
@@ -100,12 +118,12 @@ function nameplate({ name, note, href, className = "" }, [x, y]) {
   return node;
 }
 
-// Keeps every name inside the yard. One that would cover the form or a name placed before it moves up a line, and is
+// Keeps every name inside the yard. One that would cover the yard's box or a name placed before it moves up a line, and is
 // left out if that covers something too.
 function placeNames(root) {
   const scene = root.getBoundingClientRect();
   const yard = root.parentElement.getBoundingClientRect();
-  const taken = [document.getElementById("ask").getBoundingClientRect()];
+  const taken = [root.parentElement.querySelector(".ask-box").getBoundingClientRect()];
   for (const node of root.querySelectorAll(".nameplate")) {
     const { offsetWidth: width, offsetHeight: height } = node;
     const x = scene.left + node.dataset.x * scene.width;
