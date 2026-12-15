@@ -1,4 +1,5 @@
 // Triggers the finder on peon.gg every five minutes. It has no bindings or secrets: the route uses its own D1 state.
+// Deployed by hand with "npx wrangler deploy -c workers/finder/wrangler.jsonc" when it changes.
 {
   "name": "peon-finder",
   "main": "src/index.js",
