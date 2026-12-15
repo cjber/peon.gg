@@ -9,9 +9,22 @@ const realFetch = globalThis.fetch;
 const realNow = Date.now;
 const WOW = "https://us.forums.blizzard.com/en/wow";
 const SC2 = "https://us.forums.blizzard.com/en/sc2";
+const TERRARIA = "https://forums.terraria.org/index.php";
+const SDV = "https://forums.stardewvalley.net";
 const IDEA = { title: "Show who rolled need", details: "A list of rolls.", version: "era", icon: "Gold Bar", searches: ["loot roll", "rolls"] };
-const FORUMS = ["wow:35", "wow:347", "wow:171", "wow:254", "wow:335", "wow:172", "sc2:5", "sc2:12"];
-let env, answers, asked, alerts, topics, posts, clock, forumStatus, reads, searches;
+const FORUMS = ["wow:35", "wow:347", "wow:171", "wow:254", "wow:335", "wow:172", "sc2:5", "sc2:12", "terraria:119", "terraria:41", "sdv:27", "sdv:22"];
+const FEED_BY_KEY = new Map([
+  ["terraria:119", "https://forums.terraria.org/index.php?forums/mods-tools.119/index.rss"],
+  ["terraria:41", "https://forums.terraria.org/index.php?forums/game-suggestions.41/index.rss"],
+  ["sdv:27", "https://forums.stardewvalley.net/forums/modding-discussion-creation.27/index.rss"],
+  ["sdv:22", "https://forums.stardewvalley.net/forums/game-suggestions.22/index.rss"],
+]);
+const FEEDS = new Map([...FEED_BY_KEY].map(([key, url]) => [url, key]));
+const EMPTY_FEED = '<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel></channel></rss>';
+const feedItem = ({ id, title, rawTitle, date = "Thu, 14 Jan 2027 10:00:00 +0000" }) =>
+  `<item><title>${rawTitle ?? title}</title><pubDate>${date}</pubDate><link>https://forums.example/threads/${id}/</link><guid isPermaLink="false">urn:xenforo:thread:${id}</guid></item>`;
+const feedXml = (...items) => `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>${items.join("")}</channel></rss>`;
+let env, answers, asked, alerts, topics, topicPages, posts, clock, forumStatus, reads, searches, feeds, threadPages;
 
 beforeEach(() => {
   asked = [];
@@ -20,9 +33,12 @@ beforeEach(() => {
   searches = [];
   answers = [];
   forumStatus = 200;
+  topicPages = null;
+  feeds = new Map();
+  threadPages = new Map();
   topics = [
-    { id: 11, title: "Who rolled need?", created_at: "2026-12-01T10:00:00Z" },
-    { id: 12, title: "Nerf paladins", created_at: "2026-12-01T11:00:00Z" },
+    { id: 11, title: "Who rolled need?", created_at: "2027-01-14T10:00:00Z" },
+    { id: 12, title: "Nerf paladins", created_at: "2027-01-14T11:00:00Z" },
   ];
   posts = [{ cooked: '<aside class="quote">old words</aside><p>I can&#39;t see &amp; want to</p>' }, { cooked: "<p>Same</p>" }];
   clock = 1_800_000_000_000;
@@ -54,8 +70,13 @@ beforeEach(() => {
     }
     reads.push(url);
     if (forumStatus !== 200) return new Response("", { status: forumStatus });
-    if (/\/c\/\d+\.json/.test(url)) return Response.json({ topic_list: { topics } });
+    if (/\/c\/\d+\.json/.test(url)) {
+      const page = new URL(url).searchParams.get("page") ?? "0";
+      return Response.json({ topic_list: { topics: topicPages ? (topicPages[page] ?? []) : topics } });
+    }
+    if (/\.rss$/.test(url)) return new Response(feeds.get(url) ?? EMPTY_FEED, { status: 200, headers: { "Content-Type": "application/rss+xml" } });
     if (/\/t\/\d+\.json/.test(url)) return Response.json({ title: topics[0].title, post_stream: { posts } });
+    if (threadPages.has(url)) return new Response(threadPages.get(url), { status: 200, headers: { "Content-Type": "text/html" } });
     throw new Error(`unexpected request to ${url}`);
   };
 });
@@ -68,21 +89,23 @@ afterEach(() => {
 
 const step = () => findIdeas({ env, url: new URL("https://peon.gg/api/finder") });
 const thread = (id) => env.DB.sqlite.prepare("SELECT * FROM finder_threads WHERE id = ?").get(id);
+const forumRow = (id) => env.DB.sqlite.prepare("SELECT * FROM finder_forums WHERE id = ?").get(id);
 const requests = () =>
   env.DB.sqlite
     .prepare("SELECT game, title, body, icon, versions, source_url, user_id FROM requests")
     .all()
     .map((row) => ({ ...row }));
-// Every forum but these was looked at just now.
+// Every forum but these was looked at just now, and is caught up.
 const lookedAt = (...left) =>
   env.DB.sqlite
-    .prepare("INSERT OR REPLACE INTO finder_forums (id, checked) SELECT value, ? FROM json_each(?)")
+    .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(Math.floor(clock / 1000), JSON.stringify(FORUMS.filter((id) => !left.includes(id))));
+const forumKey = (url) => FEEDS.get(url) ?? url.replace(/^.*\/en\/(\w+)\/c\/(\d+).*$/, "$1:$2");
 
 test("a wish no addon answers goes on its game's board, and one an addon answers does not", async () => {
   answers = [{ threads: [1, 2, 9] }, { reason: "", idea: IDEA }, { addons: [] }, { reason: "", idea: IDEA }, { addons: [1] }];
   assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
-  assert.equal(reads[0], `${WOW}/c/35.json?order=created`);
+  assert.equal(reads[0], `${WOW}/c/35.json?order=created&page=0`);
   assert.equal(asked[0][1].content, "1. Who rolled need?\n2. Nerf paladins");
   assert.match(asked[0][0].content, /World of Warcraft/);
   // The newest first.
@@ -114,7 +137,7 @@ test("a StarCraft II forum's wish has no version and searches that game", async 
   lookedAt("sc2:5");
   answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "Hero Defense" } }, { addons: [] }];
   await step();
-  assert.equal(reads[0], `${SC2}/c/5.json?order=created`);
+  assert.equal(reads[0], `${SC2}/c/5.json?order=created&page=0`);
   assert.match(asked[0][0].content, /StarCraft II/);
   await step();
   assert.equal(reads[1], `${SC2}/t/11.json`);
@@ -174,16 +197,219 @@ test("a StarCraft II icon falls back to Miscellaneous", async () => {
 });
 
 test("each forum is looked at every six hours, and only its new threads", async () => {
-  for (let n = 0; n < FORUMS.length; n++) answers.push({ threads: [] });
+  env.DB.sqlite
+    .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, 0, 1, NULL FROM json_each(?)")
+    .run(JSON.stringify(FORUMS));
+  for (let n = 0; n < 8; n++) answers.push({ threads: [] });
   for (let n = 0; n < FORUMS.length + 2; n++) await step();
-  assert.deepEqual(
-    reads.map((url) => url.replace(/^.*\/en\/(\w+)\/c\/(\d+).*$/, "$1:$2")),
-    FORUMS,
-  );
+  assert.deepEqual(reads.map(forumKey), FORUMS);
   clock += 7 * 3_600_000;
   await step();
   assert.equal(reads.length, FORUMS.length + 1);
-  assert.equal(asked.length, FORUMS.length);
+  assert.equal(asked.length, 8);
+});
+
+test("a forum with no newest reads back a page per request until its days have passed, then scans as before", async () => {
+  lookedAt("wow:35");
+  topicPages = {
+    0: [
+      { id: 102, title: "Newer past wish", created_at: "2027-01-10T10:00:00Z" },
+      { id: 101, title: "Another past wish", created_at: "2027-01-09T10:00:00Z" },
+    ],
+    1: [{ id: 90, title: "Half a year back", created_at: "2026-06-01T10:00:00Z" }],
+    2: [
+      { id: 50, title: "Inside the year", created_at: "2026-06-02T10:00:00Z" },
+      { id: 40, title: "Too old", created_at: "2025-01-01T10:00:00Z" },
+    ],
+  };
+  answers = [{ threads: [] }, { threads: [] }, { threads: [] }, { threads: [] }];
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  assert.equal(reads[0], `${WOW}/c/35.json?order=created&page=0`);
+  assert.match(asked[0][1].content, /Newer past wish\n2\. Another past wish/);
+  assert.equal(forumRow("wow:35").backfill, 1);
+  assert.equal(forumRow("wow:35").newest, 102);
+  // Due again at once rather than after six hours.
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  assert.equal(reads[1], `${WOW}/c/35.json?order=created&page=1`);
+  assert.equal(forumRow("wow:35").backfill, 2);
+  assert.equal(forumRow("wow:35").newest, 102);
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  assert.equal(reads[2], `${WOW}/c/35.json?order=created&page=2`);
+  assert.equal(asked[2][1].content, "1. Inside the year\n2. Too old");
+  assert.equal(forumRow("wow:35").backfill, null);
+  assert.equal(forumRow("wow:35").newest, 102);
+  // Caught up and looked at just now, so it waits its six hours.
+  assert.deepEqual(await step(), { did: "nothing" });
+  topicPages = null;
+  topics = [{ id: 103, title: "Fresh now", created_at: "2027-01-15T07:00:00Z" }];
+  clock += 7 * 3_600_000;
+  await step();
+  assert.equal(reads[3], `${WOW}/c/35.json?order=created`);
+  assert.equal(asked[3][1].content, "1. Fresh now");
+});
+
+test("a back-fill page queues its picked threads", async () => {
+  lookedAt("wow:35");
+  topics = [{ id: 7, title: "A past wish", created_at: "2026-06-01T10:00:00Z" }];
+  answers = [{ threads: [1] }];
+  await step();
+  assert.deepEqual(
+    { ...thread("wow:7") },
+    {
+      id: "wow:7",
+      forum: "wow:35",
+      state: "new",
+      tries: 0,
+      tried: 0,
+      created: Math.floor(Date.parse("2026-06-01T10:00:00Z") / 1000),
+      title: "A past wish",
+    },
+  );
+});
+
+test("the year-long forums read further back than the 14 day ones", async () => {
+  const old = "2026-12-20T10:00:00Z";
+  lookedAt("sc2:5");
+  topics = [{ id: 5, title: "Old general wish", created_at: old }];
+  answers = [{ threads: [] }];
+  await step();
+  assert.equal(reads[0], `${SC2}/c/5.json?order=created&page=0`);
+  assert.equal(asked.length, 1);
+  assert.equal(forumRow("sc2:5").backfill, null);
+  assert.equal(forumRow("sc2:5").newest, 5);
+
+  env.DB.sqlite.prepare("DELETE FROM finder_forums WHERE id = 'wow:35'").run();
+  lookedAt("wow:35");
+  topics = [{ id: 5, title: "Old UI wish", created_at: old }];
+  answers = [{ threads: [] }];
+  await step();
+  assert.equal(reads[1], `${WOW}/c/35.json?order=created&page=0`);
+  assert.equal(asked.length, 2);
+  assert.equal(forumRow("wow:35").backfill, 1);
+  assert.equal(forumRow("wow:35").newest, 5);
+});
+
+test("a back-fill stops when a page has no topics", async () => {
+  lookedAt("sc2:12");
+  topicPages = { 0: [{ id: 20, title: "One past editor wish", created_at: "2027-01-10T10:00:00Z" }], 1: [] };
+  answers = [{ threads: [] }];
+  await step();
+  assert.equal(forumRow("sc2:12").backfill, 1);
+  assert.equal(forumRow("sc2:12").newest, 20);
+  await step();
+  assert.equal(reads[1], `${SC2}/c/12.json?order=created&page=1`);
+  assert.equal(asked.length, 1);
+  assert.equal(forumRow("sc2:12").backfill, null);
+  assert.equal(forumRow("sc2:12").newest, 20);
+});
+
+test("a Terraria feed's threads are read from their pages and posted with the game's own facts", async () => {
+  lookedAt("terraria:119");
+  const feedUrl = FEED_BY_KEY.get("terraria:119");
+  feeds.set(
+    feedUrl,
+    feedXml(
+      feedItem({ id: 62570, rawTitle: "Search my chests &amp; bags" }),
+      feedItem({ id: 60000, title: "Older wish", date: "Wed, 13 Jan 2027 10:00:00 +0000" }),
+    ),
+  );
+  const pageUrl = `${TERRARIA}?threads/62570/`;
+  const blocks = [
+    '<div class="bbWrapper"><div class="inner">I can&#039;t see &amp; want to</div></div>',
+    ...Array.from({ length: 8 }, (_, n) => `<div class="bbWrapper">Reply ${n + 1}</div>`),
+  ];
+  threadPages.set(pageUrl, `<html><body>${blocks.join("\n")}</body></html>`);
+  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "Items", searches: ["quality of life", "chests"] } }, { addons: [] }];
+  assert.deepEqual(await step(), { did: "scan", id: "terraria:119", posted: false });
+  assert.equal(reads[0], feedUrl);
+  assert.match(asked[0][0].content, /Terraria/);
+  assert.match(asked[0][0].content, /tModLoader/);
+  assert.equal(asked[0][1].content, "1. Search my chests & bags\n2. Older wish");
+  assert.deepEqual(
+    { ...thread("terraria:62570") },
+    {
+      id: "terraria:62570",
+      forum: "terraria:119",
+      state: "new",
+      tries: 0,
+      tried: 0,
+      created: Math.floor(Date.parse("Thu, 14 Jan 2027 10:00:00 +0000") / 1000),
+      title: "Search my chests & bags",
+    },
+  );
+  assert.equal(forumRow("terraria:119").newest, 62570);
+  assert.equal(forumRow("terraria:119").backfill, null);
+
+  assert.deepEqual(await step(), { did: "thread", id: "terraria:62570", posted: true });
+  assert.equal(reads[1], pageUrl);
+  assert.match(asked[1][1].content, /Forum: Mods & Tools/);
+  assert.match(asked[1][1].content, /First post: I can't see & want to\n\nReply: Reply 1/);
+  assert.match(asked[1][1].content, /Reply: Reply 7\n\n# Requests/);
+  assert.doesNotMatch(asked[1][1].content, /Reply 8/);
+  assert.match(asked[1][0].content, /Terraria/);
+  assert.match(asked[1][0].content, /tModLoader/);
+  assert.match(asked[1][0].content, /a reply, a setting or a named mod already solves it/);
+  assert.match(asked[1][0].content, /reports a bug that Re-Logic has to fix/);
+  assert.match(asked[1][0].content, /"Show every boss's health bar", "Search all my chests at once"/);
+  assert.match(asked[1][0].content, /such as "quality of life"/);
+  assert.equal(searches[0].get("gameId"), "431");
+  assert.equal(searches[0].get("gameVersionTypeId"), null);
+  assert.deepEqual(requests(), [{ game: 431, title: IDEA.title, body: IDEA.details, icon: 4745, versions: "[]", source_url: pageUrl, user_id: null }]);
+  assert.equal(thread("terraria:62570").state, "posted");
+  assert.match(alerts[0], /Terraria board: Show who rolled need[\s\S]*threads\/62570\//);
+});
+
+test("a Stardew Valley feed reads CDATA titles and falls back to its Misc icon", async () => {
+  lookedAt("sdv:27");
+  const feedUrl = FEED_BY_KEY.get("sdv:27");
+  feeds.set(feedUrl, feedXml(feedItem({ id: 19435, rawTitle: "<![CDATA[Automate & remember my crops]]>" })));
+  const pageUrl = `${SDV}/threads/19435/`;
+  threadPages.set(pageUrl, '<div class="bbWrapper">I&#039;m using SMAPI.</div><div class="bbWrapper"><blockquote>Quote</blockquote>Reply text</div>');
+  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["automation", "crops"] } }, { addons: [] }];
+  assert.deepEqual(await step(), { did: "scan", id: "sdv:27", posted: false });
+  assert.equal(reads[0], feedUrl);
+  assert.match(asked[0][0].content, /Stardew Valley/);
+  assert.match(asked[0][0].content, /SMAPI and Content Patcher/);
+  assert.match(asked[0][1].content, /Automate & remember my crops/);
+  assert.equal(thread("sdv:19435").title, "Automate & remember my crops");
+  assert.equal(forumRow("sdv:27").newest, 19435);
+  assert.equal(forumRow("sdv:27").backfill, null);
+  assert.deepEqual(await step(), { did: "thread", id: "sdv:19435", posted: true });
+  assert.equal(reads[1], pageUrl);
+  assert.match(asked[1][1].content, /Forum: Modding Discussion & Creation/);
+  assert.match(asked[1][1].content, /First post: I'm using SMAPI\./);
+  assert.match(asked[1][1].content, /Reply: Quote Reply text/);
+  assert.match(asked[1][0].content, /Stardew Valley/);
+  assert.match(asked[1][0].content, /SMAPI and Content Patcher/);
+  assert.match(asked[1][0].content, /reports a bug that ConcernedApe has to fix/);
+  assert.match(asked[1][0].content, /"Automatically pet my farm animals", "Show the whole week's weather"/);
+  assert.match(asked[1][0].content, /such as "automation"/);
+  assert.doesNotMatch(asked[1][0].content, /tModLoader|Re-Logic/);
+  assert.equal(searches[0].get("gameId"), "669");
+  assert.deepEqual(requests(), [{ game: 669, title: IDEA.title, body: IDEA.details, icon: 6420, versions: "[]", source_url: pageUrl, user_id: null }]);
+});
+
+test("a XenForo feed reads only threads newer than newest and has no back-fill", async () => {
+  lookedAt("terraria:41");
+  const feedUrl = FEED_BY_KEY.get("terraria:41");
+  env.DB.sqlite.prepare("INSERT INTO finder_forums (id, checked, newest) VALUES ('terraria:41', 0, 5)").run();
+  feeds.set(feedUrl, feedXml(feedItem({ id: 5, title: "Already seen" }), feedItem({ id: 6, title: "New game suggestion" })));
+  answers = [{ threads: [1] }];
+  assert.deepEqual(await step(), { did: "scan", id: "terraria:41", posted: false });
+  assert.equal(reads[0], feedUrl);
+  assert.equal(asked[0][1].content, "1. New game suggestion");
+  assert.equal(thread("terraria:6").title, "New game suggestion");
+  assert.equal(thread("terraria:5"), undefined);
+  assert.equal(forumRow("terraria:41").newest, 6);
+  assert.equal(forumRow("terraria:41").backfill, null);
+});
+
+test("a XenForo feed that cannot be read fails with its address and status", async () => {
+  lookedAt("sdv:22");
+  forumStatus = 500;
+  assert.deepEqual(await step(), { did: "error" });
+  assert.ok(alerts[0].includes(FEED_BY_KEY.get("sdv:22")));
+  assert.match(alerts[0], /500/);
 });
 
 test("a thread that fails is tried three times, and one that is gone is not", async () => {
@@ -249,7 +475,7 @@ test("a forum that cannot be read fails with its address and status", async () =
   forumStatus = 404;
   assert.deepEqual(await step(), { did: "error" });
   assert.equal(alerts.length, 1);
-  assert.ok(alerts[0].includes(`${WOW}/c/35.json?order=created`));
+  assert.ok(alerts[0].includes(`${WOW}/c/35.json?order=created&page=0`));
   assert.match(alerts[0], /404/);
 });
 
