@@ -343,6 +343,7 @@ td:last-child { padding-right: 16px; }
 .tile-name { font-weight: 700; line-height: 1.25; }
 .tile-count { min-height: 1lh; color: var(--dim); font-size: 15px; }
 .game-tile { flex: none; width: 36px; height: 48px; object-fit: cover; border: 1px solid var(--line); }
+.game-tile.is-icon { padding: 4px; object-fit: contain; background: var(--panel); }
 
 /* Requests */
 

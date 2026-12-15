@@ -73,10 +73,17 @@ for (const [id, kept] of GAMES) {
 games.sort((a, b) => a.id - b.id);
 
 const wrong = [];
+// Each game's page is peon.gg/<slug>, from functions/[game].js. A slug can never be the name of a page's own folder or file, or
+// of another function's address, which it would hide or be hidden by.
+const namesIn = (folder) => readdirSync(new URL(folder, import.meta.url)).map((name) => name.replace(/\.[^.]*$/, ""));
+const taken = new Set([...namesIn("../public"), ...namesIn("../functions")]);
+for (const { slug } of games) if (taken.has(slug)) wrong.push(`The game slug ${slug} is the name of something in public/ or functions/`);
+// Nothing is written while a slug is taken.
+const write = !check && !wrong.length;
 const lines = games.map(({ id, ...game }) => `  [${id}, ${JSON.stringify(game)}],`);
 if (check && JSON.stringify(games.map(({ id, ...game }) => [id, game])) !== JSON.stringify([...GAMES]))
   wrong.push("public/lib/games.js is out of date: run scripts/update-games.js");
-if (!check)
+if (write)
   writeFileSync(
     new URL("../public/lib/games.js", import.meta.url),
     `// Written by scripts/update-games.js from the CurseForge Core API; run it again rather than editing this file. Each game by its
@@ -97,18 +104,20 @@ export const aWord = (words) => \`\${/^[aeiou]/i.test(words) ? "an" : "a"} \${wo
   );
 console.log(`${games.length} games`);
 
-// Each game's page is peon.gg/<slug>, from functions/[game].js. Only the paths in public/_routes.json reach a function, so each
-// game's path is listed there. A slug can never be a page's own folder or file, which it would hide.
-const taken = readdirSync(new URL("../public", import.meta.url)).map((name) => name.replace(/\.[^.]*$/, ""));
-for (const { slug } of games) if (taken.includes(slug)) wrong.push(`The game slug ${slug} is the name of something in public/`);
+// Only the paths in public/_routes.json reach a function, so each game's path is listed there, with and without the slash
+// after it, since a route matches only its exact path.
 const routesFile = new URL("../public/_routes.json", import.meta.url);
 const routesBefore = readFileSync(routesFile, "utf8");
 const routes = JSON.parse(routesBefore);
-const before = new Set([...GAMES.values()].map(({ slug }) => `/${slug}`));
-routes.include = [...routes.include.filter((path) => !before.has(path)), ...games.map(({ slug }) => `/${slug}`)];
+const paths = (list) => list.flatMap(({ slug }) => [`/${slug}`, `/${slug}/`]);
+const before = new Set(paths([...GAMES.values()]));
+routes.include = [...routes.include.filter((path) => !before.has(path)), ...paths(games)];
+// Cloudflare Pages refuses a deploy whose _routes.json has more than 100 rules.
+const rules = routes.include.length + (routes.exclude?.length ?? 0);
+if (rules > 100) wrong.push(`public/_routes.json would have ${rules} rules, over Cloudflare's 100`);
 const routesText = `${JSON.stringify(routes, null, 2)}\n`;
 if (check && routesText !== routesBefore) wrong.push("public/_routes.json is out of date: run scripts/update-games.js");
-if (!check) writeFileSync(routesFile, routesText);
+if (write) writeFileSync(routesFile, routesText);
 
 for (const game of new Set([...VERSIONS.values()].map((version) => version.game))) {
   const newest = Math.max(...[...VERSIONS.values()].filter((version) => version.game === game).map(({ curseforge }) => curseforge));

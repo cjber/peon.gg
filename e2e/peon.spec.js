@@ -381,12 +381,18 @@ test("a press on a request shows its builds, and its links still open", async ({
 });
 
 test("a request with many builds shows the first three until asked", async ({ page }) => {
-  await page.route("**/api/requests/1", async (route) => {
-    const response = await route.fetch();
-    const answer = await response.json();
-    const builds = [1, 2, 3, 4, 5].map((id) => ({ ...answer.builds[0], id, name: `Example Mail ${id}` }));
-    await route.fulfill({ response, json: { ...answer, builds } });
-  });
+  // The page arrives with the request's answer in it.
+  await page.route(
+    (url) => url.pathname === "/requests/1",
+    async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const [, sent] = html.match(/data-api="\/api\/requests\/1">(.*?)<\/script>/s);
+      const answer = JSON.parse(sent);
+      const builds = [1, 2, 3, 4, 5].map((id) => ({ ...answer.builds[0], id, name: `Example Mail ${id}` }));
+      await route.fulfill({ response, body: html.replace(sent, () => JSON.stringify({ ...answer, builds }).replaceAll("<", "\\u003c")) });
+    },
+  );
   const cards = page.locator("#builds > li:visible");
   await page.goto("/requests/1");
   await expect(cards).toHaveCount(3);
@@ -576,6 +582,19 @@ test("the build page lists what nobody is building", async ({ page }) => {
   expect(cut, "a long title is whole").toBeLessThanOrEqual(1);
   await page.locator("#unclaimed").getByRole("link", { name: "Keep my action bars" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep my action bars when I change spec");
+});
+
+test("a page arrives with the answers it draws first", async ({ page }) => {
+  const asked = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/")) asked.push(request.url());
+  });
+  for (const path of ["/requests/1", "/build/", "/leaderboard/", "/account/"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await expect.soft(page.locator(".bones"), `${path} drew without waiting`).toHaveCount(0);
+  }
+  expect(asked).toEqual([]);
 });
 
 test("nothing jumps when an answer is slow", async ({ page }) => {

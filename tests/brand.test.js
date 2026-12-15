@@ -94,7 +94,7 @@ test("pages share one header and footer", () => {
   const part = (html, tag) =>
     html
       .match(new RegExp(`<${tag} class="site-[\\s\\S]*?</${tag}>`))[0]
-      .replaceAll(' aria-current="page"', "")
+      .replace(/ aria-current="(?:page|true)"/g, "")
       .replace(/href="(?!https?:)[^"]*"/g, "href");
   const first = read(PAGES[0]);
   for (const page of PAGES) {
@@ -137,7 +137,7 @@ test("a page loads its module's imports with it", () => {
   };
   for (const page of PAGES) {
     const html = read(page);
-    const module = html.match(/<script type="module" src="\/?(.+?)">/)?.[1];
+    const module = html.match(/<script type="module"(?: blocking="render")? src="\/?(.+?)">/)?.[1];
     const named = [...html.matchAll(/rel="modulepreload" href="\/(.+?)"/g)].map(([, name]) => name);
     assert.deepEqual(named, module ? [...new Set(imports(module))].sort() : [], page);
   }

@@ -22,6 +22,8 @@ const find = byId("find");
 // Each game's tile in the list of every game, by id.
 const tiles = new Map(byName.map(([id]) => [id, tile(id)]));
 byId("all-games").replaceChildren(...tiles.values());
+// A browser that reloads the page puts back what was typed.
+filter();
 find.addEventListener("input", filter);
 new ResizeObserver(fitTop).observe(top);
 
@@ -35,11 +37,11 @@ const counts = await api("GET", "/api/games")
   .then(({ games }) => new Map(games))
   .catch((failure) => {
     console.error(failure);
-    return new Map();
   });
-for (const [id, item] of tiles) item.querySelector(".tile-count").textContent = asked(counts.get(id));
-top.replaceChildren(...[...counts.keys()].filter((id) => GAMES.has(id)).map((id) => tile(id, asked(counts.get(id)))));
-byId("top-panel").hidden = top.children.length === 0 || Boolean(find.value.trim());
+// Without the counts, no game is said to have none.
+if (counts) for (const [id, item] of tiles) item.querySelector(".tile-count").textContent = asked(counts.get(id));
+top.replaceChildren(...[...(counts?.keys() ?? [])].filter((id) => GAMES.has(id)).map((id) => tile(id, asked(counts.get(id)))));
+filter();
 fitTop();
 
 function tile(id, count = "") {

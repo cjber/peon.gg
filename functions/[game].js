@@ -2,10 +2,12 @@
 // for search results and link previews. The page's module fills in the rest. public/_routes.json sends only the games'
 // addresses here.
 
+import { withAnswers } from "../lib/first-answers.js";
 import { aWord, GAMES, gameBySlug } from "../public/lib/games.js";
 import { VERSIONS, versionsOf } from "../public/lib/versions.js";
 
-export async function onRequestGet({ params, env, request }) {
+export async function onRequestGet(context) {
+  const { params, env, request } = context;
   const id = gameBySlug(params.game);
   const page = (path) => env.ASSETS.fetch(new URL(path, request.url));
   if (!id) {
@@ -23,28 +25,27 @@ export async function onRequestGet({ params, env, request }) {
   const url = new URL(`/${slug}`, request.url).href;
   const set = (name, value) => ({ element: (element) => void element.setAttribute(name, value) });
   const text = (value) => ({ element: (element) => void element.setInnerContent(value) });
-  return (
-    new HTMLRewriter()
-      .on("title", text(title))
-      .on('meta[name="description"], meta[property="og:description"]', set("content", description))
-      .on('meta[property="og:title"]', set("content", title))
-      .on('meta[property="og:url"]', set("content", url))
-      .on('link[rel="canonical"]', set("href", url))
-      // The page's module asks for this, and the browser can fetch it before the module has loaded.
-      .on("head", { element: (element) => void element.append(`<link rel="preload" href="/api/board?game=${id}" as="fetch" crossorigin>`, { html: true }) })
-      .on("#requests-title", text(`${name} requests`))
-      .on("#game-tile", set("src", tile ?? icon))
-      .on("#ask-label", text(`What should the ${word} do?`))
-      // The version filter is in the page from the start, for a game that has versions, so nothing moves when the board loads.
-      // The versions' names are ours, so they can be markup.
-      .on("#version", {
-        element: (element) => {
-          const versions = versionsOf(id);
-          if (!versions.length) return;
-          element.removeAttribute("hidden");
-          element.append(versions.map((version) => `<option value="${version}">${VERSIONS.get(version).name}</option>`).join(""), { html: true });
-        },
-      })
-      .transform(await page("/game/"))
-  );
+  const html = new HTMLRewriter()
+    .on("title", text(title))
+    .on('meta[name="description"], meta[property="og:description"]', set("content", description))
+    .on('meta[property="og:title"]', set("content", title))
+    .on('meta[property="og:url"]', set("content", url))
+    .on('link[rel="canonical"]', set("href", url))
+    .on("#requests-title", text(`${name} requests`))
+    .on("#game-tile", {
+      element: (element) => void (tile ? element.setAttribute("src", tile) : element.setAttribute("src", icon).setAttribute("class", "game-tile is-icon")),
+    })
+    .on("#ask-label", text(`What should the ${word} do?`))
+    // The version filter is in the page from the start, for a game that has versions, so nothing moves when the board loads.
+    // The versions' names are ours, so they can be markup.
+    .on("#version", {
+      element: (element) => {
+        const versions = versionsOf(id);
+        if (!versions.length) return;
+        element.removeAttribute("hidden");
+        element.append(versions.map((version) => `<option value="${version}">${VERSIONS.get(version).name}</option>`).join(""), { html: true });
+      },
+    })
+    .transform(await page("/game/"));
+  return withAnswers(context, html, [`/api/board?game=${id}`, "/api/leaders"]);
 }

@@ -1,3 +1,3 @@
 {
-  "prefetch": [{ "where": { "and": [{ "href_matches": "/*" }, { "not": { "href_matches": "/api/*" } }] }, "eagerness": "moderate" }]
+  "prefetch": [{ "where": { "and": [{ "href_matches": "/*" }, { "not": { "href_matches": "/api/*" } }, { "not": { "href_matches": "/account/*" } }] }, "eagerness": "moderate" }]
 }

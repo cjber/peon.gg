@@ -24,7 +24,6 @@
 <link rel="preload" href="/fonts/alegreya-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tools.css">
-<link rel="preload" href="/api/leaders" as="fetch" crossorigin>
 <link rel="modulepreload" href="/lib/data.js">
 <link rel="modulepreload" href="/lib/games.js">
 <link rel="modulepreload" href="/lib/icon-choices.js">
@@ -32,6 +31,7 @@
 <link rel="modulepreload" href="/lib/requests.js">
 <link rel="modulepreload" href="/lib/versions.js">
 <link rel="modulepreload" href="/lib/village.js">
+<script type="module" blocking="render" src="/game.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the requests</a>
@@ -39,7 +39,7 @@
 <header class="site-head">
   <a class="site-brand" href="/">peon<span>.gg</span></a>
   <nav class="site-nav" aria-label="Pages">
-    <a href="/" aria-current="page">Games</a>
+    <a href="/" aria-current="true">Games</a>
     <a href="/build/">Build an addon</a>
     <a href="/leaderboard/">Leaderboard</a>
     <a href="/account/">Account</a>
@@ -174,6 +174,5 @@
   <p>World of Warcraft is a trademark of Blizzard Entertainment, Inc. This site is not affiliated with or endorsed by Blizzard Entertainment.</p>
 </footer>
 
-<script type="module" src="/game.js"></script>
 </body>
 </html>
