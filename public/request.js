@@ -49,9 +49,17 @@ const claimForm = byId("claim-form");
 claimForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const repo = claimForm.elements.repo.value.trim();
-  send("build it", byId("claim-error"), () => api("PUT", path + "/claim", repo ? { repo } : undefined));
+  send("build it", byId("claim-error"), async () => {
+    await api("PUT", path + "/claim", { repo });
+    claimForm.reset();
+  });
 });
-byId("unclaim").addEventListener("click", () => send("build it", byId("claim-error"), () => api("DELETE", path + "/claim")));
+byId("unclaim").addEventListener("click", () =>
+  send("build it", byId("claim-error"), async () => {
+    await api("DELETE", path + "/claim");
+    claimForm.reset();
+  }),
+);
 buildForm.addEventListener("submit", (event) => {
   event.preventDefault();
   send("add an addon", byId("build-error"), async () => {
@@ -377,7 +385,8 @@ function renderBuilders() {
   const mine = myClaim();
   byId("claim").textContent = mine ? "Save the link" : "I'm building this";
   byId("unclaim").hidden = !mine;
-  claimForm.elements.repo.value = mine?.repo ?? "";
+  // A link being typed stays; an untouched field shows the saved one.
+  claimForm.elements.repo.defaultValue = mine?.repo ?? "";
   byId("builders").replaceChildren(
     ...page.claims.map((claim) =>
       el(

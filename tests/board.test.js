@@ -893,10 +893,17 @@ test("a request can be removed by its author until somebody else has a part in i
 test("a claim can link the GitHub repository it is being built in", async () => {
   const id = await ask();
   const path = `/api/requests/${id}`;
-  for (const repo of ["https://gitlab.com/bob/carts", "http://github.com/bob/carts", "https://github.com/bob", "github.com/bob/carts"])
+  for (const repo of [
+    "https://gitlab.com/bob/carts",
+    "http://github.com/bob/carts",
+    "https://github.com/bob",
+    "github.com/bob/carts",
+    "https://github.com/-bob/carts",
+  ])
     assert.equal((await call(BOB, "PUT", `${path}/claim`, { repo })).status, 400, repo);
   assert.equal((await call(BOB, "PUT", `${path}/claim`, { repo: "https://github.com/bob/better-carts.git" })).status, 200);
   await call(ANN, "PUT", `${path}/claim`);
+  await call(BOB, "PUT", `${path}/claim`, undefined, { "Content-Length": "0" });
   const { claims } = await call(null, "GET", path);
   assert.deepEqual(claims.map(({ user, repo }) => [user, repo]).sort(), [
     ["Ann", null],
