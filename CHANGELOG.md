@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Reddit subreddits are scanned again by a scheduled GitHub Actions job and the finder's usual six-hour schedule, so new threads there reach the board; a failed scan is picked up on the next run.
+
 ## [0.4.7] - 2026-12-15
 
 - Reddit scans and thread reads that hit the Arctic Shift rate limit wait for a reset within a minute and try once more.
