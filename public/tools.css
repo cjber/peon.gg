@@ -203,11 +203,15 @@ select option { background: var(--field); }
 /* Chrome's customisable select draws the list in the site's colours; other browsers keep their own. */
 @supports (appearance: base-select) {
   select, ::picker(select) { appearance: base-select; }
-  select::picker-icon, select option::checkmark { display: none; }
+  select::picker-icon { display: none; }
   ::picker(select) { margin-top: 2px; padding: 4px 0; color: var(--text); background: var(--field); border: 1px solid var(--edge); }
   select option { padding: 7px 12px; }
-  select option:is(:hover, :focus-visible) { color: var(--bright); background: var(--raise); }
   select option:checked { color: var(--gold); }
+  select option:is(:hover, :focus-visible) { color: var(--bright); background: var(--raise); }
+  @media (prefers-reduced-motion: no-preference) {
+    ::picker(select) { transition: opacity 140ms ease-out, translate 140ms ease-out; }
+    @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -4px; } }
+  }
 }
 
 .seg {
@@ -597,18 +601,12 @@ tr:first-child .place { color: var(--gold); }
 }
 .dialog.is-wide { width: min(620px, calc(100vw - 24px)); }
 .dialog::backdrop { background: var(--shade); }
-/* Things that open fade in over a moment, so the eye follows where they came from. */
+/* Things that open fade in over a moment, so the eye follows where they came from. Closing stays immediate. */
 @media (prefers-reduced-motion: no-preference) {
-  .dialog, .dialog::backdrop, ::picker(select) {
-    transition: opacity 140ms ease-out, translate 140ms ease-out, display 140ms allow-discrete, overlay 140ms allow-discrete;
-  }
-  .dialog:not([open]), .dialog:not([open])::backdrop { opacity: 0; }
-  .dialog:not([open]) { translate: 0 6px; }
-  select:not(:open)::picker(select) { opacity: 0; translate: 0 -4px; }
+  .dialog, .dialog::backdrop { transition: opacity 140ms ease-out, translate 140ms ease-out; }
   @starting-style {
     .dialog[open], .dialog[open]::backdrop { opacity: 0; }
     .dialog[open] { translate: 0 6px; }
-    select:open::picker(select) { opacity: 0; translate: 0 -4px; }
   }
 }
 .dialog h2 { margin-bottom: 14px; }
