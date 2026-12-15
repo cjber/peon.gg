@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- The site checks game forums and subreddits for new ideas on time, reads queued threads next, and reads back over older threads in the gaps.
+
 ## [0.4.5] - 2026-12-15
 
 - "Show more" on a game's page now shows more requests for that game, not for every game.

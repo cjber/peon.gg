@@ -153,6 +153,7 @@ const forumKey = (url) =>
 test("a wish no addon answers goes on its game's board, and one an addon answers does not", async () => {
   answers = [{ threads: [1, 2, 9] }, { reason: "", idea: IDEA }, { addons: [] }, { reason: "", idea: IDEA }, { addons: [1] }];
   assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  lookedAt();
   assert.equal(reads[0], `${WOW}/c/35.json?order=created&page=0`);
   assert.equal(asked[0][1].content, "1. Who rolled need?\n2. Nerf paladins");
   assert.match(asked[0][0].content, /World of Warcraft/);
@@ -225,6 +226,7 @@ test("an icon name is matched without its case and falls back to the game's own"
     { addons: [] },
   ];
   await step();
+  lookedAt();
   await step();
   await step();
   assert.deepEqual(
@@ -276,7 +278,7 @@ test("a forum with no newest reads back a page per request until its days have p
   assert.match(asked[0][1].content, /Newer past wish\n2\. Another past wish/);
   assert.equal(forumRow("wow:35").backfill, 1);
   assert.equal(forumRow("wow:35").newest, 102);
-  // Due again at once rather than after six hours.
+  // The next back-fill page is read once no thread is queued.
   assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
   assert.equal(reads[1], `${WOW}/c/35.json?order=created&page=1`);
   assert.equal(forumRow("wow:35").backfill, 2);
@@ -649,9 +651,64 @@ test("a thread that fails is tried three times, and one that is gone is not", as
   assert.ok(alerts.some((alert) => alert.includes("Looking for ideas")));
 
   env.DB.sqlite.prepare("UPDATE finder_threads SET tries = 0").run();
+  lookedAt();
   forumStatus = 404;
   await step();
   assert.equal(thread("wow:11").state, "nothing");
+});
+
+test("a due forum is scanned before a queued thread", async () => {
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'A queued wish')").run();
+  lookedAt("terraria:119");
+  answers = [{ reason: "", idea: null }];
+  assert.deepEqual(await step(), { did: "scan", id: "terraria:119", posted: false });
+  assert.equal(reads[0], FEED_BY_KEY.get("terraria:119"));
+  assert.deepEqual([thread("wow:1").state, thread("wow:1").tries], ["new", 0]);
+  assert.deepEqual(await step(), { did: "thread", id: "wow:1", posted: false });
+  assert.equal(reads[1], `${WOW}/t/1.json`);
+  assert.equal(thread("wow:1").state, "nothing");
+});
+
+test("a queued thread is read before a back-fill page", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("UPDATE finder_forums SET newest = 102, backfill = 1 WHERE id = 'wow:35'").run();
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'A queued wish')").run();
+  answers = [{ reason: "", idea: null }, { threads: [] }];
+  assert.deepEqual(await step(), { did: "thread", id: "wow:1", posted: false });
+  assert.equal(reads[0], `${WOW}/t/1.json`);
+  assert.equal(forumRow("wow:35").backfill, 1);
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  assert.equal(reads[1], `${WOW}/c/35.json?order=created&page=1`);
+});
+
+test("a back-filling forum's scheduled scan reads its newest page and keeps its back-fill cursor", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("UPDATE finder_forums SET newest = 102, backfill = 1, checked = 0 WHERE id = 'wow:35'").run();
+  topics = [{ id: 103, title: "Fresh while back-filling", created_at: "2027-01-15T07:00:00Z" }];
+  answers = [{ threads: [1] }];
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  assert.equal(reads[0], `${WOW}/c/35.json?order=created`);
+  assert.equal(asked[0][1].content, "1. Fresh while back-filling");
+  assert.equal(thread("wow:103").title, "Fresh while back-filling");
+  assert.equal(forumRow("wow:35").newest, 103);
+  assert.equal(forumRow("wow:35").backfill, 1);
+});
+
+test("a failing back-fill page ends the back-fill and reports once", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("UPDATE finder_forums SET newest = 102, backfill = 1 WHERE id = 'wow:35'").run();
+  forumStatus = 500;
+  assert.deepEqual(await step(), { did: "error" });
+  assert.equal(alerts.length, 1);
+  assert.deepEqual({ ...forumRow("wow:35") }, { id: "wow:35", newest: 102, checked: Math.floor(clock / 1000), backfill: null });
+  assert.deepEqual(await step(), { did: "nothing" });
+  assert.equal(alerts.length, 1);
+  clock += 7 * 3_600_000;
+  forumStatus = 200;
+  topics = [];
+  assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
+  assert.equal(reads[1], `${WOW}/c/35.json?order=created`);
+  assert.equal(alerts.length, 1);
 });
 
 test("a hundred threads a day are read at most", async () => {
@@ -667,9 +724,11 @@ test("a hundred threads a day are read at most", async () => {
 
 test("a model answer cut off by the length limit reports its finish reason and the start of the content", async () => {
   env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  lookedAt();
   const content = "x".repeat(250);
   env.AI.run = async () => ({ choices: [{ finish_reason: "length", message: { content } }] });
   assert.deepEqual(await step(), { did: "error" });
+  assert.equal(reads[0], `${WOW}/t/1.json`);
   assert.equal(alerts.length, 1);
   assert.ok(alerts[0].includes("finish\\_reason length"));
   assert.ok(alerts[0].includes("x".repeat(200)));
@@ -678,9 +737,11 @@ test("a model answer cut off by the length limit reports its finish reason and t
 
 test("a model answer that is not JSON reports its finish reason and content", async () => {
   env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  lookedAt();
   const content = "I think it is a loot roll tracker";
   env.AI.run = async () => ({ choices: [{ finish_reason: "stop", message: { content } }] });
   assert.deepEqual(await step(), { did: "error" });
+  assert.equal(reads[0], `${WOW}/t/1.json`);
   assert.equal(alerts.length, 1);
   assert.ok(alerts[0].includes("finish\\_reason stop"));
   assert.ok(alerts[0].includes(content));
@@ -688,8 +749,10 @@ test("a model answer that is not JSON reports its finish reason and content", as
 
 test("an empty model answer reports its finish reason", async () => {
   env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'x')").run();
+  lookedAt();
   env.AI.run = async () => ({ choices: [{ finish_reason: "stop", message: { content: "" } }] });
   assert.deepEqual(await step(), { did: "error" });
+  assert.equal(reads[0], `${WOW}/t/1.json`);
   assert.equal(alerts.length, 1);
   assert.ok(alerts[0].includes("finish\\_reason stop"));
 });
@@ -701,6 +764,10 @@ test("a forum that cannot be read fails with its address and status", async () =
   assert.equal(alerts.length, 1);
   assert.ok(alerts[0].includes(`${WOW}/c/35.json?order=created&page=0`));
   assert.match(alerts[0], /404/);
+  // A first back-fill page that fails ends the back-fill instead of trying again at once.
+  assert.deepEqual({ ...forumRow("wow:35") }, { id: "wow:35", newest: 1, checked: Math.floor(clock / 1000), backfill: null });
+  assert.deepEqual(await step(), { did: "nothing" });
+  assert.equal(alerts.length, 1);
 });
 
 test("without the model nothing is looked for", async () => {
