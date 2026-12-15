@@ -69,10 +69,14 @@ byId("more-builds").addEventListener("click", () => {
   byId("builds").children[FIRST_BUILDS].querySelector("h3 a").focus();
 });
 
-await load().then(
-  () => showNews(page.me),
-  (failure) => showError(byId("page-error"), failure.message),
-);
+await load()
+  .then(
+    () => showNews(page.me),
+    (failure) => showError(byId("page-error"), failure.message),
+  )
+  .finally(() => {
+    for (const bone of document.querySelectorAll(".bones")) bone.remove();
+  });
 // A link to the builds, or to one of them, arrives before they do.
 const linked = byId(location.hash.slice(1));
 if (linked?.closest("#builds")) showAllBuilds();

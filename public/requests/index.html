@@ -45,8 +45,8 @@
 <main class="fills" id="content">
   <div class="page">
     <div class="request-head">
-      <div id="vote"></div>
-      <div id="icon"></div>
+      <div id="vote"><span class="bone vote-bone bones" aria-hidden="true"></span></div>
+      <div id="icon"><span class="slot large bones" aria-hidden="true"></span></div>
       <div>
         <h1>Addon request</h1>
         <p class="dim asked"><span id="asked-by"></span> <span id="request-actions"></span></p>
@@ -55,6 +55,10 @@
         <p class="need" id="need" tabindex="-1" hidden></p>
         <p class="error" id="page-error" role="alert" hidden></p>
       </div>
+    </div>
+    <div class="board bones" id="answers-wait" aria-hidden="true">
+      <div class="column"><div class="panel"><div class="panel-head"><span class="bone title-bone"></span></div><ul class="request-list"><li class="bones"><div><span class="slot"></span><span><span class="bone"></span><span class="bone short"></span></span></div></li><li class="bones"><div><span class="slot"></span><span><span class="bone"></span><span class="bone short"></span></span></div></li></ul></div><div class="panel"><div class="panel-head"><span class="bone title-bone"></span></div><ul class="request-list"><li class="bones"><div><span class="slot"></span><span><span class="bone"></span><span class="bone short"></span></span></div></li><li class="bones"><div><span class="slot"></span><span><span class="bone"></span><span class="bone short"></span></span></div></li></ul></div></div>
+      <div class="column"><div class="panel"><div class="panel-head"><span class="bone title-bone"></span></div><ul class="request-list"><li class="bones"><div><span class="slot"></span><span><span class="bone"></span><span class="bone short"></span></span></div></li></ul></div></div>
     </div>
     <div class="board" id="answers" hidden>
       <div class="column">

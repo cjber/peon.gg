@@ -439,6 +439,22 @@ textarea {
 .row-builds a + small { margin-left: 10px; }
 .facts .unclaimed { color: var(--dim); font-weight: 400; }
 .facts .game-name, .facts .version-name { overflow: hidden; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
+/* Loading: plain shapes where the rows will be, at their size, so nothing moves when the answer comes. They show only
+   when the answer is slow, so a quick one never flashes them. */
+.bones { pointer-events: none; animation: slow 0s 0.3s backwards; }
+@keyframes slow { from { visibility: hidden; } }
+.bone { display: block; height: 14px; background: var(--raise); }
+.bone + .bone { margin-top: 12px; }
+.bone.short { width: 45%; }
+.vote-bone { width: 60px; height: 51px; }
+.request-head .vote-bone { width: 66px; height: 59px; }
+.item > .bone { flex: 0 1 60%; }
+.title-bone { width: 40%; height: 20px; }
+.bones .slot, .slot.bones { background: var(--raise); border-color: var(--raise); }
+.request-list .bones > div { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 58px; padding: 7px 16px; }
+.whole-titles .bones > div { min-height: 92px; }
+.request-list .bones .bone { width: 70%; }
+.request-list .bones .bone.short { width: 35%; }
 .show-more { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 700; }
 .show-more:hover { background: var(--raise); }
 :is(.latest, .addons, .comments, .builders, .builds) > li { border-bottom: 1px solid var(--row); }

@@ -26,6 +26,8 @@ try {
 } catch (failure) {
   byId("account").textContent = "";
   showError(byId("account-error"), failure.message);
+} finally {
+  byId("mine-wait").remove();
 }
 
 function showSignedOut(text) {

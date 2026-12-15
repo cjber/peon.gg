@@ -22,6 +22,8 @@ try {
   byId("lead").hidden = false;
 } catch (failure) {
   showError(byId("lead-error"), failure.message);
+} finally {
+  byId("lead-wait").remove();
 }
 
 function leaderRow({ place, name, request, title, standing, score }) {

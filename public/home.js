@@ -76,6 +76,7 @@ try {
   restoreDraft();
   renderColumn(await leaders);
 } catch (failure) {
+  byId("requests").replaceChildren();
   showError(boardError, failure.message);
 }
 
