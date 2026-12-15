@@ -3,6 +3,7 @@
 // the same address with .md or when it asks for that type.
 
 import { report } from "../../lib/alerts.js";
+import { withAnswers } from "../../lib/first-answers.js";
 import { Refusal, visibleRequest } from "../../lib/board.js";
 import { requestMarkdown, wantsMarkdown } from "../../lib/board-markdown.js";
 import { aWord, GAMES } from "../../public/lib/games.js";
@@ -42,8 +43,6 @@ export async function onRequestGet(context) {
     .on('link[rel="canonical"], link[rel="alternate"]', {
       element: (element) => void element.setAttribute("href", url + (element.getAttribute("rel") === "alternate" ? ".md" : "")),
     })
-    // The page's module asks for this, and the browser can fetch it before the module has loaded.
-    .on("head", { element: (element) => void element.append(`<link rel="preload" href="/api/requests/${id}" as="fetch" crossorigin>`, { html: true }) })
     .on("h1", { element: (element) => void element.setInnerContent(title) })
     .on("#prompt", { element: (element) => void element.setInnerContent(`Read ${url}.md and build the ${word} it asks for.`) })
     .on("#request-versions", {
@@ -65,7 +64,7 @@ export async function onRequestGet(context) {
     })
     .on("#request-body", { element: (element) => void element.setInnerContent(body) })
     .transform(await page("/requests/"));
-  const response = new Response(html.body, html);
+  const response = await withAnswers(context, html, [`/api/requests/${id}`]);
   response.headers.set("Vary", "Accept");
   return response;
 }

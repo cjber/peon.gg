@@ -5,6 +5,12 @@ import { VERSIONS } from "./versions.js";
 
 /** The answer's JSON, or an Error whose message can be shown to the player. */
 export async function api(method, path, body) {
+  // The page came with this answer: read it once, and ask the site after that.
+  const sent = method === "GET" && document.querySelector(`script[data-api="${CSS.escape(path)}"]`);
+  if (sent) {
+    sent.remove();
+    return JSON.parse(sent.textContent);
+  }
   let response;
   try {
     response = await fetch(path, { method, ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });

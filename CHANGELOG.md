@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 - While a list loads, plain grey rows hold its place, so a slow answer no longer leaves the page blank.
+- A request, the builder's page, the leaderboard and your account arrive with their lists already in them, so they no longer flash empty for a moment.
 
 ## [0.2.0] - 2026-12-15
 
