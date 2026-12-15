@@ -1,6 +1,8 @@
 .wrangler/
 node_modules/
 e2e/results/
+.bugpatrol/runs/
+.bugpatrol/baselines.manifest.json
 .dev.vars
 public/release.json
 __pycache__/

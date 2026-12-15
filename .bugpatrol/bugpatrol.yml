@@ -1,0 +1,66 @@
+version: 1
+
+# scripts/ui runs this gate; ui.yml runs it on every pull request against its base branch.
+
+run:
+  command: node e2e/serve.js 8810 http   # the real functions over a seeded local database
+  url: http://localhost:8810
+  ready:
+    # "The port is open" is not sufficient - plenty of apps serve a 200 error page.
+    selectors: ["#all-games"]
+    forbidConsoleErrors: true
+    timeoutMs: 60000
+  seeds: []
+
+viewports:
+  - { name: desktop, width: 1440, height: 900 }
+  - { name: mobile,  width: 390,  height: 844 }
+
+scope:
+  include: ["public/**", "functions/**", "lib/**"]
+  ignore: ["tests/**", "e2e/**"]
+
+crawl:
+  maxScreens: 500
+  maxDepth: 6
+  maxActionsPerScreen: 15
+  allowDestructive: false
+  safeMode: true
+
+mask: []
+
+tolerance:
+  # Exact by default, per-region overrides only. There is deliberately no
+  # global threshold knob: every tool that ships one has a user who turned it
+  # up until the build went green and it stopped catching anything.
+  default: exact
+  regions: []
+
+determinism:
+  image: ""                    # TODO pin by digest, e.g. ghcr.io/agent-labs-dev/bugpatrol-runner@sha256:...
+  freezeClockAt: "2026-01-01T00:00:00.000Z"
+  timezone: UTC
+  locale: en-US
+  failOnFontFallback: true
+  blockThirdPartyRequests: true
+
+decisions:
+  model:
+    via: auto                  # auto | openrouter | vercel | openai | anthropic | custom
+    name: ""                   # optional model id override
+  confidence: { high: 0.85, low: 0.55 }
+  budget:
+    perRunUsd: 0.50
+    visionSampleRate: 0.05
+    allowFrontier: true
+
+surfaces:
+  checks: true
+  prComment: true
+  issues: true
+  questions: true
+  fixPRs: false                # opt-in; this is the only thing that needs contents:write
+
+production:
+  detect: true
+  allowMutations: false        # never enable against a production system

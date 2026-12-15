@@ -8,7 +8,8 @@ import { PLAYERS, SQL } from "./seed.js";
 
 const path = (name) => new URL(name, import.meta.url).pathname;
 const root = path("..");
-const [port] = process.argv.slice(2);
+// The protocol is https unless a second argument says http, for tools that cannot trust the local certificate.
+const [port, protocol = "https"] = process.argv.slice(2);
 const state = path("results/state");
 const site = path("results/site");
 // npx would run it from the repository's root instead of the folder it is given.
@@ -36,14 +37,14 @@ const seeder = await unstable_startWorker({
   compatibilityFlags: ["nodejs_compat"],
   dev: { remote: false, persist: state, logLevel: "error", server: { port: 0 }, inspector: false, watch: false },
 });
-await seeder.fetch(`http://seed/?site=https://localhost:${port}`);
+await seeder.fetch(`http://seed/?site=${protocol}://localhost:${port}`);
 await seeder.dispose();
 
 // HTTPS, because the browser only keeps the site's __Host- cookies there. Nothing listens on the webhook's address.
 const log = fs.openSync(path("results/server.log"), "w");
 const server = spawn(
   WRANGLER,
-  ["pages", "dev", "--port", port, "--local-protocol", "https", "--persist-to", state]
+  ["pages", "dev", "--port", port, "--local-protocol", protocol, "--persist-to", state]
     .concat(["--show-interactive-dev-session=false"])
     .concat(["--binding", "DISCORD_CLIENT_ID=client", "--binding", "DISCORD_WEBHOOK_URL=http://127.0.0.1:9/"])
     .concat(["--binding", `ADMIN_DISCORD_ID=${PLAYERS.admin.id}`]),
