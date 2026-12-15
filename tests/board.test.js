@@ -1287,6 +1287,36 @@ test("the finder runs when its route is called, and not when the board is read",
       return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ reason: "", idea: null }) } }] };
     },
   };
+  const forums = [
+    "wow:35",
+    "wow:347",
+    "wow:171",
+    "wow:254",
+    "wow:335",
+    "wow:172",
+    "sc2:5",
+    "sc2:12",
+    "terraria:119",
+    "terraria:41",
+    "sdv:27",
+    "sdv:22",
+    "reddit:wowaddons",
+    "reddit:feedthebeast",
+    "reddit:fabricmc",
+    "reddit:MinecraftMod",
+    "reddit:BedrockAddons",
+    "reddit:thesims4mods",
+    "reddit:tModLoader",
+    "reddit:StardewValleyMods",
+    "reddit:HytaleModding",
+    "reddit:inZOImods",
+    "reddit:PalworldMods",
+    "reddit:KerbalAcademy",
+    "reddit:civ6",
+  ];
+  env.DB.sqlite
+    .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
+    .run(seconds(), JSON.stringify(forums));
   env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'A wish')").run();
   const baseFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -1324,7 +1354,33 @@ test("the finder posts an idea from a XenForo forum onto its game's board", asyn
       return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] };
     },
   };
-  const forums = ["wow:35", "wow:347", "wow:171", "wow:254", "wow:335", "wow:172", "sc2:5", "sc2:12", "terraria:119", "terraria:41", "sdv:27", "sdv:22"];
+  const forums = [
+    "wow:35",
+    "wow:347",
+    "wow:171",
+    "wow:254",
+    "wow:335",
+    "wow:172",
+    "sc2:5",
+    "sc2:12",
+    "terraria:119",
+    "terraria:41",
+    "sdv:27",
+    "sdv:22",
+    "reddit:wowaddons",
+    "reddit:feedthebeast",
+    "reddit:fabricmc",
+    "reddit:MinecraftMod",
+    "reddit:BedrockAddons",
+    "reddit:thesims4mods",
+    "reddit:tModLoader",
+    "reddit:StardewValleyMods",
+    "reddit:HytaleModding",
+    "reddit:inZOImods",
+    "reddit:PalworldMods",
+    "reddit:KerbalAcademy",
+    "reddit:civ6",
+  ];
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(seconds(), JSON.stringify(forums.filter((id) => id !== "sdv:27")));
