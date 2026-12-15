@@ -9,7 +9,6 @@ const period = byId("period");
 
 try {
   const leaders = await api("GET", "/api/leaders");
-  byId("lead-wait").remove();
   showNews(leaders.me);
   const render = () => {
     for (const [board, list] of Object.entries(leaders[period.elements.period.value])) {
@@ -22,8 +21,9 @@ try {
   render();
   byId("lead").hidden = false;
 } catch (failure) {
-  byId("lead-wait")?.remove();
   showError(byId("lead-error"), failure.message);
+} finally {
+  byId("lead-wait").remove();
 }
 
 function leaderRow({ place, name, request, title, standing, score }) {

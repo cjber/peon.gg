@@ -443,7 +443,6 @@ textarea {
    when the answer is slow, so a quick one never flashes them. */
 .bones { pointer-events: none; animation: slow 0s 0.3s backwards; }
 @keyframes slow { from { visibility: hidden; } }
-tbody tr.bones:hover { background: none; }
 .bone { display: block; height: 14px; background: var(--raise); }
 .bone + .bone { margin-top: 12px; }
 .bone.short { width: 45%; }
@@ -453,6 +452,7 @@ tbody tr.bones:hover { background: none; }
 .title-bone { width: 40%; height: 20px; }
 .bones .slot, .slot.bones { background: var(--raise); border-color: var(--raise); }
 .request-list .bones > div { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 58px; padding: 7px 16px; }
+.whole-titles .bones > div { min-height: 92px; }
 .request-list .bones .bone { width: 70%; }
 .request-list .bones .bone.short { width: 35%; }
 .show-more { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--gold); font-weight: 700; }

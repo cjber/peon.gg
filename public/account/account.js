@@ -21,13 +21,13 @@ const connected = api("GET", "/api/apps").catch((failure) => {
 });
 try {
   const account = await api("GET", "/api/me");
-  byId("mine-wait").remove();
   if (account.me) render(account, await connected);
   else showSignedOut("Sign in to request addons, vote and add addons that answer a request. The site gets your Discord name and id, nothing else.");
 } catch (failure) {
-  byId("mine-wait")?.remove();
   byId("account").textContent = "";
   showError(byId("account-error"), failure.message);
+} finally {
+  byId("mine-wait").remove();
 }
 
 function showSignedOut(text) {
