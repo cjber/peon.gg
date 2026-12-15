@@ -143,12 +143,12 @@ test("a page loads its module's imports with it", () => {
   }
 });
 
-test("the CSP lets in every game's cover art and icons", () => {
+test("the CSP lets in every game's box art and icons", () => {
   const allowed = read("_headers")
     .match(/img-src ([^;]+)/)[1]
     .split(" ");
-  for (const { cover, icons } of GAMES.values())
-    for (const url of [cover, ...icons.map(([, , src]) => src)].filter(Boolean)) assert.ok(allowed.includes(new URL(url).origin), url);
+  for (const { tile, icon, icons } of GAMES.values())
+    for (const url of [tile, icon, ...icons.map(([, , src]) => src)].filter(Boolean)) assert.ok(allowed.includes(new URL(url).origin), url);
 });
 
 test("each line in _headers sets one header", () => {

@@ -31,6 +31,7 @@ export async function onRequestGet(context) {
     .on('meta[property="og:title"]', set("content", title))
     .on('meta[property="og:url"]', set("content", url))
     .on('link[rel="canonical"]', set("href", url))
+    .on('link[rel="alternate"][type="text/markdown"]', set("href", `/requests.md?game=${id}`))
     .on("#requests-title", text(`${name} requests`))
     .on("#game-tile", {
       element: (element) => void (tile ? element.setAttribute("src", tile) : element.setAttribute("src", icon).setAttribute("class", "game-tile is-icon")),

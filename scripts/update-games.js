@@ -78,7 +78,19 @@ const wrong = [];
 const namesIn = (folder) => readdirSync(new URL(folder, import.meta.url)).map((name) => name.replace(/\.[^.]*$/, ""));
 const taken = new Set([...namesIn("../public"), ...namesIn("../functions")]);
 for (const { slug } of games) if (taken.has(slug)) wrong.push(`The game slug ${slug} is the name of something in public/ or functions/`);
-// Nothing is written while a slug is taken.
+// Only the paths in public/_routes.json reach a function, so each game's path is listed there, with and without the slash
+// after it, since a route matches only its exact path.
+const routesFile = new URL("../public/_routes.json", import.meta.url);
+const routesBefore = readFileSync(routesFile, "utf8");
+const routes = JSON.parse(routesBefore);
+const paths = (list) => list.flatMap(({ slug }) => [`/${slug}`, `/${slug}/`]);
+const before = new Set(paths([...GAMES.values()]));
+routes.include = [...routes.include.filter((path) => !before.has(path)), ...paths(games)];
+// Cloudflare Pages refuses a deploy whose _routes.json has more than 100 rules.
+const rules = routes.include.length + (routes.exclude?.length ?? 0);
+if (rules > 100) wrong.push(`public/_routes.json would have ${rules} rules, over Cloudflare's 100`);
+const routesText = `${JSON.stringify(routes, null, 2)}\n`;
+// Nothing is written while a slug is taken or the routes are too many.
 const write = !check && !wrong.length;
 const lines = games.map(({ id, ...game }) => `  [${id}, ${JSON.stringify(game)}],`);
 if (check && JSON.stringify(games.map(({ id, ...game }) => [id, game])) !== JSON.stringify([...GAMES]))
@@ -104,18 +116,6 @@ export const aWord = (words) => \`\${/^[aeiou]/i.test(words) ? "an" : "a"} \${wo
   );
 console.log(`${games.length} games`);
 
-// Only the paths in public/_routes.json reach a function, so each game's path is listed there, with and without the slash
-// after it, since a route matches only its exact path.
-const routesFile = new URL("../public/_routes.json", import.meta.url);
-const routesBefore = readFileSync(routesFile, "utf8");
-const routes = JSON.parse(routesBefore);
-const paths = (list) => list.flatMap(({ slug }) => [`/${slug}`, `/${slug}/`]);
-const before = new Set(paths([...GAMES.values()]));
-routes.include = [...routes.include.filter((path) => !before.has(path)), ...paths(games)];
-// Cloudflare Pages refuses a deploy whose _routes.json has more than 100 rules.
-const rules = routes.include.length + (routes.exclude?.length ?? 0);
-if (rules > 100) wrong.push(`public/_routes.json would have ${rules} rules, over Cloudflare's 100`);
-const routesText = `${JSON.stringify(routes, null, 2)}\n`;
 if (check && routesText !== routesBefore) wrong.push("public/_routes.json is out of date: run scripts/update-games.js");
 if (write) writeFileSync(routesFile, routesText);
 

@@ -1,15 +1,12 @@
 // The home page: the village, what a peon is, and every game, each opening its own page of requests.
 
 import { el } from "./lib/data.js";
-import { GAMES, gameBySlug } from "./lib/games.js";
+import { GAMES } from "./lib/games.js";
 import { api, plural, showError, showNews } from "./lib/requests.js";
 import { openVillage, villageOf } from "./lib/village.js";
 
 const byId = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-// A game's page was at /?game=<slug> before it had its own address.
-const moved = gameBySlug(params.get("game"));
-if (moved) location.replace(`/${GAMES.get(moved).slug}`);
 const signIn = params.get("sign-in");
 if (signIn) {
   showError(byId("sign-in-error"), signIn === "banned" ? "This Discord account is banned from peon.gg." : "Discord could not sign you in. Try again.");
