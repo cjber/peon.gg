@@ -164,7 +164,9 @@ test("the admin bans a player from their comment", async ({ page, baseURL }) => 
 test("a visitor reads more requests and earlier comments", async ({ page }) => {
   await page.goto("/wow");
   const more = page.getByRole("button", { name: "Show more requests" });
+  const read = page.waitForRequest((request) => request.url().includes("/api/requests"));
   await more.click();
+  expect(new URL((await read).url()).searchParams.get("game")).toBe("1");
   await expect(page.locator("#requests tr")).toHaveCount(30);
   await expect(page.locator("#requests tr").nth(20).getByRole("link").first()).toBeFocused();
   await expect(more).toBeHidden();
