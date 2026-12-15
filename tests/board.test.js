@@ -1255,3 +1255,34 @@ test("the month's points start again and standing keeps them all", async () => {
   assert.deepEqual([now.requests[0].score, now.requests[0].standing, now.requests[0].title], [1, 3, "a new one"]);
   assert.deepEqual([all.requests[0].score, all.requests[0].standing, all.requests[0].title], [3, 3, "an old one"]);
 });
+
+test("the finder runs when its route is called, and not when the board is read", async () => {
+  let runs = 0;
+  env.AI = {
+    run: async () => {
+      runs += 1;
+      return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ reason: "", idea: null }) } }] };
+    },
+  };
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'A wish')").run();
+  const baseFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url) === "https://us.forums.blizzard.com/en/wow/t/1.json") {
+      return Response.json({ title: "A wish", post_stream: { posts: [{ cooked: "<p>I wish</p>" }] } });
+    }
+    return baseFetch(url, init);
+  };
+  try {
+    await call(null, "GET", "/api/board");
+    assert.equal(runs, 0);
+    const answer = await call(null, "POST", "/api/finder", undefined, { Origin: "" });
+    assert.equal(answer.status, 200);
+    assert.deepEqual({ did: answer.did, id: answer.id, posted: answer.posted }, { did: "thread", id: "wow:1", posted: false });
+    assert.equal(runs, 1);
+    delete env.AI;
+    const preview = await call(null, "POST", "/api/finder", undefined, { Origin: "" });
+    assert.deepEqual([preview.status, preview.did], [200, "nothing"]);
+  } finally {
+    globalThis.fetch = baseFetch;
+  }
+});

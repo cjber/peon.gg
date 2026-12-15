@@ -1,0 +1,10 @@
+// Triggers the finder on peon.gg every five minutes. It has no bindings or secrets: the route uses its own D1 state.
+{
+  "name": "peon-finder",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-02",
+  "workers_dev": false,
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  }
+}
