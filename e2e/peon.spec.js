@@ -568,6 +568,7 @@ test("nothing jumps when an answer is slow", async ({ page }) => {
     for (const path of PATHS) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
+      await expect.soft(page.locator(".bones"), `${path} drops its placeholders`).toHaveCount(0);
       const shifts = await page.evaluate(() => window.shifts);
       expect
         .soft(

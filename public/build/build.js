@@ -24,5 +24,6 @@ try {
   );
   byId("no-unclaimed").hidden = requests.length > 0;
 } catch (failure) {
+  byId("unclaimed").replaceChildren();
   showError(byId("unclaimed-error"), failure.message);
 }

@@ -71,8 +71,12 @@ byId("more-builds").addEventListener("click", () => {
 
 await load().then(
   () => showNews(page.me),
-  (failure) => showError(byId("page-error"), failure.message),
+  (failure) => {
+    for (const id of ["vote", "icon"]) byId(id).replaceChildren();
+    showError(byId("page-error"), failure.message);
+  },
 );
+byId("answers-wait").remove();
 // A link to the builds, or to one of them, arrives before they do.
 const linked = byId(location.hash.slice(1));
 if (linked?.closest("#builds")) showAllBuilds();

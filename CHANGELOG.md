@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- While a list loads, plain grey rows hold its place, so a slow answer no longer leaves the page blank.
+
 ## [0.2.0] - 2026-12-15
 
 - Search the requests. A search that finds nothing can be posted as a request.
