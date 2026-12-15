@@ -12,7 +12,10 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
   use: { baseURL: origin, ignoreHTTPSErrors: true, screenshot: "only-on-failure", trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
+  // The local server's certificate is self-signed. ignoreHTTPSErrors alone lets Chromium fail each TLS handshake and
+  // restart the request, and a page that opens many connections can run out of restarts (net::ERR_TOO_MANY_RETRIES):
+  // trusting it at launch makes every handshake succeed the first time.
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--ignore-certificate-errors"] } } }],
   webServer: {
     command: `node serve.js ${PORT}`,
     url: `${origin}/api/board`,
