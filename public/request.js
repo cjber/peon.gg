@@ -1,6 +1,7 @@
 // One request: its builds to try, the comments, and who is building it. The title, versions and text are already in the page.
 
 import { el, slot } from "./lib/data.js";
+import { GAMES } from "./lib/games.js";
 import {
   api,
   askedBy,
@@ -96,7 +97,7 @@ async function load() {
       kind: "requests",
       item: request,
       name: "this request",
-      removed: () => location.assign("/"),
+      removed: () => location.assign(`/${GAMES.get(request.game).slug}`),
       removable: request.removable,
       more: [request.closed ? request.reopenable && ["Open again", openAgain] : !request.my_unneeded && ["Not needed any more", sayUnneeded]],
     }),

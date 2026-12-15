@@ -25,7 +25,7 @@ const accessibilityFailures = async (page) => {
   return violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target.join(" "))]);
 };
 
-const PATHS = ["/", "/requests/1", "/build/", "/leaderboard/", "/account/", "/privacy/"];
+const PATHS = ["/", "/wow", "/requests/1", "/build/", "/leaderboard/", "/account/", "/privacy/"];
 const VERIFIER = "v".repeat(64);
 const authorize = (baseURL, client = APP) =>
   `/authorize?${new URLSearchParams({
@@ -46,7 +46,7 @@ const fits = async (page) => {
 const requestRow = (page, title) => page.locator("#requests tr", { hasText: title });
 
 test("a visitor reads the board and a request, and is asked to sign in to vote", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/wow");
   await expect(page.locator("#requests tr")).toHaveCount(20);
   await expect(page.locator("#requests tr").first()).toContainText("Mail subject from the item");
   await expect(page.locator("#village a")).toHaveText(["Mail subject from the itemBeing built", "Bob", "Example Mail"]);
@@ -61,7 +61,7 @@ test("a visitor reads the board and a request, and is asked to sign in to vote",
 });
 
 test("what a player typed is shown as text", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/wow");
   await expect(requestRow(page, "loot")).toContainText(HOSTILE);
   await page.goto("/requests/3");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(HOSTILE);
@@ -70,7 +70,7 @@ test("what a player typed is shown as text", async ({ page }) => {
 
 test("a player posts a request and keeps it after a reload", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.ann, baseURL);
-  await page.goto("/");
+  await page.goto("/wow");
   await page.locator("#ask [name=title]").fill("Low ammo warning");
   await page.locator("#ask button").click();
   await page.locator("#post-form [name=now]").fill("I run out in the middle of a dungeon.");
@@ -85,7 +85,7 @@ test("a player posts a request and keeps it after a reload", async ({ page, base
   await expect(page.locator("#vote")).toContainText("1");
   await page.getByRole("button", { name: "Remove this request" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/wow");
   await expect(requestRow(page, "Mail subject")).toBeVisible();
   await expect(requestRow(page, "Low ammo warning")).toHaveCount(0);
 });
@@ -105,7 +105,7 @@ test("a player marks their request as not needed, and opens it again", async ({ 
   await expect(page.locator("#claim")).toBeHidden();
   await expect(page.locator("#build-form")).toBeHidden();
   await fits(page);
-  await page.goto("/");
+  await page.goto("/wow");
   await expect(requestRow(page, "Mail subject")).toBeVisible();
   await expect(requestRow(page, "Show which of my alts")).toHaveCount(0);
   await page.getByLabel("Progress").selectOption("Not needed");
@@ -181,11 +181,11 @@ test("the admin adds one found idea and drops another, and nobody else sees them
   await expect(page.locator("#asked-by").getByRole("link")).toHaveAttribute("href", "https://us.forums.blizzard.com/en/wow/t/21");
   await page.getByRole("button", { name: "Remove this request" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/wow");
 });
 
 test("a visitor reads more requests and earlier comments", async ({ page }) => {
-  await page.goto("/?game=wow");
+  await page.goto("/wow");
   const more = page.getByRole("button", { name: "Show more requests" });
   await more.click();
   await expect(page.locator("#requests tr")).toHaveCount(30);
@@ -204,7 +204,7 @@ test("a visitor reads more requests and earlier comments", async ({ page }) => {
 });
 
 test("a visitor sees only the requests for their version of the game", async ({ page }) => {
-  await page.goto("/?game=wow");
+  await page.goto("/wow");
   await page.getByLabel("Game version").selectOption("Retail");
   await expect(page.locator("#requests tr")).toHaveCount(1);
   await expect(requestRow(page, "Mail subject").getByRole("img", { name: "Forever" })).toBeVisible();
@@ -213,13 +213,13 @@ test("a visitor sees only the requests for their version of the game", async ({ 
   await expect(page.locator("#no-requests")).toHaveText("Nobody has asked for a Classic Era addon yet.");
 });
 
-test("a game's page has its cover, its requests and a form for its mods", async ({ page }) => {
+test("a game's page has its own address, its requests and a form for its mods", async ({ page }) => {
   await page.goto("/");
-  await expect(requestRow(page, "Sort my chests")).toContainText("Minecraft");
-  await expect(page.getByLabel("Game version")).toBeHidden();
-  await page.getByLabel("Game", { exact: true }).selectOption("Minecraft");
-  await expect(page).toHaveURL("/?game=minecraft");
-  await expect(page.getByRole("img", { name: "Minecraft cover art" })).toBeVisible();
+  await page.getByRole("link", { name: "Minecraft 1 request" }).first().click();
+  await expect(page).toHaveURL("/minecraft");
+  await expect(page).toHaveTitle("peon.gg: request a Minecraft mod");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/minecraft$/);
+  await expect(page.getByRole("heading", { name: "Minecraft requests" })).toBeVisible();
   await expect(page.locator("#requests tr")).toHaveCount(1);
   await expect(requestRow(page, "Sort my chests")).toContainText("1.21");
   await page.getByLabel("Game version").selectOption("26.4");
@@ -227,14 +227,52 @@ test("a game's page has its cover, its requests and a form for its mods", async 
   await page.locator("#ask [name=title]").fill("Show my coordinates");
   await page.locator("#ask button").click();
   await expect(page.locator("#post-heading")).toHaveText("Request a mod");
-  await expect(page.getByLabel("Which game is it for?")).toHaveValue("432");
   await expect(page.getByRole("checkbox", { name: "26.4" })).toBeChecked();
-  await page.getByLabel("Which game is it for?").selectOption("Stardew Valley");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await page.goto("/stardewvalley");
+  await expect(page.locator("#no-requests")).toBeVisible();
+  await expect(page.getByLabel("Game version")).toBeHidden();
+  await page.locator("#ask [name=title]").fill("Sort the chests");
+  await page.locator("#ask button").click();
   await expect(page.locator("#versions-field")).toBeHidden();
 });
 
+test("the home page shows every game, the most asked for first, and finds one by name", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#top-games .tile-name")).toHaveText(["World of Warcraft", "Minecraft"]);
+  await expect(page.locator("#all-games a", { hasText: "Stardew Valley" })).toContainText("Be the first to ask");
+  const find = page.getByLabel("Find a game");
+  await find.fill("stardew");
+  await expect(page.locator("#all-games a:visible")).toHaveCount(1);
+  await expect(page.locator("#top-panel")).toBeHidden();
+  await find.fill("no such game");
+  await expect(page.locator("#no-games")).toBeVisible();
+  await find.fill("");
+  await expect(page.locator("#top-panel")).toBeVisible();
+  await page.locator("#top-games a").first().click();
+  await expect(page).toHaveURL("/wow");
+});
+
+test("the most asked for games fill one row on a wide screen and scroll on a phone", async ({ page }) => {
+  await page.route("**/api/games", (route) => route.fulfill({ json: { games: [1, 64, 65, 335, 423, 424, 431, 432, 454, 455].map((id, n) => [id, 20 - n]) } }));
+  await page.goto("/");
+  const tiles = page.locator("#top-games li");
+  await expect(tiles.first()).toBeVisible();
+  for (const width of [1440, 1280, 1000]) {
+    await page.setViewportSize({ width, height: 800 });
+    const rows = () => tiles.evaluateAll((items) => new Set(items.filter((item) => !item.hidden).map((item) => item.getBoundingClientRect().top)).size);
+    await expect.poll(rows, { message: `one row at ${width}` }).toBe(1);
+    expect(await tiles.filter({ visible: true }).count(), `a full row at ${width}`).toBeGreaterThan(2);
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(tiles.filter({ visible: true })).toHaveCount(10);
+  expect(await page.locator("#top-games").evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.body.offsetWidth)).toBe(0);
+});
+
 test("a visitor finds the requests nobody is building", async ({ page }) => {
-  await page.goto("/?game=wow");
+  await page.goto("/wow");
   const row = requestRow(page, "Mail subject");
   await expect(row.getByRole("button", { name: "1 build, 1 building for Mail subject" })).toBeVisible();
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
@@ -249,7 +287,7 @@ test("a visitor finds the requests nobody is building", async ({ page }) => {
 });
 
 test("a search narrows the requests, and one that finds nothing starts a request", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/wow");
   await expect(page.locator("#requests tr")).toHaveCount(20);
   const search = page.getByRole("searchbox", { name: "Search the requests" });
   await search.fill("buffs WARN");
@@ -284,7 +322,7 @@ test("the header counts the addons a player has not seen, until their account pa
 });
 
 test("the top requests can be those voted for since a chosen time", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/wow");
   const period = page.getByLabel("Votes from");
   const rows = page.locator("#requests tr");
   await expect(rows).toHaveCount(20);
@@ -301,14 +339,6 @@ test("the top requests can be those voted for since a chosen time", async ({ pag
     expect((await page.locator("table.requests").boundingBox()).y, `the top of the list at ${width}`).toBe(list.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(width);
   }
-  await page.goto("/?game=wow");
-  for (const width of [1440, 1100, 768, 390]) {
-    await page.setViewportSize({ width, height: 800 });
-    await page.getByText("Hot", { exact: true }).click();
-    const list = await page.locator("table.requests").boundingBox();
-    await page.getByText("Top", { exact: true }).click();
-    expect((await page.locator("table.requests").boundingBox()).y, `the top of a game's list at ${width}`).toBe(list.y);
-  }
   await period.selectOption("This week");
   await expect(rows).toHaveCount(1);
   await page.getByText("New", { exact: true }).click();
@@ -317,7 +347,7 @@ test("the top requests can be those voted for since a chosen time", async ({ pag
 });
 
 test("a press on a request shows its builds, and its links still open", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/wow");
   const row = requestRow(page, "Mail subject");
   const button = row.getByRole("button", { name: "1 build" });
   const builds = page.locator(".row-builds");
@@ -326,7 +356,7 @@ test("a press on a request shows its builds, and its links still open", async ({
   await expect(builds).toContainText("1 pick · 12,840 downloads");
   await expect(button).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Show more requests" }).click();
-  await expect(page.locator("#requests tr")).toHaveCount(32);
+  await expect(page.locator("#requests tr")).toHaveCount(31);
   await expect(build).toBeVisible();
   await button.press("Enter");
   await expect(builds).toHaveCount(0);
@@ -377,7 +407,7 @@ test("a request with many builds shows the first three until asked", async ({ pa
 
 test("a vote stays on the request when the order changes", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.ann, baseURL);
-  await page.goto("/");
+  await page.goto("/wow");
   const vote = requestRow(page, "Keep my action bars").getByRole("button");
   // A press while the one before it is being saved does nothing.
   const saved = page.waitForResponse((answer) => answer.url().endsWith("/vote"));
@@ -393,7 +423,7 @@ test("a vote stays on the request when the order changes", async ({ page, baseUR
 });
 
 test("rows are one height and controls on a line are another, at every width", async ({ page }) => {
-  await page.goto("/?game=wow");
+  await page.goto("/wow");
   await expect(page.locator("#requests tr")).toHaveCount(20);
   await page
     .locator("#requests .version")
@@ -407,14 +437,14 @@ test("rows are one height and controls on a line are another, at every width", a
     await expect(page.getByText("Unclaimed", { exact: true }).last(), `the progress at ${width}`).toBeVisible();
     const title = await requestRow(page, "Show which of my alts").locator(".ask").boundingBox();
     expect(title.width, `the title at ${width}`).toBeGreaterThan(150);
-    expect((await boxes("#game, #version, #progress, #order, #ask input, #ask button")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40, 40]);
+    expect((await boxes("#version, #progress, #order, #ask input, #ask button")).map(({ height }) => height)).toEqual([40, 40, 40, 40, 40]);
     const [version, progress] = await boxes("#version, #progress");
     expect(version.top, `the lists side by side at ${width}`).toBe(progress.top);
   }
 });
 
 test("the leaderboard shows who earned points", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/wow");
   await expect(page.locator("#best-requests")).toContainText("Ann");
   await page.getByRole("navigation").getByRole("link", { name: "Leaderboard" }).click();
   await expect(page.locator("#requests")).toContainText("Mail subject from the item");
@@ -559,7 +589,7 @@ test("a page arrives with the answers it draws first", async ({ page }) => {
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/")) asked.push(request.url());
   });
-  for (const path of ["/requests/1", "/build/", "/leaderboard/", "/account/"]) {
+  for (const path of ["/wow", "/minecraft", "/requests/1", "/build/", "/leaderboard/", "/account/"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await expect.soft(page.locator(".bones"), `${path} drew without waiting`).toHaveCount(0);
@@ -712,18 +742,26 @@ test("an agent reads the site as markdown", async ({ request }) => {
   expect(await (await request.get("/sitemap.xml")).text()).toContain("<loc>https://peon.gg/requests/1</loc>");
 });
 
-test("signing in goes to Discord, and old addresses go home", async ({ request }) => {
+test("signing in goes to Discord, and old addresses go home or to their game", async ({ request }) => {
   const login = await request.get("/api/login", { maxRedirects: 0 });
   expect(login.headers().location).toMatch(/^https:\/\/discord\.com\/oauth2\/authorize\?client_id=client&/);
   for (const old of ["/route", "/route/", "/professions/cooking", "/gathering"]) {
     const answer = await request.get(old, { maxRedirects: 0 });
     expect([old, answer.status(), answer.headers().location]).toEqual([old, 302, "/"]);
   }
+  const slash = await request.get("/wow/", { maxRedirects: 0 });
+  expect([slash.status(), new URL(slash.headers().location).pathname]).toEqual([301, "/wow"]);
+  expect((await request.get("/no-such-game")).status()).toBe(404);
+});
+
+test("a game's old address on the home page goes to the game's own", async ({ page }) => {
+  await page.goto("/?game=minecraft");
+  await expect(page).toHaveURL("/minecraft");
 });
 
 test("the request form keeps what was typed, has no accessibility failures and fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/");
+  await page.goto("/wow");
   await page.locator("#ask [name=title]").fill("Low ammo warning");
   await page.locator("#ask button").click();
   await expect(page.locator("#post-title")).toHaveValue("Low ammo warning");

@@ -11,6 +11,7 @@ const root = new URL("../public/", import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
 const PAGES = [
   "index.html",
+  "game/index.html",
   "404.html",
   "requests/index.html",
   "privacy/index.html",
@@ -21,6 +22,7 @@ const PAGES = [
 ];
 const SCRIPTS = [
   "home.js",
+  "game.js",
   "request.js",
   "account/account.js",
   "build/build.js",
@@ -92,7 +94,7 @@ test("pages share one header and footer", () => {
   const part = (html, tag) =>
     html
       .match(new RegExp(`<${tag} class="site-[\\s\\S]*?</${tag}>`))[0]
-      .replaceAll(' aria-current="page"', "")
+      .replace(/ aria-current="(?:page|true)"/g, "")
       .replace(/href="(?!https?:)[^"]*"/g, "href");
   const first = read(PAGES[0]);
   for (const page of PAGES) {
@@ -141,12 +143,12 @@ test("a page loads its module's imports with it", () => {
   }
 });
 
-test("the CSP lets in every game's cover art and icons", () => {
+test("the CSP lets in every game's box art and icons", () => {
   const allowed = read("_headers")
     .match(/img-src ([^;]+)/)[1]
     .split(" ");
-  for (const { cover, icons } of GAMES.values())
-    for (const url of [cover, ...icons.map(([, , src]) => src)].filter(Boolean)) assert.ok(allowed.includes(new URL(url).origin), url);
+  for (const { tile, icon, icons } of GAMES.values())
+    for (const url of [tile, icon, ...icons.map(([, , src]) => src)].filter(Boolean)) assert.ok(allowed.includes(new URL(url).origin), url);
 });
 
 test("each line in _headers sets one header", () => {

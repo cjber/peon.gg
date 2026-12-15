@@ -20,8 +20,10 @@ const CHECKS = {
   [`${peon}/`]: async (url) => {
     const response = await get(url);
     ok(response.headers.get("content-security-policy")?.includes("default-src 'none'"), "has no content security policy");
-    ok((await response.text()).includes('id="requests"'), "is not the board");
+    ok((await response.text()).includes('id="all-games"'), "does not list the games");
   },
+  // A game's page, from functions/[game].js, with its board.
+  [`${peon}/wow`]: async (url) => ok((await (await get(url)).text()).includes('id="requests"'), "is not the board"),
   // Reads the database, so it fails when a migration is missing too.
   [`${peon}/api/board`]: async (url) => ok((await (await get(url)).json()).requests.length > 0, "lists no requests"),
   [`${peon}/api/leaders`]: async (url) => ok((await (await get(url)).json()).month, "has no leaderboard"),
