@@ -46,15 +46,11 @@ function render({ me, news, requests, claims, builds, points, key, unneeded }, {
   byId("unneeded-panel").hidden = !me.admin;
   fill("news", news, (item) => {
     const what =
-      item.kind === "claim"
-        ? `${item.name} started building`
-        : item.kind === "repo"
-          ? `${item.name} shared a GitHub repository`
-          : `${item.name} is on CurseForge`;
+      item.kind === "claim" ? `${item.name} started building` : item.kind === "repo" ? `${item.name} shared a GitHub repo` : `${item.name} is on CurseForge`;
     return requestItem(item, what, `You ${item.mine ? "asked" : "voted"} for ${item.title}`, day(item.created));
   });
   // They are in view now, so the other pages stop counting them.
-  if (me.news && news.length) api("PUT", "/api/me/news", { through: news[0].id }).catch(console.error);
+  if (news.length) api("PUT", "/api/me/news", { through: news[0].id }).catch(console.error);
   fill("requests", requests, (request) => requestItem(request, request.title, progressOf(request) || "Unclaimed", plural(request.votes, "vote")));
   fill("claims", claims, (claim) => requestItem(claim, claim.title, "", `Until ${day(claim.ends)}`));
   fill("builds", builds, (build) => requestItem(build, build.name, `For ${build.title}`, build.gone ? "Not on CurseForge" : verdict(build)));

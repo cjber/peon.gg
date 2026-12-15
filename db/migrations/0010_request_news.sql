@@ -13,6 +13,7 @@ CREATE INDEX request_news_request ON request_news(request_id);
 CREATE INDEX request_news_actor ON request_news(actor);
 
 ALTER TABLE users ADD COLUMN news_seen_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN legacy_news_through INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE votes ADD COLUMN news_after INTEGER NOT NULL DEFAULT 0;
 
 -- Older votes use their timestamp for existing addons. New votes also remember where
@@ -28,9 +29,14 @@ CREATE TRIGGER claim_news_added AFTER INSERT ON claims BEGIN
   INSERT INTO request_news (request_id, actor, kind, created)
   VALUES (NEW.request_id, NEW.user_id, IIF(NEW.repo IS NULL, 'claim', 'repo'), NEW.created);
 END;
-CREATE TRIGGER claim_news_repo AFTER UPDATE OF repo ON claims
-WHEN NEW.repo IS NOT NULL AND NEW.repo IS NOT OLD.repo COLLATE NOCASE BEGIN
-  INSERT INTO request_news (request_id, actor, kind, created) VALUES (NEW.request_id, NEW.user_id, 'repo', NEW.created);
+-- An expired claim remains in the table. Starting again counts as a claim;
+-- voters hear only if the builder shares a different repo.
+CREATE TRIGGER claim_news_changed AFTER UPDATE ON claims
+WHEN (NEW.repo IS NOT NULL AND NEW.repo IS NOT OLD.repo COLLATE NOCASE)
+  OR NEW.created >= OLD.created + 14 * 86400 BEGIN
+  INSERT INTO request_news (request_id, actor, kind, created)
+  VALUES (NEW.request_id, NEW.user_id,
+    IIF(NEW.repo IS NOT NULL AND NEW.repo IS NOT OLD.repo COLLATE NOCASE, 'repo', 'claim'), NEW.created);
 END;
 
 -- Build visibility, submitter and name are read from the build, just as in the original feed.
@@ -45,3 +51,10 @@ END;
 
 INSERT INTO request_news (request_id, build_id, kind, created)
 SELECT request_id, id, 'build', created FROM builds WHERE created > unixepoch() - 30 * 86400 ORDER BY created, id;
+
+-- Limit the old timestamp receipt to events that existed when it was written.
+-- Old Pages deployments can still update news_seen during the rollout.
+CREATE TRIGGER legacy_news_seen AFTER UPDATE OF news_seen ON users BEGIN
+  UPDATE users SET legacy_news_through = (SELECT COALESCE(MAX(id), 0) FROM request_news) WHERE id = NEW.id;
+END;
+UPDATE users SET legacy_news_through = (SELECT COALESCE(MAX(id), 0) FROM request_news) WHERE news_seen > 0;

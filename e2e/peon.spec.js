@@ -464,7 +464,7 @@ test("a player votes, claims and comments", async ({ page, baseURL }) => {
   await page.goto("/account/");
   const updates = page.locator('#news a[href="/requests/4"]');
   await expect(updates).toHaveCount(2);
-  await expect(updates.first()).toContainText("Ann shared a GitHub repository");
+  await expect(updates.first()).toContainText("Ann shared a GitHub repo");
   await expect(updates.last()).toContainText("Ann started building");
 });
 

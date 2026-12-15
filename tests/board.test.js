@@ -885,6 +885,29 @@ test("claiming with a repository makes one update, and joining later starts with
   assert.equal((await call(null, "PUT", "/api/me/news", { through: first.id })).status, 401);
 });
 
+test("an expired claim restarts, and an old receipt never hides a subsequent build", async (t) => {
+  let time = Date.now();
+  t.mock.method(Date, "now", () => time);
+  const path = `/api/requests/${await ask()}`;
+  await call(ADMIN, "PUT", `${path}/vote`);
+  const repo = "https://github.com/bob/sample";
+  await call(BOB, "PUT", `${path}/claim`, { repo });
+  time += 14 * DAY * 1000;
+  env.DB.sqlite.prepare("UPDATE sessions SET expires = ?").run(seconds() + DAY);
+  await call(BOB, "PUT", `${path}/claim`, { repo });
+  assert.deepEqual(
+    (await requestNews(ANN)).entries.map(({ kind }) => kind),
+    ["claim", "repo"],
+  );
+  assert.deepEqual(
+    (await requestNews(ADMIN)).entries.map(({ kind }) => kind),
+    ["repo"],
+  );
+  await call(ADMIN, "PUT", "/api/me/news", { until: seconds() });
+  await call(BOB, "POST", `${path}/builds`, link);
+  assert.equal((await requestNews(ADMIN)).unread, 2);
+});
+
 test("existing addons retain their audience and read state after the news migration", async () => {
   const migrations = new URL("../db/migrations/", import.meta.url);
   const apply = (name) => env.DB.sqlite.exec(fs.readFileSync(new URL(name, migrations), "utf8"));
