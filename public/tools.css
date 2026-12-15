@@ -203,6 +203,8 @@ select option { background: var(--field); }
 /* Chrome's customisable select draws the list in the site's colours; other browsers keep their own. */
 @supports (appearance: base-select) {
   select, ::picker(select) { appearance: base-select; }
+  /* base-select lays the closed select out as a flex row, which starts its text at the top. */
+  select { align-items: center; }
   select::picker-icon { display: none; }
   ::picker(select) { margin-top: 2px; padding: 4px 0; color: var(--text); background: var(--field); border: 1px solid var(--edge); }
   select option { padding: 7px 12px; }
