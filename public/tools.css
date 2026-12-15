@@ -599,7 +599,7 @@ tr:first-child .place { color: var(--gold); }
 .builders li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; }
 .builders > li > .dim { flex: none; }
 .builders a { padding-block: 12px; margin-block: -12px; }
-.claim-form { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 8px 12px; }
+.claim-form { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px 12px; }
 .claim-form > :is(label, input) { grid-column: 1 / -1; }
 .app { min-width: 0; }
 .app b { color: var(--bright); }
