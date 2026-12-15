@@ -107,7 +107,12 @@
           <div class="build-it">
             <p>Give this to your AI agent.</p>
             <div class="prompt"><code id="prompt"></code><button class="button-quiet" id="copy-prompt" type="button">Copy</button></div>
-            <button class="button-quiet" id="claim" type="button">I'm building this</button>
+            <form class="claim-form" id="claim-form">
+              <label for="claim-repo">Code on GitHub, so others can help</label>
+              <input type="text" id="claim-repo" name="repo" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Optional GitHub link">
+              <button class="button-quiet" id="claim">I'm building this</button>
+              <button class="button-quiet" id="unclaim" type="button" hidden>Stop building this</button>
+            </form>
             <p class="dim">Your name comes off after 14 days without a build.</p>
             <p class="error" id="claim-error" role="alert" hidden></p>
           </div>
@@ -115,6 +120,7 @@
         <section class="panel" id="builders-panel" aria-labelledby="builders-title" hidden>
           <div class="panel-head"><h2 id="builders-title">Building now</h2></div>
           <ul class="builders" id="builders"></ul>
+          <p class="dim panel-note" id="repo-note" hidden>Code on GitHub is unfinished and CurseForge has not checked it. Only run it if you trust whoever wrote it.</p>
         </section>
       </div>
     </div>

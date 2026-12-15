@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Whoever is building a request can link the GitHub repository they are working in, so other players can find it and help. The request page warns that this code is unfinished and CurseForge has not checked it.
+
 ## [0.4.2] - 2026-12-15
 
 - A game's page shows the game's box art and name at the top of the request form, with a link back to every game.
