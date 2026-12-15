@@ -2,7 +2,7 @@
 
 import { el } from "./lib/data.js";
 import { GAMES, gameBySlug } from "./lib/games.js";
-import { api, plural, showError } from "./lib/requests.js";
+import { api, plural, showError, showNews } from "./lib/requests.js";
 import { openVillage, villageOf } from "./lib/village.js";
 
 const byId = (id) => document.getElementById(id);
@@ -26,7 +26,10 @@ find.addEventListener("input", filter);
 new ResizeObserver(fitTop).observe(top);
 
 Promise.all([openVillage(byId("village")), api("GET", "/api/board")])
-  .then(([show, board]) => show(villageOf(board)))
+  .then(([show, board]) => {
+    show(villageOf(board));
+    showNews(board.me);
+  })
   .catch(console.error);
 const counts = await api("GET", "/api/games")
   .then(({ games }) => new Map(games))
@@ -59,11 +62,11 @@ function asked(requests) {
   return requests ? plural(requests, "request") : "Be the first to ask";
 }
 
-// The most asked for fill one row, as many as fit across the window. On a phone they scroll sideways instead, where the
-// row has no columns of its own.
+// The most asked for fill one row, as many as fit across the window. On a phone the row runs in columns of its own and
+// scrolls sideways instead.
 function fitTop() {
-  const columns = getComputedStyle(top).gridTemplateColumns;
-  const fit = columns === "none" ? Infinity : columns.split(" ").length;
+  const style = getComputedStyle(top);
+  const fit = style.gridAutoFlow.startsWith("column") ? Infinity : style.gridTemplateColumns.split(" ").length;
   for (const [index, item] of [...top.children].entries()) item.hidden = index >= fit;
 }
 

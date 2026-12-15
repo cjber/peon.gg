@@ -336,7 +336,7 @@ td:last-child { padding-right: 16px; }
 .tiles.top { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .tile { display: grid; gap: 2px; color: var(--text); }
 /* Box art keeps its shape. A game with only a square icon shows it whole in the same frame. */
-.tile img { display: block; width: 100%; height: auto; aspect-ratio: 285 / 380; margin-bottom: 6px; object-fit: cover; background: var(--panel); border: 1px solid var(--line); }
+.tile img, .tile-art { display: block; width: 100%; height: auto; aspect-ratio: 285 / 380; margin-bottom: 6px; object-fit: cover; background: var(--panel); border: 1px solid var(--line); }
 .tile img.is-icon { padding: 30%; object-fit: contain; }
 .tile:hover img, .tile:focus-visible img { border-color: var(--gold); }
 .tile:hover .tile-name { color: var(--gold); }
@@ -392,6 +392,10 @@ textarea {
 .points .rep { grid-column: 1 / -1; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .filters select { width: auto; }
+/* A game with versions has more lists than fit beside its name, so they take a line of their own, with the order at its right
+   end, and nothing moves when the time shows. */
+.filters:has(#version:not([hidden])) { flex: 1 0 100%; }
+.filters:has(#version:not([hidden])) #order { margin-left: auto; }
 .panel-head > #search { flex: 1 0 100%; }
 /* Beside the heading there is no room for every filter, so they have a line of their own before one more shows. */
 .panel-head:has(.filters) { container-type: inline-size; }

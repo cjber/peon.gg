@@ -3,6 +3,7 @@
 // addresses here.
 
 import { aWord, GAMES, gameBySlug } from "../public/lib/games.js";
+import { VERSIONS, versionsOf } from "../public/lib/versions.js";
 
 export async function onRequestGet({ params, env, request }) {
   const id = gameBySlug(params.game);
@@ -34,6 +35,16 @@ export async function onRequestGet({ params, env, request }) {
       .on("#requests-title", text(`${name} requests`))
       .on("#game-tile", set("src", tile ?? icon))
       .on("#ask-label", text(`What should the ${word} do?`))
+      // The version filter is in the page from the start, for a game that has versions, so nothing moves when the board loads.
+      // The versions' names are ours, so they can be markup.
+      .on("#version", {
+        element: (element) => {
+          const versions = versionsOf(id);
+          if (!versions.length) return;
+          element.removeAttribute("hidden");
+          element.append(versions.map((version) => `<option value="${version}">${VERSIONS.get(version).name}</option>`).join(""), { html: true });
+        },
+      })
       .transform(await page("/game/"))
   );
 }

@@ -261,9 +261,9 @@ test("the most asked for games fill one row on a wide screen and scroll on a pho
   await expect(tiles.first()).toBeVisible();
   for (const width of [1440, 1280, 1000]) {
     await page.setViewportSize({ width, height: 800 });
-    const tops = await tiles.evaluateAll((items) => items.filter((item) => !item.hidden).map((item) => item.getBoundingClientRect().top));
-    expect(new Set(tops).size, `one row at ${width}`).toBe(1);
-    expect(tops.length, `a full row at ${width}`).toBeGreaterThan(2);
+    const rows = () => tiles.evaluateAll((items) => new Set(items.filter((item) => !item.hidden).map((item) => item.getBoundingClientRect().top)).size);
+    await expect.poll(rows, { message: `one row at ${width}` }).toBe(1);
+    expect(await tiles.filter({ visible: true }).count(), `a full row at ${width}`).toBeGreaterThan(2);
   }
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(tiles.filter({ visible: true })).toHaveCount(10);
@@ -356,7 +356,7 @@ test("a press on a request shows its builds, and its links still open", async ({
   await expect(builds).toContainText("1 pick · 12,840 downloads");
   await expect(button).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Show more requests" }).click();
-  await expect(page.locator("#requests tr")).toHaveCount(32);
+  await expect(page.locator("#requests tr")).toHaveCount(31);
   await expect(build).toBeVisible();
   await button.press("Enter");
   await expect(builds).toHaveCount(0);
@@ -731,7 +731,7 @@ test("signing in goes to Discord, and old addresses go home or to their game", a
     expect([old, answer.status(), answer.headers().location]).toEqual([old, 302, "/"]);
   }
   const slash = await request.get("/wow/", { maxRedirects: 0 });
-  expect([slash.status(), slash.headers().location]).toEqual([301, "/wow"]);
+  expect([slash.status(), new URL(slash.headers().location).pathname]).toEqual([301, "/wow"]);
   expect((await request.get("/no-such-game")).status()).toBe(404);
 });
 

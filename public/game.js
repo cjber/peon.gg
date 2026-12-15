@@ -44,7 +44,6 @@ const village = openVillage(byId("village")).catch((failure) => {
 });
 byId("best-addons-title").textContent = `Best ${word}s`;
 if (game !== 1) ask.elements.title.placeholder = "";
-fillVersions();
 fillPost();
 ask.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -285,12 +284,6 @@ function addonRow({ request, name, author, image, downloads, picks }) {
       el("small", { class: "line", text: standing({ picks, downloads }) }),
     ),
   );
-}
-
-// The version filter, for a game that has versions.
-function fillVersions() {
-  version.append(...versionsOf(game).map((id) => el("option", { value: id, text: VERSIONS.get(id).name })));
-  version.hidden = version.options.length === 1;
 }
 
 // The request form's versions, icons and words for this game.
