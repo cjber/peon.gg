@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-15
+
+- Your account shows when someone starts building your request, shares a GitHub repo or adds a finished addon. For requests you upvote, it shows new repos and addons.
+
 ## [0.4.7] - 2026-12-15
 
 - Reddit scans and thread reads that hit the Arctic Shift rate limit wait for a reset within a minute and try once more.

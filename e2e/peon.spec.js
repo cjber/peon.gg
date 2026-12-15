@@ -280,18 +280,20 @@ test("a search narrows the requests, and one that finds nothing starts a request
   await expect(page.locator("#requests tr")).toHaveCount(20);
 });
 
-test("the header counts the addons a player has not seen, until their account page has shown them", async ({ page, baseURL }) => {
+test("the header counts the request updates a player has not seen, until their account page has shown them", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.cat, baseURL);
   const account = page.locator(".site-nav a[href='/account/']");
   for (const path of ["/", "/build/", "/leaderboard/", "/requests/2"]) {
     await page.goto(path);
-    await expect(account).toHaveText("1 new addon, Account");
+    await expect(account).toHaveText("1 new update, Account");
   }
   expect(await accessibilityFailures(page)).toEqual([]);
   const seen = page.waitForResponse((response) => response.url().endsWith("/api/me/news"));
   await account.click();
   await expect(page.locator("#news li")).toHaveCount(1);
   await expect(page.locator("#news")).toContainText("You voted for Mail subject from the item");
+  await expect(page.locator("#news a")).toContainText("Example Mail is on CurseForge");
+  await expect(page.locator("#news a")).toHaveAttribute("href", "/requests/1");
   expect((await seen).ok()).toBe(true);
   await page.goto("/requests/2");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep my action bars when I change spec");
@@ -458,6 +460,12 @@ test("a player votes, claims and comments", async ({ page, baseURL }) => {
   await page.getByLabel("What is wrong with it?").fill("It is in here twice.");
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByRole("dialog")).toContainText("Report sent");
+  await signIn(page, PLAYERS.bob, baseURL);
+  await page.goto("/account/");
+  const updates = page.locator('#news a[href="/requests/4"]');
+  await expect(updates).toHaveCount(2);
+  await expect(updates.first()).toContainText("Ann shared a GitHub repo");
+  await expect(updates.last()).toContainText("Ann started building");
 });
 
 test("only a signed-in player gets the form for adding an addon, so a pasted link is not lost", async ({ page, baseURL }) => {
