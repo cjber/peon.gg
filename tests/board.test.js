@@ -1309,3 +1309,47 @@ test("the finder runs when its route is called, and not when the board is read",
     globalThis.fetch = baseFetch;
   }
 });
+
+test("the finder posts an idea from a XenForo forum onto its game's board", async () => {
+  const feed = "https://forums.stardewvalley.net/forums/modding-discussion-creation.27/index.rss";
+  const threadUrl = "https://forums.stardewvalley.net/threads/19435/";
+  const answers = [
+    { threads: [1] },
+    { reason: "", idea: { title: "Automate petting", details: "Pet all animals each day.", icon: "Misc", searches: ["auto pet"] } },
+    { addons: [] },
+  ];
+  env.AI = {
+    run: async () => {
+      const answer = answers.shift();
+      return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] };
+    },
+  };
+  const forums = ["wow:35", "wow:347", "wow:171", "wow:254", "wow:335", "wow:172", "sc2:5", "sc2:12", "terraria:119", "terraria:41", "sdv:27", "sdv:22"];
+  env.DB.sqlite
+    .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
+    .run(seconds(), JSON.stringify(forums.filter((id) => id !== "sdv:27")));
+  const baseFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url) === feed) {
+      return new Response(
+        '<rss version="2.0"><channel><item><title>Automate &amp; pet</title><pubDate>Thu, 14 Jan 2027 10:00:00 +0000</pubDate><guid isPermaLink="false">urn:xenforo:thread:19435</guid></item></channel></rss>',
+      );
+    }
+    if (String(url) === threadUrl) return new Response('<div class="bbWrapper">I want my animals petted automatically.</div>');
+    return baseFetch(url, init);
+  };
+  try {
+    const scan = await call(null, "POST", "/api/finder", undefined, { Origin: "" });
+    assert.deepEqual({ did: scan.did, id: scan.id }, { did: "scan", id: "sdv:27" });
+    const read = await call(null, "POST", "/api/finder", undefined, { Origin: "" });
+    assert.deepEqual({ did: read.did, id: read.id, posted: read.posted }, { did: "thread", id: "sdv:19435", posted: true });
+    const { requests } = await call(null, "GET", "/api/requests?game=669&order=new");
+    assert.deepEqual(
+      { title: requests[0].title, source: requests[0].source, user: requests[0].user, icon: requests[0].icon },
+      { title: "Automate petting", source: threadUrl, user: null, icon: 6420 },
+    );
+  } finally {
+    globalThis.fetch = baseFetch;
+    delete env.AI;
+  }
+});
