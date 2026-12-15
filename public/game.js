@@ -58,7 +58,7 @@ try {
   board = await api("GET", `/api/board?game=${game}`);
   showNews(board.me);
   board.requests = board.requests.map(know);
-  list = { ...list, requests: board.requests, more: board.more };
+  list = { ...list, requests: board.requests, more: board.more, choice: chosen() };
   render();
   for (const choice of [order, period, version, progress]) choice.addEventListener("change", changeList);
   let typing;
@@ -112,8 +112,8 @@ function know(request) {
   return before;
 }
 
-const chosen = () =>
-  new URLSearchParams({
+function chosen() {
+  return new URLSearchParams({
     game,
     order: order.elements.order.value,
     period: period.value,
@@ -121,6 +121,7 @@ const chosen = () =>
     progress: progress.value,
     search: search.value,
   }).toString();
+}
 
 // One page of a list, or nothing when it could not be read.
 async function readPage(choice, page) {
