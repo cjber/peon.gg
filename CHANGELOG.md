@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+- Ideas found on the World of Warcraft forums now go straight on the board for players to vote on, and the StarCraft II forums are read too.
+
 ## [0.3.2] - 2026-12-15
 
 - The filter dropdowns' labels sit in the middle of the box again in Chrome and Edge.
@@ -13,7 +17,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [0.3.1] - 2026-12-15
 
 - Dialogs and dropdown lists fade in as they open, and the dropdowns use the site's colours in Chrome and Edge. Both stay still if your system asks for less motion.
-- Ideas found on the World of Warcraft forums now go straight on the board for players to vote on, and the StarCraft II forums are read too.
 
 ## [0.3.0] - 2026-12-15
 
