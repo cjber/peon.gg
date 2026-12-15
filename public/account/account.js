@@ -3,7 +3,7 @@
 import { el } from "../lib/data.js";
 import { getKey } from "../lib/key.js";
 import { standingBar } from "../lib/leaders.js";
-import { api, banButton, confirmAction, day, field, openForm, plural, progressOf, requestItem, showError, versionList, webUrl } from "../lib/requests.js";
+import { api, banButton, confirmAction, day, field, openForm, plural, progressOf, requestItem, showError, webUrl } from "../lib/requests.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -38,13 +38,12 @@ function showSignedOut(text) {
   byId("mine").hidden = true;
 }
 
-function render({ me, news, requests, claims, builds, points, key, ideas, unneeded }, { apps }) {
+function render({ me, news, requests, claims, builds, points, key, unneeded }, { apps }) {
   byId("name").textContent = me.name;
   byId("account").textContent = "Signed in with Discord.";
   byId("sign-out").hidden = false;
   fill("unneeded", unneeded, unneededRow);
-  fill("ideas", ideas, ideaRow);
-  for (const id of ["unneeded-panel", "ideas-panel"]) byId(id).hidden = !me.admin;
+  byId("unneeded-panel").hidden = !me.admin;
   fill("news", news, (addon) => requestItem(addon, addon.name, `You ${addon.mine ? "asked" : "voted"} for ${addon.title}`, day(addon.created)));
   // They are in view now, so the other pages stop counting them.
   if (me.news) api("PUT", "/api/me/news", { until: news[0].created }).catch(console.error);
@@ -126,37 +125,6 @@ function unneededRow({ request, title, said, last, reasons }) {
       ),
     ),
     el("div", { class: "actions" }, rowButton("Accept", title, accept), rowButton("Dismiss", title, dismiss)),
-  );
-  return row;
-}
-
-// An idea that waits for the admin.
-function ideaRow(idea) {
-  const { id, title, body, versions, near, source } = idea;
-  const path = `/api/ideas/${id}`;
-  const add = () => {
-    const name = el("input", { type: "text", id: "idea-title", required: true, minlength: 4, maxlength: 90, value: title });
-    const details = el("textarea", { id: "idea-details", maxlength: 3000, text: body });
-    openForm("Add this idea to the board", [field("What should the addon do?", name), field("Details", details)], "Add it", async () => {
-      const added = await settle("ideas", row, "POST", path, { title: name.value, body: details.value });
-      return () => location.assign(`/requests/${added.id}`);
-    });
-  };
-  const drop = () => settleNow("ideas", row, "DELETE", path);
-  const row = el(
-    "li",
-    {},
-    el("h3", { text: title }),
-    el("p", { class: "dim" }, versionList(versions), ", ", el("a", { href: source, text: "forum thread" })),
-    el("p", { class: "written", text: body }),
-    near.length > 0 &&
-      el(
-        "p",
-        {},
-        "These come close: ",
-        near.map(({ name, url }, index) => [index > 0 && ", ", el("a", { href: webUrl(url)?.href, text: name })]),
-      ),
-    el("div", { class: "actions" }, rowButton("Add", title, add), rowButton("Drop", title, drop)),
   );
   return row;
 }
