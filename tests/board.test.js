@@ -1,6 +1,7 @@
 // The requests API of peon.gg, run whole against SQLite with the real migrations. Only Discord, CurseForge and the edge cache are faked.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import test, { afterEach, beforeEach } from "node:test";
 
 import { onRequestGet as sitemap } from "../functions/sitemap.xml.js";
@@ -805,42 +806,114 @@ test("a search finds the requests with all its words, and is not kept for others
   assert.equal((await call(null, "GET", `/api/requests?search=${"x".repeat(91)}`)).status, 400);
 });
 
-test("a player hears of addons that others add to what they asked or voted for, until they have looked", async () => {
+async function requestNews(user) {
+  const { me, news } = await call(user, "GET", "/api/me");
+  return { unread: me.news, entries: news };
+}
+
+test("claims reach the requester, and repositories and builds also reach existing voters", async (t) => {
+  let time = Date.now();
+  t.mock.method(Date, "now", () => time);
   const id = await ask();
-  const other = await ask(ADMIN, "another");
-  await call(BOB, "PUT", `/api/requests/${id}/vote`);
-  await call(BOB, "POST", `/api/requests/${id}/builds`, link);
-  const news = async (user) => {
-    const account = await call(user, "GET", "/api/me");
-    return [account.me.news, account.news.map(({ name, mine, game }) => [name, mine, game])];
-  };
-  assert.deepEqual(await news(ANN), [1, [["Alt Cooldowns", 1, 1]]]);
-  assert.deepEqual(await news(BOB), [0, []], "nobody hears of their own");
-  assert.deepEqual(await news(ADMIN), [0, []]);
-  for (const path of ["/api/board", "/api/requests", `/api/requests/${id}`, "/api/leaders"]) assert.equal((await call(ANN, "GET", path)).me.news, 1, path);
+  const path = `/api/requests/${id}`;
+  const repo = "https://github.com/bob/cooldowns";
+  const putClaim = (body) => call(BOB, "PUT", `${path}/claim`, body);
+  await call(ADMIN, "PUT", `${path}/vote`);
+  await putClaim();
+  await putClaim();
+  const {
+    entries: [claim],
+  } = await requestNews(ANN);
+  assert.equal(claim.kind, "claim");
+  assert.equal(claim.name, "Bob");
+  assert.ok(Number.isSafeInteger(claim.id));
+  assert.equal((await requestNews(ADMIN)).unread, 0);
+  await putClaim({ repo: repo + ".git" });
+  await putClaim({ repo });
+  await putClaim();
+  await call(BOB, "POST", `${path}/builds`, link);
 
-  await call(ADMIN, "POST", `/api/requests/${other}/builds`, link);
-  const age = (request, days) => env.DB.sqlite.prepare("UPDATE builds SET created = ? WHERE request_id = ?").run(seconds() - days * DAY, request);
-  age(other, 1);
-  await call(ANN, "PUT", `/api/requests/${other}/vote`);
-  assert.equal((await news(ANN))[0], 1, "an addon from before the vote is not new");
-  env.DB.sqlite.prepare("UPDATE votes SET created = ? WHERE request_id = ?").run(seconds() - 2 * DAY, other);
-  assert.deepEqual(await news(ANN), [
-    2,
-    [
-      ["Alt Cooldowns", 1, 1],
-      ["Alt Cooldowns", 0, 1],
-    ],
-  ]);
+  const kinds = async (user) => (await requestNews(user)).entries.map(({ kind }) => kind);
+  assert.deepEqual(await kinds(ANN), ["build", "repo", "claim"]);
+  assert.deepEqual(await kinds(ADMIN), ["build", "repo"]);
+  assert.deepEqual(await kinds(BOB), []);
+  for (const endpoint of ["/api/board", "/api/requests", path, "/api/leaders"]) assert.equal((await call(ANN, "GET", endpoint)).me.news, 3, endpoint);
+  assert.equal((await call(ANN, "PUT", "/api/me/news", { through: claim.id })).status, 200);
+  assert.equal((await requestNews(ANN)).unread, 2, "later updates in the same second stay unread");
+  const [build, repository] = (await requestNews(ANN)).entries;
+  assert.deepEqual([build.name, build.game, build.mine, build.request], ["Alt Cooldowns", 1, 1, id]);
+  assert.equal(repository.name, "Bob");
+  assert.ok(build.id > repository.id && repository.id > claim.id);
+  assert.equal((await call(ANN, "PUT", "/api/me/news", { through: build.id })).status, 200);
+  await call(ANN, "PUT", "/api/me/news", { through: claim.id });
+  assert.deepEqual([(await requestNews(ANN)).unread, (await kinds(ANN)).length], [0, 3]);
+  assert.equal((await requestNews(ADMIN)).unread, 2);
+  env.DB.sqlite.prepare("UPDATE builds SET gone = 1 WHERE request_id = ?").run(id);
+  assert.deepEqual(await kinds(ADMIN), ["repo"]);
+  env.DB.sqlite.prepare("UPDATE requests SET hidden = 1 WHERE id = ?").run(id);
+  assert.deepEqual(await requestNews(ADMIN), { unread: 0, entries: [] });
+  env.DB.sqlite.prepare("UPDATE requests SET hidden = 0 WHERE id = ?").run(id);
+  time += 31 * DAY * 1000;
+  env.DB.sqlite.prepare("UPDATE sessions SET expires = ?").run(seconds() + DAY);
+  assert.deepEqual(await requestNews(ADMIN), { unread: 0, entries: [] });
+});
 
-  const { news: listed } = await call(ANN, "GET", "/api/me");
-  assert.equal((await call(ANN, "PUT", "/api/me/news", { until: listed[1].created })).status, 200);
-  assert.equal((await news(ANN))[0], 1);
+test("claiming with a repository makes one update, and joining later starts with the next update", async (t) => {
+  let time = Date.now();
+  t.mock.method(Date, "now", () => time);
+  const path = `/api/requests/${await ask()}`;
+  const repo = "https://github.com/bob/cooldowns";
+  await call(BOB, "PUT", `${path}/claim`, { repo });
+  const [first] = (await requestNews(ANN)).entries;
+  assert.equal(first.kind, "repo");
+  assert.equal((await requestNews(ANN)).unread, 1);
+  await call(ADMIN, "PUT", `${path}/vote`);
+  assert.deepEqual(await requestNews(ADMIN), { unread: 0, entries: [] });
+  time += 1000;
+  await call(BOB, "POST", `${path}/builds`, link);
+  const { entries } = await requestNews(ADMIN);
+  assert.deepEqual(
+    entries.map(({ kind, mine }) => [kind, mine]),
+    [["build", 0]],
+  );
+  assert.equal((await call(ANN, "PUT", "/api/me/news", { until: first.created })).status, 200);
+  assert.equal((await requestNews(ANN)).unread, 2);
   await call(ANN, "PUT", "/api/me/news", { until: seconds() + DAY });
-  assert.deepEqual([(await news(ANN))[0], (await news(ANN))[1].length], [0, 2], "what was seen stays listed");
+  assert.equal((await requestNews(ANN)).unread, 1, "legacy clients acknowledge only addons");
   assert.equal((await call(ANN, "PUT", "/api/me/news", { until: "x" })).status, 400);
-  assert.equal((await call(null, "PUT", "/api/me/news", { until: 1 })).status, 401);
-  assert.ok(env.DB.sqlite.prepare("SELECT news_seen FROM users WHERE id = ?").get(ANN.id).news_seen <= seconds());
+  assert.equal((await call(ANN, "PUT", "/api/me/news", { through: "x" })).status, 400);
+  assert.equal((await call(null, "PUT", "/api/me/news", { through: first.id })).status, 401);
+});
+
+test("existing addons retain their audience and read state after the news migration", async () => {
+  const migrations = new URL("../db/migrations/", import.meta.url);
+  const apply = (name) => env.DB.sqlite.exec(fs.readFileSync(new URL(name, migrations), "utf8"));
+  const files = fs.readdirSync(migrations).sort();
+  const upgrade = files.findIndex((name) => name.startsWith("0010_"));
+  assert.ok(upgrade > 0);
+  env.DB.sqlite.close();
+  env.DB.sqlite = new DatabaseSync(":memory:");
+  for (const name of files.slice(0, upgrade)) apply(name);
+  for (const user of [ANN, BOB, ADMIN]) await signIn(user);
+  const posted = seconds() - DAY;
+  env.DB.sqlite
+    .prepare("INSERT INTO requests (id, user_id, title, body, icon, versions, created) VALUES (1, ?, 'Low ammo', '', 132382, '[]', ?)")
+    .run(ANN.id, posted);
+  env.DB.sqlite.prepare("INSERT INTO votes VALUES (1, ?, ?)").run(ADMIN.id, posted);
+  env.DB.sqlite.prepare("UPDATE users SET news_seen = ? WHERE id = ?").run(posted + 1, ANN.id);
+  env.DB.sqlite
+    .prepare(`INSERT INTO builds (request_id, user_id, project_id, url, name, author, image, downloads, versions, released, checked, created)
+    VALUES (1, ?, 77, 'https://example.org', 'Low Ammo', 'Bob', '', 0, '[]', ?, ?, ?)`)
+    .run(BOB.id, posted, posted, posted + 1);
+  for (const name of files.slice(upgrade)) apply(name);
+  const { unread, entries } = await requestNews(ANN);
+  assert.equal(unread, 0);
+  assert.deepEqual(
+    entries.map(({ kind, name }) => [kind, name]),
+    [["build", "Low Ammo"]],
+  );
+  assert.equal((await requestNews(ADMIN)).unread, 1);
+  assert.deepEqual(await requestNews(BOB), { unread: 0, entries: [] });
 });
 
 test("a request opens on its newest comments, and the rest come before them", async () => {
