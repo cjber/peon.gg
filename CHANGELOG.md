@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- AI apps connected to an admin account can comment, close and reopen requests, keep requests open, remove items and ban players. Any connected app can comment and mark a request as not needed.
+
 ## [0.4.11] - 2026-12-16
 
 - Admin is saved on the account. Admins have no daily limit, including actions taken by their connected AI app or key.

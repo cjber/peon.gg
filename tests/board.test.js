@@ -296,7 +296,23 @@ test("an app reads the board without an account, and is told where to sign in fo
   const { tools } = await mcp(null, "tools/list");
   assert.deepEqual(
     tools.map(({ name }) => name),
-    ["list_requests", "read_game", "read_request", "leaderboard", "my_work", "request_addon", "vote", "claim_request", "add_build"],
+    [
+      "list_requests",
+      "read_game",
+      "read_request",
+      "leaderboard",
+      "my_work",
+      "request_addon",
+      "vote",
+      "claim_request",
+      "add_build",
+      "comment",
+      "close_request",
+      "reopen_request",
+      "keep_request",
+      "remove_item",
+      "ban_player",
+    ],
   );
   const minecraft = JSON.parse((await use(null, "read_game", { game: "minecraft" })).text);
   assert.equal(minecraft.asks_for, "mods");
@@ -360,7 +376,7 @@ test("a connected app acts for its player until they disconnect it", async () =>
   const work = JSON.parse((await use(token, "my_work")).text);
   assert.deepEqual([work.requests.map((mine) => mine.request).includes(request), work.builds[0].name], [true, "Alt Cooldowns"]);
 
-  // The token opens /mcp and nothing else, and carries no admin rights there.
+  // The token opens /mcp and nothing else, so it cannot write to the REST API directly.
   assert.equal((await call(null, "PUT", `/api/requests/${theirs}/vote`, null, { Authorization: `Bearer ${token}` })).status, 401);
 
   const { apps } = await call(ADMIN, "GET", "/api/apps");
@@ -385,6 +401,7 @@ test("a key works in an app too, without votes, and a deleted player's apps stop
   const id = await ask(BOB);
   const { key } = await call(ANN, "POST", "/api/key");
   assert.equal((await use(key, "claim_request", { request: id })).isError, false);
+  assert.equal((await use(key, "comment", { request: id, body: "from a key" })).isError, true);
   const refused = await use(key, "vote", { request: id });
   assert.equal(refused.isError, true);
   assert.match(refused.text, /^A key can request an addon/);
@@ -393,6 +410,43 @@ test("a key works in an app too, without votes, and a deleted player's apps stop
   await call(ANN, "DELETE", "/api/me");
   assert.deepEqual([...env.OAUTH_KV.kept.keys()], []);
   assert.equal((await use(token, "my_work")).status, 401);
+});
+
+test("an admin's connected app comments, closes, reopens, keeps, removes and bans through MCP", async () => {
+  await signIn(ADMIN);
+  const token = await connect(ADMIN);
+  const id = await ask(BOB, "close me");
+  assert.equal((await use(token, "comment", { request: id, body: "Noted, thanks" })).isError, false);
+  let detail = await call(BOB, "GET", `/api/requests/${id}`);
+  assert.equal(detail.comments.at(-1).body, "Noted, thanks");
+  assert.equal((await use(token, "close_request", { request: id, reason: "Already covered by another request" })).isError, false);
+  detail = await call(BOB, "GET", `/api/requests/${id}`);
+  assert.equal(detail.request.reason, "Already covered by another request");
+  assert.ok(detail.request.closed);
+  assert.equal((await use(token, "reopen_request", { request: id })).isError, false);
+  detail = await call(BOB, "GET", `/api/requests/${id}`);
+  assert.equal(detail.request.closed, null);
+  assert.equal((await call(ANN, "PUT", `/api/requests/${id}/unneeded`, { reason: "I do not need it" })).status, 200);
+  assert.equal((await use(token, "keep_request", { request: id })).isError, false);
+  detail = await call(BOB, "GET", `/api/requests/${id}`);
+  const comment = detail.comments.at(-1);
+  assert.equal((await use(token, "remove_item", { kind: "comment", id: comment.id })).isError, false);
+  assert.equal(
+    (await call(BOB, "GET", `/api/requests/${id}`)).comments.some(({ id: other }) => other === comment.id),
+    false,
+  );
+  await signIn(NEW);
+  assert.equal((await use(token, "ban_player", { player: NEW.id })).isError, false);
+  assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM users WHERE id = ?").get(NEW.id).n, 0);
+});
+
+test("a non-admin's connected app can comment but cannot use admin MCP tools", async () => {
+  await signIn(ANN);
+  const token = await connect(ANN);
+  const id = await ask(BOB);
+  assert.equal((await use(token, "comment", { request: id, body: "A comment from Ann" })).isError, false);
+  assert.equal((await use(token, "keep_request", { request: id })).isError, true);
+  assert.equal((await use(token, "ban_player", { player: BOB.id })).isError, true);
 });
 
 test("agents read the board and a request as markdown, with players' words quoted", async () => {
