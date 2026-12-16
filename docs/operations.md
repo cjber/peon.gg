@@ -88,7 +88,7 @@ A rate limiting rule on the peon.gg zone (Security, WAF, Rate limiting rules) bl
 
 ## Moderation
 
-Admin is stored on the account (`users.admin`). `ADMIN_DISCORD_ID` names the owner and makes that account admin when it signs in or connects an app; add or remove another admin with `UPDATE users SET admin = 1|0 WHERE id = '<Discord ID>'` using `wrangler d1 execute`. Admins have no daily limit, including actions taken by their key or connected app; admin controls themselves stay on the signed-in site.
+Admin is stored on the account (`users.admin`). `ADMIN_DISCORD_ID` names the owner and makes that account admin when it signs in or connects an app. Add another admin with `UPDATE users SET admin = 1 WHERE id = '<Discord ID>'` using `wrangler d1 execute`; clear a non-owner admin with `admin = 0`. To remove the owner, change or clear `ADMIN_DISCORD_ID` as well. Admins have no daily limit, including actions taken by their key or connected app; admin controls themselves stay on the signed-in site.
 
 A request that is solved or pointless stays with its votes: as the admin, choose "Not needed any more" on its page and give the reason. Remove is for a single bad post, and Ban is for a player who spams or cheats.
 

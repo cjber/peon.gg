@@ -1264,6 +1264,36 @@ test("signing in with Discord returns to the page it started from", async () => 
   assert.equal((await call(null, "GET", "/api/me", null, { Cookie: cookie })).me, null);
 });
 
+test("the owner's Discord login makes them a stored admin and keeps other admins", async () => {
+  const baseFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/users/@me")) return Response.json({ id: ADMIN.id, username: "admin", global_name: "Admin" });
+    return baseFetch(url, init);
+  };
+  try {
+    const login = async () => {
+      const start = await call(null, "GET", "/api/login");
+      const state = new URL(start.response.headers.get("Location")).searchParams.get("state");
+      return call(null, "GET", `/api/login/callback?code=c&state=${state}`, null, {
+        Cookie: start.response.headers.get("Set-Cookie").split(";")[0],
+      });
+    };
+    assert.equal((await login()).response.headers.get("Location"), `${SITE}/`);
+    assert.equal(env.DB.sqlite.prepare("SELECT admin FROM users WHERE id = ?").get(ADMIN.id).admin, 1);
+    globalThis.fetch = baseFetch;
+    await signIn(ANN);
+    env.DB.sqlite.prepare("UPDATE users SET admin = 1 WHERE id = ?").run(ANN.id);
+    const start = await call(null, "GET", "/api/login");
+    const state = new URL(start.response.headers.get("Location")).searchParams.get("state");
+    await call(null, "GET", `/api/login/callback?code=c&state=${state}`, null, {
+      Cookie: start.response.headers.get("Set-Cookie").split(";")[0],
+    });
+    assert.equal(env.DB.sqlite.prepare("SELECT admin FROM users WHERE id = ?").get(ANN.id).admin, 1);
+  } finally {
+    globalThis.fetch = baseFetch;
+  }
+});
+
 test("signing in never leaves the site", async () => {
   for (const to of ["https://", "https://evil.example/x", "//evil.example/x", "/\\evil.example/x", "/.//evil.example/x", "/a/..//evil.example/x"]) {
     const { response } = await call(null, "GET", "/api/login?to=" + encodeURIComponent(to));
