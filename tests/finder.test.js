@@ -223,6 +223,27 @@ test("the final check can reject a showcase even if the first pass proposed an i
   assert.deepEqual(alerts, []);
 });
 
+test("a different wish in a reply cannot justify the proposed feature", async () => {
+  lookedAt();
+  topics[0].title = "Guild tools";
+  posts = [{ cooked: "<p>Which tools do you use?</p>" }, { cooked: "<p>I want a calendar.</p>" }];
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:11', 'wow:35', 'Guild tools')").run();
+  answers = [{ idea: IDEA }, { wish: null, addons: [] }];
+  assert.deepEqual(await step(), { did: "thread", id: "wow:11", posted: false });
+  assert.ok(asked[1][1].content.includes(IDEA.title));
+  assert.ok(asked[1][1].content.includes("I want a calendar."));
+  assert.match(asked[1][0].content, /proposed title and details/);
+});
+
+test("an invalid list of matching addons leaves the thread for retry", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:11', 'wow:35', 'Who rolled need?')").run();
+  answers = [{ idea: IDEA }, { wish: "Who rolled need?", addons: 1 }];
+  assert.deepEqual(await step(), { did: "error" });
+  assert.equal(thread("wow:11").state, "new");
+  assert.deepEqual(requests(), []);
+});
+
 test("a reply can supply the wish even when the original post does not", async () => {
   lookedAt();
   posts = [{ cooked: "<p>Another raid tonight</p>" }, { cooked: "<p>Please show who rolled need.</p>" }];
@@ -323,10 +344,10 @@ test("a Reddit forum scans unscanned rows, stores their posts on the queued thre
   const second = Math.floor(clock / 1000);
   env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:wowaddons', 0, ?, NULL)").run(second + 1000);
   const stage = env.DB.sqlite.prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES (?, 'reddit:wowaddons', ?, ?, ?, ?)");
-  const posts = ["A fresh Reddit wish\n\nSearch my bags.", "An addon already does that."];
+  const posts = ["A fresh Reddit wish\n\nShow who rolled need.", "I would use that."];
   stage.run("reddit:old", second - 1500, "An old wish", JSON.stringify(["Old text."]), 1);
   stage.run("reddit:new", second - 500, "A fresh Reddit wish", JSON.stringify(posts), 0);
-  answers = [{ threads: [1] }, { reason: "", idea: IDEA }, { wish: "Search my bags.", addons: [] }];
+  answers = [{ threads: [1] }, { reason: "", idea: IDEA }, { wish: "Show who rolled need.", addons: [] }];
   assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
   assert.equal(reads.length, 0);
   assert.equal(asked[0][1].content, "1. A fresh Reddit wish");
@@ -351,7 +372,7 @@ test("a Reddit forum scans unscanned rows, stores their posts on the queued thre
   assert.deepEqual(await step(), { did: "thread", id: "reddit:new", posted: true });
   assert.equal(reads.length, 0);
   assert.match(asked[1][1].content, /Forum: r\/wowaddons/);
-  assert.match(asked[1][1].content, /First post: A fresh Reddit wish\n\nSearch my bags\.\n\nReply: An addon already does that\./);
+  assert.match(asked[1][1].content, /First post: A fresh Reddit wish\n\nShow who rolled need\.\n\nReply: I would use that\./);
   assert.deepEqual(requests(), [
     { game: 1, title: IDEA.title, body: IDEA.details, icon: 133217, versions: '["era"]', source_url: "https://www.reddit.com/comments/new/", user_id: null },
   ]);
