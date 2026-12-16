@@ -33,6 +33,9 @@ const REDDIT_FORUMS = [
   "reddit:MinecraftDungeons",
   "reddit:DarkestDungeon",
   "reddit:SurvivingMars",
+  "reddit:Subnautica_2",
+  "reddit:HarryPotterGame",
+  "reddit:FinalFantasyV",
   "reddit:WorldofTanks",
 ];
 const FORUMS = [
@@ -312,6 +315,9 @@ for (const { name, forum, id, game, icon } of [
   { name: "Minecraft Dungeons", forum: "reddit:MinecraftDungeons", id: "69271wish", game: 69271, icon: 4953 },
   { name: "Darkest Dungeon", forum: "reddit:DarkestDungeon", id: "608wish", game: 608, icon: 4614 },
   { name: "Surviving Mars", forum: "reddit:SurvivingMars", id: "61489wish", game: 61489, icon: 4670 },
+  { name: "Subnautica 2", forum: "reddit:Subnautica_2", id: "99704wish", game: 99704, icon: 10815 },
+  { name: "Hogwarts Legacy", forum: "reddit:HarryPotterGame", id: "87986wish", game: 87986, icon: 87986 },
+  { name: "Final Fantasy V", forum: "reddit:FinalFantasyV", id: "5021wish", game: 5021, icon: 5873 },
   { name: "World of Tanks", forum: "reddit:WorldofTanks", id: "423wish", game: 423, icon: 187 },
 ]) {
   test(`${name} staged post reaches its board without a version and uses its fallback icon`, async () => {
@@ -322,7 +328,7 @@ for (const { name, forum, id, game, icon } of [
       .run(`reddit:${id}`, forum, second - 500, "Staged post", JSON.stringify(["Staged post\n\nMake the game do something."]));
     answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["quality of life"] } }, { addons: [] }];
     assert.deepEqual(await step(), { did: "scan", id: forum, posted: false });
-    if (game === 4773) {
+    if (game === 4773 || game === 5021) {
       assert.match(asked[0][0].content, /PC Pixel Remaster/);
       assert.match(asked[0][0].content, /SNES/);
     }
