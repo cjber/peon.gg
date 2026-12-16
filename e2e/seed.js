@@ -59,7 +59,7 @@ export const SQL = [
   // Somebody for the admin to ban.
   "INSERT INTO users (id, name) VALUES ('80351110224678915', 'Spammer');",
   `INSERT INTO comments (request_id, user_id, body, created) VALUES (5, '80351110224678915', 'Buy gold here', ${now});`,
-  `INSERT INTO claims (request_id, user_id, created) VALUES (1, '${bob.id}', ${now - 60});`,
+  `INSERT INTO claims (request_id, user_id, created) VALUES (5, '${bob.id}', ${now - 60});`,
   `INSERT INTO builds (id, request_id, user_id, project_id, url, name, author, image, downloads, versions, released, checked, created)
    VALUES (1, 1, '${bob.id}', 77, 'https://www.curseforge.com/wow/addons/example-mail', 'Example Mail', 'Example Author', 'https://media.forgecdn.net/example.png', 12840, '["forever"]', ${now - DAY}, ${now}, ${now - 3600});`,
   `INSERT INTO picks (request_id, user_id, build_id, created) VALUES (1, '${ann.id}', 1, ${now});`,
