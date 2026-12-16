@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- A request page shows new claims, unclaims and addons on the next visitor read, rather than up to a minute later.
+
 ## [0.4.9] - 2026-12-15
 
 - Reddit subreddits are scanned again by a scheduled GitHub Actions job and the finder's usual six-hour schedule, so new threads there reach the board; a failed scan is picked up on the next run.

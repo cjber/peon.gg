@@ -680,6 +680,40 @@ test("a build its author took off can be added again, one a moderator took off c
   assert.equal(await add(), 409);
 });
 
+test("an anonymous request detail shows a claim at once", async () => {
+  const id = await ask();
+  const detail = () => call(null, "GET", `/api/requests/${id}`);
+  assert.deepEqual((await detail()).claims, []);
+  assert.equal((await call(BOB, "PUT", `/api/requests/${id}/claim`)).status, 200);
+  assert.deepEqual(
+    (await detail()).claims.map(({ user }) => user),
+    ["Bob"],
+  );
+});
+
+test("an anonymous request detail shows an unclaim at once", async () => {
+  const id = await ask();
+  await call(BOB, "PUT", `/api/requests/${id}/claim`);
+  const detail = () => call(null, "GET", `/api/requests/${id}`);
+  assert.deepEqual(
+    (await detail()).claims.map(({ user }) => user),
+    ["Bob"],
+  );
+  assert.equal((await call(BOB, "DELETE", `/api/requests/${id}/claim`)).status, 200);
+  assert.deepEqual((await detail()).claims, []);
+});
+
+test("an anonymous request detail shows a new build at once", async () => {
+  const id = await ask();
+  const detail = () => call(null, "GET", `/api/requests/${id}`);
+  assert.deepEqual((await detail()).builds, []);
+  assert.equal((await call(BOB, "POST", `/api/requests/${id}/builds`, link)).status, 201);
+  assert.deepEqual(
+    (await detail()).builds.map(({ name }) => name),
+    ["Alt Cooldowns"],
+  );
+});
+
 test("everyone shares a copy of the board, with their own name and votes put on it", async () => {
   const id = await ask();
   const first = await call(ANN, "GET", "/api/board");
