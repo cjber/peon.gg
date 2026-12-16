@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.10] - 2026-12-16
+
 - WoW request markdown identifies a checked CurseForge file when its archive has no .toc or no .lua file.
 - The finder checks the original thread for a player’s request before posting an idea.
 - When an agent adds a WoW build, the reply identifies the CurseForge file selected for each supported edition.
