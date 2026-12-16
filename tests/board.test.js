@@ -7,6 +7,7 @@ import test, { afterEach, beforeEach } from "node:test";
 import { onRequestGet as sitemap } from "../functions/sitemap.xml.js";
 import { handle } from "../lib/board-api.js";
 import { boardMarkdown, requestMarkdown } from "../lib/board-markdown.js";
+import { FORUMS } from "../lib/finder.js";
 import { serveMcp } from "../lib/mcp.js";
 import { authorizationServer, connect as connectApp } from "../lib/oauth.js";
 import { GAMES } from "../public/lib/games.js";
@@ -1418,33 +1419,7 @@ test("the finder runs when its route is called, and not when the board is read",
       return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ reason: "", idea: null }) } }] };
     },
   };
-  const forums = [
-    "wow:35",
-    "wow:347",
-    "wow:171",
-    "wow:254",
-    "wow:335",
-    "wow:172",
-    "sc2:5",
-    "sc2:12",
-    "terraria:119",
-    "terraria:41",
-    "sdv:27",
-    "sdv:22",
-    "reddit:wowaddons",
-    "reddit:feedthebeast",
-    "reddit:fabricmc",
-    "reddit:MinecraftMod",
-    "reddit:BedrockAddons",
-    "reddit:thesims4mods",
-    "reddit:tModLoader",
-    "reddit:StardewValleyMods",
-    "reddit:HytaleModding",
-    "reddit:inZOImods",
-    "reddit:PalworldMods",
-    "reddit:KerbalAcademy",
-    "reddit:civ6",
-  ];
+  const forums = [...FORUMS.keys()];
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(seconds(), JSON.stringify(forums));
@@ -1485,33 +1460,7 @@ test("the finder posts an idea from a XenForo forum onto its game's board", asyn
       return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] };
     },
   };
-  const forums = [
-    "wow:35",
-    "wow:347",
-    "wow:171",
-    "wow:254",
-    "wow:335",
-    "wow:172",
-    "sc2:5",
-    "sc2:12",
-    "terraria:119",
-    "terraria:41",
-    "sdv:27",
-    "sdv:22",
-    "reddit:wowaddons",
-    "reddit:feedthebeast",
-    "reddit:fabricmc",
-    "reddit:MinecraftMod",
-    "reddit:BedrockAddons",
-    "reddit:thesims4mods",
-    "reddit:tModLoader",
-    "reddit:StardewValleyMods",
-    "reddit:HytaleModding",
-    "reddit:inZOImods",
-    "reddit:PalworldMods",
-    "reddit:KerbalAcademy",
-    "reddit:civ6",
-  ];
+  const forums = [...FORUMS.keys()];
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(seconds(), JSON.stringify(forums.filter((id) => id !== "sdv:27")));
