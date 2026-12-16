@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- The site finds mod requests in the Demeo, Minecraft Dungeons, Darkest Dungeon, Surviving Mars, World of Tanks, Subnautica 2, Hogwarts Legacy, Final Fantasy V, Windrose and Helldivers 2 communities on Reddit.
 - A request page shows new claims, unclaims and addons on the next read from the Cloudflare location that handled the change. Other locations keep their cached copy until it expires, up to two minutes later.
 - The site now also finds ideas on r/FinalFantasyVI and r/TennisElbow4, for the PC Pixel Remaster of Final Fantasy VI and Tennis Elbow 4.
 

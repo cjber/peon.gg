@@ -29,6 +29,16 @@ const REDDIT_FORUMS = [
   "reddit:civ6",
   "reddit:FinalFantasyVI",
   "reddit:TennisElbow4",
+  "reddit:Demeo",
+  "reddit:MinecraftDungeons",
+  "reddit:DarkestDungeon",
+  "reddit:SurvivingMars",
+  "reddit:Subnautica_2",
+  "reddit:crosswind",
+  "reddit:HelldiversModding",
+  "reddit:HarryPotterGame",
+  "reddit:FinalFantasyV",
+  "reddit:WorldofTanks",
 ];
 const FORUMS = [
   "wow:35",
@@ -303,6 +313,16 @@ test("a Reddit forum scans unscanned rows, stores their posts on the queued thre
 for (const { name, forum, id, game, icon } of [
   { name: "Final Fantasy VI", forum: "reddit:FinalFantasyVI", id: "ff6wish", game: 4773, icon: 5787 },
   { name: "Tennis Elbow 4", forum: "reddit:TennisElbow4", id: "te4wish", game: 84137, icon: 6546 },
+  { name: "Demeo", forum: "reddit:Demeo", id: "78135wish", game: 78135, icon: 5226 },
+  { name: "Minecraft Dungeons", forum: "reddit:MinecraftDungeons", id: "69271wish", game: 69271, icon: 4953 },
+  { name: "Darkest Dungeon", forum: "reddit:DarkestDungeon", id: "608wish", game: 608, icon: 4614 },
+  { name: "Surviving Mars", forum: "reddit:SurvivingMars", id: "61489wish", game: 61489, icon: 4670 },
+  { name: "Subnautica 2", forum: "reddit:Subnautica_2", id: "99704wish", game: 99704, icon: 10815 },
+  { name: "Windrose", forum: "reddit:crosswind", id: "99078wish", game: 99078, icon: 10757 },
+  { name: "Helldivers 2", forum: "reddit:HelldiversModding", id: "85440wish", game: 85440, icon: 6989 },
+  { name: "Hogwarts Legacy", forum: "reddit:HarryPotterGame", id: "87986wish", game: 87986, icon: 87986 },
+  { name: "Final Fantasy V", forum: "reddit:FinalFantasyV", id: "5021wish", game: 5021, icon: 5873 },
+  { name: "World of Tanks", forum: "reddit:WorldofTanks", id: "423wish", game: 423, icon: 187 },
 ]) {
   test(`${name} staged post reaches its board without a version and uses its fallback icon`, async () => {
     lookedAt(forum);
@@ -312,7 +332,7 @@ for (const { name, forum, id, game, icon } of [
       .run(`reddit:${id}`, forum, second - 500, "Staged post", JSON.stringify(["Staged post\n\nMake the game do something."]));
     answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["quality of life"] } }, { addons: [] }];
     assert.deepEqual(await step(), { did: "scan", id: forum, posted: false });
-    if (game === 4773) {
+    if (game === 4773 || game === 5021) {
       assert.match(asked[0][0].content, /PC Pixel Remaster/);
       assert.match(asked[0][0].content, /SNES/);
     }
