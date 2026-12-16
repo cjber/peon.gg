@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- A request with an addon on CurseForge no longer lists who is building it or their GitHub links, on its page, in its markdown or in the counts. If the addon is taken down, the claims show again.
+
 ## [0.4.12] - 2026-12-16
 
 - AI apps connected to an admin account can comment, close and reopen requests, keep requests open, remove items and ban players. Any connected app can comment and mark a request as not needed.
