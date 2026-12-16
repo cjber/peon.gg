@@ -74,6 +74,14 @@ A scheduled Worker (`workers/finder`, deployed by hand with `npx wrangler deploy
 
 It reads at most 100 threads a day: on the Workers Paid plan each thread costs roughly half a cent, so the cap is a cost ceiling. A thread that fails is tried again 12 hours later, three times in all. It sees the newest 30 threads of each Discourse forum every six hours, and the Reddit job stages posts from the last two days for each subreddit every three hours and the finder reads the newest first, so a busy forum is sampled, not covered. A forum still reading back over its past threads is still scanned for new threads on its six-hour schedule, and has one back-fill page read per request once no forum is due and no thread is queued. A back-fill page that fails ends the back-fill so it is not retried on every request. To turn it off, remove `ai` from `wrangler.jsonc` (the route then returns `nothing`) or remove the Worker's cron trigger; to stop Reddit scans, disable or remove `reddit.yml`. What it has seen: `SELECT forum, state, COUNT(*) FROM finder_threads GROUP BY forum, state`.
 
+## WoW build archives
+
+On submission and metadata refresh, each WoW placement stores its selected CurseForge file IDs by edition. Migration `0011_build_archives.sql` preserves existing builds and version lists. Existing placements acquire their IDs on refresh. An older deployment can still update a placement. Its metadata writes clear the selection until a newer deployment refreshes it.
+
+In the background the site checks files whose project permits distribution and supplies an exact download URL, size and SHA-1. Revision 1 checks the names in matching local and central ZIP directories, up to 8 MiB and 4,096 entries per archive. A result identifies a missing .toc or .lua filename across the entire archive. A TOC's presence does not establish that a client loads it, and XML can contain scripts. The check uses no API inventory or client annotations.
+
+The request detail API exposes each edition's file and its check. A null check means there is no verified finding or completed directory listing available for that edition. Request markdown lists confirmed absences for requested editions. A file shared by several placements or editions is checked once per checker revision. A failed download can retry on a later refresh after one hour. A verified file with an unsupported ZIP layout waits for a new checker revision. The usual detail cache expiry applies.
+
 ## Traffic
 
 A rate limiting rule on the peon.gg zone (Security, WAF, Rate limiting rules) blocks an IP address for 10 seconds once it sends more than 50 requests to `/api/` in 10 seconds. That stops a script hammering the database without touching players: a page reads a handful of answers, most of them cached. Static files are served by Pages and are not counted. The free plan allows this one rule, with a 10 second window and block.

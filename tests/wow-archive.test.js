@@ -12,7 +12,7 @@ test("archive evidence requires matching bytes and a complete directory", async 
   assert.deepEqual(await check(), { noToc: true, noLua: true });
   assert.equal(await checkWowArchive({ ...file, hashes: [{ algo: 1, value: "0".repeat(40) }] }), null);
   bytes.writeUInt16LE(1, 10);
-  assert.equal(await check(), null);
+  assert.equal(await check(), "unsupported");
 });
 
 test("recognizes manifest and Lua names independently", async (t) => {
@@ -44,7 +44,7 @@ test("recognizes manifest and Lua names independently", async (t) => {
       });
     assert.deepEqual(await check(), expected);
     archive[30] ^= 1;
-    assert.equal(await check(), null);
+    assert.equal(await check(), "unsupported");
   }
 });
 

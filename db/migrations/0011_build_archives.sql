@@ -13,7 +13,8 @@ CREATE TABLE wow_archive_checks (
   project_id INTEGER NOT NULL,
   file_id INTEGER NOT NULL,
   revision INTEGER NOT NULL,
-  no_toc INTEGER NOT NULL,
-  no_lua INTEGER NOT NULL,
+  -- NULL after a completed inspection, including a verified but unsupported archive.
+  retry_after INTEGER,
+  findings TEXT,
   PRIMARY KEY (project_id, file_id, revision)
 );

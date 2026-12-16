@@ -1515,3 +1515,50 @@ test("the finder posts an idea from a XenForo forum onto its game's board", asyn
     delete env.AI;
   }
 });
+
+test("request markdown reports verified files only for the requested editions", async () => {
+  const emptyZip = Buffer.alloc(22);
+  emptyZip.writeUInt32LE(0x06054b50);
+  const hash = Buffer.from(await crypto.subtle.digest("SHA-1", emptyZip)).toString("hex");
+  const downloadUrl = "https://edge.forgecdn.net/files/1/1/addon.zip";
+  const source = { modId: 77, downloadUrl, fileLength: 22, hashes: [{ algo: 1, value: hash }] };
+  const dated = "2026-12-01T00:00:00Z";
+  const retail = { ...file(517, dated, 11), ...source };
+  const forever = { ...file(88568, dated, 12), ...source };
+  let downloads = 0;
+  const provider = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url) !== downloadUrl) return provider(url, init);
+    downloads++;
+    return new Response(emptyZip);
+  };
+  mods = [addon({ allowModDistribution: false, latestFiles: [retail, forever] })];
+  const id = await ask(ANN, "Check archives", ["retail"]);
+  const path = `/api/requests/${id}`;
+  assert.equal((await call(BOB, "POST", path + "/builds", link)).status, 201);
+  const detail = async () => {
+    kept.clear();
+    return (await call(ANN, "GET", path)).builds[0].archives;
+  };
+  assert.deepEqual(await detail(), { retail: { file: 11, check: null }, forever: { file: 12, check: null } });
+  assert.equal(downloads, 0);
+  const refresh = async () => {
+    env.DB.sqlite.prepare("UPDATE builds SET checked = 0").run();
+    await detail();
+  };
+  mods[0].allowModDistribution = true;
+  await refresh();
+  const archives = await detail();
+  assert.deepEqual(archives.retail.check, { revision: 1, noToc: true, noLua: true });
+  const markdown = await requestMarkdown({ request: new Request(SITE + path), env, waitUntil: (work) => background.push(work) }, String(id));
+  const text = await markdown.text();
+  assert.match(text, /file 11 for Retail contains no \.toc or \.lua file/);
+  assert.doesNotMatch(text, /file 12 for/);
+  mods[0].latestFiles = [{ ...retail, id: 13, hashes: [] }];
+  await refresh();
+  assert.deepEqual(await detail(), { retail: { file: 13, check: null } });
+  env.DB.sqlite.prepare("UPDATE builds SET versions = versions").run();
+  assert.deepEqual(await detail(), {});
+  await refresh();
+  assert.deepEqual(await detail(), { retail: { file: 13, check: null } });
+});
