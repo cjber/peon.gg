@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 import { experimental_readRawConfig as readRawConfig, unstable_startWorker } from "wrangler";
 
-import { PLAYERS, SQL } from "./seed.js";
+import { SQL } from "./seed.js";
 
 const path = (name) => new URL(name, import.meta.url).pathname;
 const root = path("..");
