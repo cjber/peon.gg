@@ -46,8 +46,7 @@ const server = spawn(
   WRANGLER,
   ["pages", "dev", "--port", port, "--local-protocol", protocol, "--persist-to", state]
     .concat(["--show-interactive-dev-session=false"])
-    .concat(["--binding", "DISCORD_CLIENT_ID=client", "--binding", "DISCORD_WEBHOOK_URL=http://127.0.0.1:9/"])
-    .concat(["--binding", `ADMIN_DISCORD_ID=${PLAYERS.admin.id}`]),
+    .concat(["--binding", "DISCORD_CLIENT_ID=client", "--binding", "DISCORD_WEBHOOK_URL=http://127.0.0.1:9/"]),
   { cwd: site, stdio: ["ignore", log, log] },
 );
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.kill(signal));
