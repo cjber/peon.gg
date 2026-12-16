@@ -27,6 +27,8 @@ const REDDIT_FORUMS = [
   "reddit:PalworldMods",
   "reddit:KerbalAcademy",
   "reddit:civ6",
+  "reddit:FinalFantasyVI",
+  "reddit:TennisElbow4",
 ];
 const FORUMS = [
   "wow:35",
@@ -295,6 +297,86 @@ test("a Reddit forum scans unscanned rows, stores their posts on the queued thre
   assert.deepEqual(requests(), [
     { game: 1, title: IDEA.title, body: IDEA.details, icon: 133217, versions: '["era"]', source_url: "https://www.reddit.com/comments/new/", user_id: null },
   ]);
+});
+
+test("a Final Fantasy VI subreddit wish posts a PC Pixel Remaster idea to its own board", async () => {
+  lookedAt("reddit:FinalFantasyVI");
+  const second = Math.floor(clock / 1000);
+  env.DB.sqlite
+    .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES ('reddit:ff6wish', 'reddit:FinalFantasyVI', ?, ?, ?, 0)")
+    .run(second - 500, "A PC mod request", JSON.stringify(["A PC mod request\n\nI want a minimap on the PC Pixel Remaster."]));
+  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["minimap", "world map"] } }, { addons: [] }];
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:FinalFantasyVI", posted: false });
+  assert.equal(reads.length, 0);
+  assert.match(asked[0][0].content, /Final Fantasy VI/);
+  assert.match(asked[0][0].content, /PC Pixel Remaster/);
+  assert.match(asked[0][0].content, /SNES or Game Boy Advance ROM hack/);
+  assert.deepEqual(await step(), { did: "thread", id: "reddit:ff6wish", posted: true });
+  const prompt = asked[1][0].content;
+  assert.match(asked[1][1].content, /Forum: r\/FinalFantasyVI/);
+  assert.match(asked[1][1].content, /First post: A PC mod request\n\nI want a minimap on the PC Pixel Remaster\./);
+  assert.match(prompt, /Final Fantasy VI/);
+  assert.match(prompt, /PC Pixel Remaster/);
+  assert.match(prompt, /SNES or Game Boy Advance ROM hack/);
+  assert.match(prompt, /reports a bug that Square Enix has to fix/);
+  assert.doesNotMatch(prompt, /version/);
+  assert.match(prompt, /Battle Scene, Enemy Sprite, Fonts, Game Overhauls, Gameplay/);
+  assert.match(prompt, /"Show enemy health and weaknesses in battle", "Add a minimap to the world map"/);
+  assert.match(prompt, /such as "quality of life"/);
+  assert.equal(searches[0].get("gameId"), "4773");
+  assert.equal(searches[0].get("gameVersionTypeId"), null);
+  assert.deepEqual(requests(), [
+    {
+      game: 4773,
+      title: IDEA.title,
+      body: IDEA.details,
+      icon: 5787,
+      versions: "[]",
+      source_url: "https://www.reddit.com/comments/ff6wish/",
+      user_id: null,
+    },
+  ]);
+  assert.match(alerts[0], /Final Fantasy VI board: Show who rolled need/);
+});
+
+test("a Tennis Elbow 4 subreddit wish posts to its own board without a version and uses its fallback icon", async () => {
+  lookedAt("reddit:TennisElbow4");
+  const second = Math.floor(clock / 1000);
+  env.DB.sqlite
+    .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES ('reddit:te4wish', 'reddit:TennisElbow4', ?, ?, ?, 0)")
+    .run(second - 500, "A court request", JSON.stringify(["A court request\n\nI want a new grass court."]));
+  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["court", "courts"] } }, { addons: [] }];
+  assert.deepEqual(await step(), { did: "scan", id: "reddit:TennisElbow4", posted: false });
+  assert.equal(reads.length, 0);
+  assert.match(asked[0][0].content, /Tennis Elbow 4/);
+  assert.match(asked[0][0].content, /Modding SDK/);
+  assert.match(asked[0][0].content, /ATP or WTA/);
+  assert.deepEqual(await step(), { did: "thread", id: "reddit:te4wish", posted: true });
+  const prompt = asked[1][0].content;
+  assert.match(asked[1][1].content, /Forum: r\/TennisElbow4/);
+  assert.match(asked[1][1].content, /First post: A court request\n\nI want a new grass court\./);
+  assert.match(prompt, /Tennis Elbow 4/);
+  assert.match(prompt, /Modding SDK/);
+  assert.match(prompt, /ATP or WTA/);
+  assert.match(prompt, /reports a bug that Mana Games has to fix/);
+  assert.doesNotMatch(prompt, /version/);
+  assert.match(prompt, /Animations, Audio, Characters, Courts, Outfits, Scoreboards, Skins/);
+  assert.match(prompt, /"Add a new clay court to the tour", "A pack of retro tennis outfits"/);
+  assert.match(prompt, /such as "court"/);
+  assert.equal(searches[0].get("gameId"), "84137");
+  assert.equal(searches[0].get("gameVersionTypeId"), null);
+  assert.deepEqual(requests(), [
+    {
+      game: 84137,
+      title: IDEA.title,
+      body: IDEA.details,
+      icon: 6546,
+      versions: "[]",
+      source_url: "https://www.reddit.com/comments/te4wish/",
+      user_id: null,
+    },
+  ]);
+  assert.match(alerts[0], /Tennis Elbow 4 board: Show who rolled need/);
 });
 
 test("a Reddit scan marks only the rows it read, so a concurrent insert is not lost", async () => {
