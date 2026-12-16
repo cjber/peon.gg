@@ -41,7 +41,7 @@ const BOB = { id: idAged(900, 2), name: "Bob" };
 const NEW = { id: idAged(3), name: "New" };
 const ADMIN = { id: idAged(900, 3), name: "Admin" };
 
-const file = (version, fileDate) => ({ fileDate, sortableGameVersions: [{ gameVersionTypeId: version }] });
+const file = (version, fileDate, id = 1) => ({ id, isAvailable: true, fileDate, sortableGameVersions: [{ gameVersionTypeId: version }] });
 const CLASSES = { 1: "wow/addons", 669: "stardewvalley/mods" };
 const addon = (over = {}) => {
   const mod = {
@@ -1309,6 +1309,32 @@ test("a build has to work in a version its request is for, and shows every one i
   assert.equal((await call(BOB, "POST", `/api/requests/${id}/builds`, link)).status, 201);
   const [build] = (await call(ANN, "GET", `/api/requests/${id}`)).builds;
   assert.deepEqual([build.versions, build.released], [["forever", "era"], Date.parse("2026-12-02T00:00:00Z") / 1000]);
+});
+
+// Trimmed metadata from https://api.curse.tools/v1/mods/334372 and /65387.
+test("a build receipt identifies each supported edition's CurseForge file", async () => {
+  const projects = JSON.parse(fs.readFileSync(new URL("./fixtures/wow-files.json", import.meta.url), "utf8"));
+  const expected = [
+    { forever: 10255185, mists: 10255185, tbc: 10255185, era: 10255185 },
+    { retail: 7527760, mists: 10122005, tbc: 10122005, era: 10122005 },
+  ];
+  for (const [i, project] of projects.entries()) {
+    const mod = addon(project);
+    mods = [mod];
+    const request = await ask(ANN, mod.slug, ["era"]);
+    const receipt = await call(BOB, "POST", `/api/requests/${request}/builds`, { url: mod.links.websiteUrl });
+    assert.deepEqual([receipt.status, receipt.project, receipt.files], [201, project.id, expected[i]]);
+  }
+});
+
+test("file selection compares milliseconds and breaks exact ties by file ID", async () => {
+  const files = [file(88568, "2026-12-01T00:00:00.002Z", 2), file(88568, "2026-12-01T00:00:00.002Z", 1), file(88568, "2026-12-01T00:00:00.001Z", 3)];
+  for (const latestFiles of [files, files.toReversed()]) {
+    mods = [addon({ latestFiles })];
+    const request = await ask(ANN, "file precision");
+    const receipt = await call(BOB, "POST", `/api/requests/${request}/builds`, link);
+    assert.deepEqual(receipt.files, { forever: 2 });
+  }
 });
 
 test("an addon that drops a version leaves only the requests for it", async () => {
