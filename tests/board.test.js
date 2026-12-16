@@ -580,6 +580,21 @@ test("a claim shows until it is two weeks old or its builder adds an addon", asy
   assert.deepEqual(await claims(), []);
 });
 
+test("claims are not listed while a live addon is on the request", async () => {
+  const id = await ask();
+  await call(ANN, "PUT", `/api/requests/${id}/claim`);
+  const listed = async () => (await call(BOB, "GET", `/api/requests/${id}`)).claims.length;
+  assert.equal(await listed(), 1);
+  assert.equal((await call(BOB, "POST", `/api/requests/${id}/builds`, link)).status, 201);
+  assert.equal(await listed(), 0, "Ann's claim is hidden by Bob's addon");
+  assert.equal(
+    (await call(null, "GET", `/api/requests?progress=building`)).requests.some((r) => r.id === id),
+    false,
+  );
+  env.DB.sqlite.prepare("UPDATE builds SET gone = 1 WHERE request_id = ?").run(id);
+  assert.equal(await listed(), 1, "a taken down addon brings the claim back");
+});
+
 test("a build shows what CurseForge says about it and is added once", async () => {
   const id = await ask();
   await call(BOB, "POST", `/api/requests/${id}/builds`, link);
@@ -1126,11 +1141,13 @@ test("a request that is not needed any more leaves the lists, says why, and can 
   const id = await ask();
   const path = `/api/requests/${id}`;
   const reason = { reason: "Blizzard added it <in> a patch", link: "https://us.forums.blizzard.com/en/wow/t/1" };
+  await call(BOB, "PUT", `${path}/claim`);
+  assert.equal((await call(null, "GET", path)).claims.length, 1);
   await call(BOB, "POST", `${path}/builds`, link);
   await call(ANN, "PUT", `/api/builds/${(await call(null, "GET", path)).builds[0].id}/pick`);
-  await call(BOB, "PUT", `${path}/claim`);
   const before = await call(null, "GET", "/api/board");
-  assert.deepEqual([before.claims.length, before.builds.length, before.best.length], [1, 1, 1]);
+  assert.deepEqual([before.builds.length, before.best.length], [1, 1]);
+  assert.deepEqual([(await call(null, "GET", path)).claims.length, before.claims.length], [0, 0], "a live addon hides the claim");
   assert.equal((await call(ANN, "PUT", `${path}/unneeded`, { ...reason, link: "http://example.com" })).status, 400);
   assert.equal((await call(ANN, "PUT", `${path}/unneeded`, { reason: "", link: "" })).status, 400);
   assert.equal((await call(ADMIN, "PUT", `${path}/unneeded`, reason)).status, 200);

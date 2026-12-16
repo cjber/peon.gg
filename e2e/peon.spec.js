@@ -49,7 +49,7 @@ test("a visitor reads the board and a request, and is asked to sign in to vote",
   await page.goto("/wow");
   await expect(page.locator("#requests tr")).toHaveCount(20);
   await expect(page.locator("#requests tr").first()).toContainText("Mail subject from the item");
-  await expect(page.locator("#village a")).toHaveText(["Mail subject from the itemBeing built", "Bob", "Example Mail"]);
+  await expect(page.locator("#village a")).toHaveText(["Warn me before my buffs run outBeing built", "Bob", "Example Mail"]);
   await page.locator("#requests .vote").first().click();
   await expect(page.getByRole("dialog")).toContainText("Sign in with Discord to vote");
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -253,12 +253,12 @@ test("the most asked for games fill one row on a wide screen and scroll on a pho
 test("a visitor finds the requests nobody is building", async ({ page }) => {
   await page.goto("/wow");
   const row = requestRow(page, "Mail subject");
-  await expect(row.getByRole("button", { name: "1 build, 1 building for Mail subject" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "1 build for Mail subject" })).toBeVisible();
   await expect(requestRow(page, "Keep my action bars")).toContainText("Unclaimed");
   await page.getByLabel("Game version").selectOption("Forever");
   const progress = page.getByLabel("Progress");
   await progress.selectOption("Unclaimed");
-  await expect(page.locator("#requests tr")).toHaveCount(4);
+  await expect(page.locator("#requests tr")).toHaveCount(3);
   await progress.selectOption("Being built");
   await expect(page.locator("#requests tr")).toHaveCount(1);
   await page.getByLabel("Game version").selectOption("Classic Era");
@@ -523,7 +523,7 @@ test("a player sees what is theirs, signs out and is asked to sign in", async ({
   await expect(page.locator("#account")).toHaveText("Signed in with Discord.");
   await expect(page.locator("#requests li")).toHaveCount(2);
   await expect(page.locator("#requests")).toContainText(HOSTILE);
-  await expect(page.locator("#claims")).toContainText("Mail subject from the item");
+  await expect(page.locator("#claims")).toContainText("Warn me before my buffs run out");
   await expect(page.locator("#builds")).toContainText("1 pick");
   await expect(page.locator("#points li")).toHaveCount(1);
   expect(await accessibilityFailures(page)).toEqual([]);
