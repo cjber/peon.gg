@@ -62,7 +62,7 @@ The rest are encrypted variables on the Pages project, set only by the owner. To
 | `CURSEFORGE_API_KEY` | console.curseforge.com |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | discord.com/developers |
 | `DISCORD_WEBHOOK_URL` | the private channel's Integrations settings |
-| `ADMIN_DISCORD_ID` | the owner's Discord account |
+| `ADMIN_DISCORD_ID` | the owner's Discord account, made an admin on their next sign-in or app connection |
 
 ## Ideas from the forums
 
@@ -88,6 +88,8 @@ A rate limiting rule on the peon.gg zone (Security, WAF, Rate limiting rules) bl
 
 ## Moderation
 
+Admin is stored on the account (`users.admin`). `ADMIN_DISCORD_ID` names the owner and makes that account admin when it signs in or connects an app. Add another admin with `UPDATE users SET admin = 1 WHERE id = '<Discord ID>'` using `wrangler d1 execute`; clear a non-owner admin with `admin = 0`. To remove the owner, change or clear `ADMIN_DISCORD_ID` as well. Admins have no daily limit, including actions taken by their key or connected app; admin controls themselves stay on the signed-in site.
+
 A request that is solved or pointless stays with its votes: as the admin, choose "Not needed any more" on its page and give the reason. Remove is for a single bad post, and Ban is for a player who spams or cheats.
 
 Every post and report arrives in the private channel with its link. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`.
@@ -96,4 +98,4 @@ Ban beside a post or a claim removes everything that player posted and voted for
 
 When players say a request is not needed any more, the channel hears of the first one and they all wait on the admin's account page. Read the link before accepting: accepting shows the reason and link to everybody. Dismissing keeps the request open, and those players cannot say it again.
 
-Posting needs a Discord account a month old, and each player has a daily limit of every kind of action, in `lib/board.js`.
+Posting needs a Discord account a month old, and each player has a daily limit of every kind of action, in `lib/board.js`; admins are exempt.

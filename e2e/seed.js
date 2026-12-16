@@ -8,7 +8,7 @@ const now = Math.floor(Date.now() / 1000);
 export const PLAYERS = {
   ann: { id: "80351110224678912", name: "Ann", token: "a".repeat(64) },
   bob: { id: "80351110224678913", name: "Bob", token: "b".repeat(64) },
-  admin: { id: "80351110224678914", name: "Thrall", token: "c".repeat(64) },
+  admin: { id: "80351110224678914", name: "Thrall", token: "c".repeat(64), admin: true },
   // Voted for a request before its addon came, and has not looked since.
   cat: { id: "80351110224678916", name: "Cat", token: "d".repeat(64) },
 };
@@ -28,8 +28,8 @@ const text = (value) => `'${value.replaceAll("'", "''")}'`;
 const { ann, bob, cat } = PLAYERS;
 
 export const SQL = [
-  ...Object.values(PLAYERS).flatMap(({ id, name, token }) => [
-    `INSERT INTO users (id, name) VALUES ('${id}', ${text(name)});`,
+  ...Object.values(PLAYERS).flatMap(({ id, name, token, admin }) => [
+    `INSERT INTO users (id, name, admin) VALUES ('${id}', ${text(name)}, ${admin ? 1 : 0});`,
     `INSERT INTO sessions (token_hash, user_id, expires) VALUES ('${createHash("sha256").update(token).digest("hex")}', '${id}', ${now + DAY});`,
   ]),
   ...[

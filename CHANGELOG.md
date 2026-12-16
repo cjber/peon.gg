@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Admin is saved on the account. Admins have no daily limit, including actions taken by their connected AI app or key.
+
 ## [0.4.10] - 2026-12-16
 
 - WoW request markdown identifies a checked CurseForge file when its archive has no .toc or no .lua file.

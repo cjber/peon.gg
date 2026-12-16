@@ -221,6 +221,10 @@ test("a key requests, claims and adds builds, and leaves the rest to the player"
   assert.equal((await agent("PUT", `/api/requests/${theirs}/claim`)).status, 200);
   assert.equal((await agent("POST", `/api/requests/${theirs}/builds`, link)).status, 201);
   assert.equal((await agent("GET", "/api/me")).me.admin, false);
+  env.DB.sqlite
+    .prepare("INSERT INTO limits (user_id, kind, day, count) VALUES (?, 'claims', ?, 20) ON CONFLICT(user_id, kind, day) DO UPDATE SET count = 20")
+    .run(ADMIN.id, Math.floor(seconds() / DAY));
+  assert.equal((await agent("PUT", `/api/requests/${theirs}/claim`)).status, 200, "an admin's key is unlimited");
   const build = (await call(null, "GET", `/api/requests/${theirs}`)).builds[0].id;
   for (const [method, path, body] of [
     ["PUT", `/api/requests/${theirs}/vote`],
@@ -348,7 +352,10 @@ test("a connected app acts for its player until they disconnect it", async () =>
   assert.equal(await votes(), 2);
   await use(token, "vote", { request: theirs, on: false });
   assert.equal(await votes(), 1);
-  assert.equal((await use(token, "claim_request", { request: theirs })).isError, false);
+  env.DB.sqlite
+    .prepare("INSERT INTO limits (user_id, kind, day, count) VALUES (?, 'claims', ?, 20) ON CONFLICT(user_id, kind, day) DO UPDATE SET count = 20")
+    .run(ADMIN.id, Math.floor(seconds() / DAY));
+  assert.equal((await use(token, "claim_request", { request: theirs })).isError, false, "an admin's app is unlimited");
   assert.equal((await use(token, "add_build", { request: theirs, ...link })).isError, false);
   const work = JSON.parse((await use(token, "my_work")).text);
   assert.deepEqual([work.requests.map((mine) => mine.request).includes(request), work.builds[0].name], [true, "Alt Cooldowns"]);
@@ -471,6 +478,22 @@ test("a player can post five requests a day", async () => {
   assert.equal((await call(ANN, "POST", "/api/requests", asked({ title: "one more" }))).status, 429);
   await call(ANN, "DELETE", "/api/me");
   assert.equal((await call(ANN, "POST", "/api/requests", asked({ title: "one more" }))).status, 429, "a new account on the same Discord login");
+});
+
+test("admin is stored on the account, is granted to the owner and has no daily limit", async () => {
+  await signIn(ADMIN);
+  assert.equal(env.DB.sqlite.prepare("SELECT admin FROM users WHERE id = ?").get(ADMIN.id).admin, 0);
+  assert.equal((await call(ADMIN, "GET", "/api/me")).me.admin, true);
+  assert.equal(env.DB.sqlite.prepare("SELECT admin FROM users WHERE id = ?").get(ADMIN.id).admin, 1);
+  await signIn(ANN);
+  env.DB.sqlite.prepare("UPDATE users SET admin = 1 WHERE id = ?").run(ANN.id);
+  assert.equal((await call(ANN, "GET", "/api/me")).me.admin, true);
+  env.DB.sqlite
+    .prepare("INSERT INTO limits (user_id, kind, day, count) VALUES (?, 'claims', ?, 20) ON CONFLICT(user_id, kind, day) DO UPDATE SET count = 20")
+    .run(ANN.id, Math.floor(seconds() / DAY));
+  const id = await ask(BOB);
+  assert.equal((await call(ANN, "PUT", `/api/requests/${id}/claim`)).status, 200);
+  assert.equal((await call(ADMIN, "POST", "/api/bans", { player: ANN.id })).status, 400, "admins cannot be banned");
 });
 
 test("requests sent together cannot pass the daily limit", async () => {
@@ -1239,6 +1262,36 @@ test("signing in with Discord returns to the page it started from", async () => 
   assert.equal((await call(null, "GET", "/api/me", null, { Cookie: cookie })).me.name, "Ann");
   await call(null, "POST", "/api/logout", null, { Cookie: cookie });
   assert.equal((await call(null, "GET", "/api/me", null, { Cookie: cookie })).me, null);
+});
+
+test("the owner's Discord login makes them a stored admin and keeps other admins", async () => {
+  const baseFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/users/@me")) return Response.json({ id: ADMIN.id, username: "admin", global_name: "Admin" });
+    return baseFetch(url, init);
+  };
+  try {
+    const login = async () => {
+      const start = await call(null, "GET", "/api/login");
+      const state = new URL(start.response.headers.get("Location")).searchParams.get("state");
+      return call(null, "GET", `/api/login/callback?code=c&state=${state}`, null, {
+        Cookie: start.response.headers.get("Set-Cookie").split(";")[0],
+      });
+    };
+    assert.equal((await login()).response.headers.get("Location"), `${SITE}/`);
+    assert.equal(env.DB.sqlite.prepare("SELECT admin FROM users WHERE id = ?").get(ADMIN.id).admin, 1);
+    globalThis.fetch = baseFetch;
+    await signIn(ANN);
+    env.DB.sqlite.prepare("UPDATE users SET admin = 1 WHERE id = ?").run(ANN.id);
+    const start = await call(null, "GET", "/api/login");
+    const state = new URL(start.response.headers.get("Location")).searchParams.get("state");
+    await call(null, "GET", `/api/login/callback?code=c&state=${state}`, null, {
+      Cookie: start.response.headers.get("Set-Cookie").split(";")[0],
+    });
+    assert.equal(env.DB.sqlite.prepare("SELECT admin FROM users WHERE id = ?").get(ANN.id).admin, 1);
+  } finally {
+    globalThis.fetch = baseFetch;
+  }
 });
 
 test("signing in never leaves the site", async () => {
