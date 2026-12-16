@@ -1478,7 +1478,7 @@ test("the finder posts an idea from a XenForo forum onto its game's board", asyn
   const answers = [
     { threads: [1] },
     { reason: "", idea: { title: "Automate petting", details: "Pet all animals each day.", icon: "Misc", searches: ["auto pet"] } },
-    { addons: [] },
+    { wish: "I want my animals petted automatically.", addons: [] },
   ];
   env.AI = {
     run: async () => {

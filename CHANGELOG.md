@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- The finder checks the original thread for a player’s request before posting an idea.
 - When an agent adds a WoW build, the reply identifies the CurseForge file selected for each supported edition.
 
 - The site finds mod requests in the Demeo, Minecraft Dungeons, Darkest Dungeon, Surviving Mars, World of Tanks, Subnautica 2, Hogwarts Legacy, Final Fantasy V, Windrose and Helldivers 2 communities on Reddit.

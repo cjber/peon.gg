@@ -156,7 +156,13 @@ const lookedAt = (...left) =>
 const forumKey = (url) => FEEDS.get(url) ?? url.replace(/^.*\/en\/(\w+)\/c\/(\d+).*$/, "$1:$2");
 
 test("a wish no addon answers goes on its game's board, and one an addon answers does not", async () => {
-  answers = [{ threads: [1, 2, 9] }, { reason: "", idea: IDEA }, { addons: [] }, { reason: "", idea: IDEA }, { addons: [1] }];
+  answers = [
+    { threads: [1, 2, 9] },
+    { reason: "", idea: IDEA },
+    { wish: "Who rolled need?", addons: [] },
+    { reason: "", idea: IDEA },
+    { wish: "Who rolled need?", addons: [1] },
+  ];
   assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
   lookedAt();
   assert.equal(reads[0], `${WOW}/c/35.json?order=created&page=0`);
@@ -187,9 +193,71 @@ test("a wish no addon answers goes on its game's board, and one an addon answers
   assert.equal(requests().length, 1);
 });
 
+test("a complaint cannot become an invented request even when CurseForge has no results", async () => {
+  lookedAt();
+  topics[0].title = "A warning about gold";
+  posts = [{ cooked: "<p>Why did I get a warning?</p>" }];
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:11', 'wow:35', ?)").run(topics[0].title);
+  const baseFetch = globalThis.fetch;
+  globalThis.fetch = (url, init) => (url.startsWith("https://api.curseforge.com/") ? Response.json({ data: [] }) : baseFetch(url, init));
+  const idea = { ...IDEA, title: "Warn before mailing gold", details: "Show a popup before sending gold." };
+  answers = [{ idea }, { wish: idea.details, addons: [] }];
+  assert.deepEqual(await step(), { did: "thread", id: "wow:11", posted: false });
+  assert.equal(thread("wow:11").state, "nothing");
+  assert.deepEqual(requests(), []);
+  assert.deepEqual(alerts, []);
+  assert.ok(asked[1][1].content.includes("Why did I get a warning?"));
+  assert.ok(asked[1][1].content.includes(idea.details));
+});
+
+test("the final check can reject a showcase even if the first pass proposed an idea", async () => {
+  lookedAt();
+  const text = "I made an addon that resizes my bars. Should I publish it?";
+  env.DB.sqlite
+    .prepare("INSERT INTO finder_threads (id, forum, title, posts) VALUES ('reddit:bars', 'reddit:wowaddons', 'Any similar addons?', ?)")
+    .run(JSON.stringify([text]));
+  answers = [{ idea: { ...IDEA, title: "Resize my bars" } }, { wish: null, addons: [] }];
+  assert.deepEqual(await step(), { did: "thread", id: "reddit:bars", posted: false });
+  assert.ok(asked[1][1].content.includes(text));
+  assert.deepEqual(requests(), []);
+  assert.deepEqual(alerts, []);
+});
+
+test("a different wish in a reply cannot justify the proposed feature", async () => {
+  lookedAt();
+  topics[0].title = "Guild tools";
+  posts = [{ cooked: "<p>Which tools do you use?</p>" }, { cooked: "<p>I want a calendar.</p>" }];
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:11', 'wow:35', 'Guild tools')").run();
+  answers = [{ idea: IDEA }, { wish: null, addons: [] }];
+  assert.deepEqual(await step(), { did: "thread", id: "wow:11", posted: false });
+  assert.ok(asked[1][1].content.includes(IDEA.title));
+  assert.ok(asked[1][1].content.includes("I want a calendar."));
+  assert.match(asked[1][0].content, /proposed title and details/);
+});
+
+test("an invalid list of matching addons leaves the thread for retry", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:11', 'wow:35', 'Who rolled need?')").run();
+  answers = [{ idea: IDEA }, { wish: "Who rolled need?", addons: 1 }];
+  assert.deepEqual(await step(), { did: "error" });
+  assert.equal(thread("wow:11").state, "new");
+  assert.deepEqual(requests(), []);
+});
+
+test("a reply can supply the wish even when the original post does not", async () => {
+  lookedAt();
+  posts = [{ cooked: "<p>Another raid tonight</p>" }, { cooked: "<p>Please show who rolled need.</p>" }];
+  env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:11', 'wow:35', 'Raid')").run();
+  topics[0].title = "Raid";
+  answers = [{ idea: IDEA }, { wish: "Please show who rolled need.", addons: [] }];
+  assert.deepEqual(await step(), { did: "thread", id: "wow:11", posted: true });
+  assert.ok(asked[1][1].content.includes("Please show who rolled need."));
+  assert.equal(requests().length, 1);
+});
+
 test("a StarCraft II forum's wish has no version and searches that game", async () => {
   lookedAt("sc2:5");
-  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "Hero Defense" } }, { addons: [] }];
+  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "Hero Defense" } }, { wish: "Who rolled need?", addons: [] }];
   await step();
   assert.equal(reads[0], `${SC2}/c/5.json?order=created&page=0`);
   assert.match(asked[0][0].content, /StarCraft II/);
@@ -226,9 +294,9 @@ test("an icon name is matched without its case and falls back to the game's own"
   answers = [
     { threads: [1, 2] },
     { reason: "", idea: { ...IDEA, title: "First", icon: "gold bar" } },
-    { addons: [] },
+    { wish: "Who rolled need?", addons: [] },
     { reason: "", idea: { ...IDEA, title: "Second", icon: "No Such Icon" } },
-    { addons: [] },
+    { wish: "Who rolled need?", addons: [] },
   ];
   await step();
   lookedAt();
@@ -242,7 +310,7 @@ test("an icon name is matched without its case and falls back to the game's own"
 
 test("a StarCraft II icon falls back to Miscellaneous", async () => {
   lookedAt("sc2:5");
-  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon" } }, { addons: [] }];
+  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon" } }, { wish: "Who rolled need?", addons: [] }];
   await step();
   await step();
   assert.deepEqual(
@@ -276,10 +344,10 @@ test("a Reddit forum scans unscanned rows, stores their posts on the queued thre
   const second = Math.floor(clock / 1000);
   env.DB.sqlite.prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) VALUES ('reddit:wowaddons', 0, ?, NULL)").run(second + 1000);
   const stage = env.DB.sqlite.prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES (?, 'reddit:wowaddons', ?, ?, ?, ?)");
-  const posts = ["A fresh Reddit wish\n\nSearch my bags.", "An addon already does that."];
+  const posts = ["A fresh Reddit wish\n\nShow who rolled need.", "I would use that."];
   stage.run("reddit:old", second - 1500, "An old wish", JSON.stringify(["Old text."]), 1);
   stage.run("reddit:new", second - 500, "A fresh Reddit wish", JSON.stringify(posts), 0);
-  answers = [{ threads: [1] }, { reason: "", idea: IDEA }, { addons: [] }];
+  answers = [{ threads: [1] }, { reason: "", idea: IDEA }, { wish: "Show who rolled need.", addons: [] }];
   assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
   assert.equal(reads.length, 0);
   assert.equal(asked[0][1].content, "1. A fresh Reddit wish");
@@ -304,7 +372,7 @@ test("a Reddit forum scans unscanned rows, stores their posts on the queued thre
   assert.deepEqual(await step(), { did: "thread", id: "reddit:new", posted: true });
   assert.equal(reads.length, 0);
   assert.match(asked[1][1].content, /Forum: r\/wowaddons/);
-  assert.match(asked[1][1].content, /First post: A fresh Reddit wish\n\nSearch my bags\.\n\nReply: An addon already does that\./);
+  assert.match(asked[1][1].content, /First post: A fresh Reddit wish\n\nShow who rolled need\.\n\nReply: I would use that\./);
   assert.deepEqual(requests(), [
     { game: 1, title: IDEA.title, body: IDEA.details, icon: 133217, versions: '["era"]', source_url: "https://www.reddit.com/comments/new/", user_id: null },
   ]);
@@ -330,7 +398,11 @@ for (const { name, forum, id, game, icon } of [
     env.DB.sqlite
       .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES (?, ?, ?, ?, ?, 0)")
       .run(`reddit:${id}`, forum, second - 500, "Staged post", JSON.stringify(["Staged post\n\nMake the game do something."]));
-    answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["quality of life"] } }, { addons: [] }];
+    answers = [
+      { threads: [1] },
+      { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["quality of life"] } },
+      { wish: "Make the game do something.", addons: [] },
+    ];
     assert.deepEqual(await step(), { did: "scan", id: forum, posted: false });
     if (game === 4773 || game === 5021) {
       assert.match(asked[0][0].content, /PC Pixel Remaster/);
@@ -544,7 +616,11 @@ test("a Terraria feed's threads are read from their pages and posted with the ga
     ...Array.from({ length: 8 }, (_, n) => `<div class="bbWrapper">Reply ${n + 1}</div>`),
   ];
   threadPages.set(pageUrl, `<html><body>${blocks.join("\n")}</body></html>`);
-  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "Items", searches: ["quality of life", "chests"] } }, { addons: [] }];
+  answers = [
+    { threads: [1] },
+    { reason: "", idea: { ...IDEA, version: "era", icon: "Items", searches: ["quality of life", "chests"] } },
+    { wish: "Search my chests & bags", addons: [] },
+  ];
   assert.deepEqual(await step(), { did: "scan", id: "terraria:119", posted: false });
   assert.equal(reads[0], feedUrl);
   assert.match(asked[0][0].content, /Terraria/);
@@ -591,7 +667,11 @@ test("a Stardew Valley feed reads CDATA titles and falls back to its Misc icon",
   feeds.set(feedUrl, feedXml(feedItem({ id: 19435, rawTitle: "<![CDATA[Automate & remember my crops]]>" })));
   const pageUrl = `${SDV}/threads/19435/`;
   threadPages.set(pageUrl, '<div class="bbWrapper">I&#039;m using SMAPI.</div><div class="bbWrapper"><blockquote>Quote</blockquote>Reply text</div>');
-  answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["automation", "crops"] } }, { addons: [] }];
+  answers = [
+    { threads: [1] },
+    { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["automation", "crops"] } },
+    { wish: "Automate & remember my crops", addons: [] },
+  ];
   assert.deepEqual(await step(), { did: "scan", id: "sdv:27", posted: false });
   assert.equal(reads[0], feedUrl);
   assert.match(asked[0][0].content, /Stardew Valley/);
