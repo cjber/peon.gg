@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- A request page shows new claims, unclaims and addons on the next read from the Cloudflare location that handled the change. Other locations keep their cached copy until it expires, up to two minutes later.
+- The site now also finds ideas on r/FinalFantasyVI and r/TennisElbow4, for the PC Pixel Remaster of Final Fantasy VI and Tennis Elbow 4.
+
 ## [0.4.9] - 2026-12-15
 
 - Reddit subreddits are scanned again by a scheduled GitHub Actions job and the finder's usual six-hour schedule, so new threads there reach the board; a failed scan is picked up on the next run.

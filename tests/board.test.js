@@ -7,6 +7,7 @@ import test, { afterEach, beforeEach } from "node:test";
 import { onRequestGet as sitemap } from "../functions/sitemap.xml.js";
 import { handle } from "../lib/board-api.js";
 import { boardMarkdown, requestMarkdown } from "../lib/board-markdown.js";
+import { FORUMS } from "../lib/finder.js";
 import { serveMcp } from "../lib/mcp.js";
 import { authorizationServer, connect as connectApp } from "../lib/oauth.js";
 import { GAMES } from "../public/lib/games.js";
@@ -678,6 +679,40 @@ test("a build its author took off can be added again, one a moderator took off c
   assert.equal(await add(), 201);
   await call(ADMIN, "DELETE", `/api/builds/${await build()}`);
   assert.equal(await add(), 409);
+});
+
+test("an anonymous request detail shows a claim at once", async () => {
+  const id = await ask();
+  const detail = () => call(null, "GET", `/api/requests/${id}`);
+  assert.deepEqual((await detail()).claims, []);
+  assert.equal((await call(BOB, "PUT", `/api/requests/${id}/claim`)).status, 200);
+  assert.deepEqual(
+    (await detail()).claims.map(({ user }) => user),
+    ["Bob"],
+  );
+});
+
+test("an anonymous request detail shows an unclaim at once", async () => {
+  const id = await ask();
+  await call(BOB, "PUT", `/api/requests/${id}/claim`);
+  const detail = () => call(null, "GET", `/api/requests/${id}`);
+  assert.deepEqual(
+    (await detail()).claims.map(({ user }) => user),
+    ["Bob"],
+  );
+  assert.equal((await call(BOB, "DELETE", `/api/requests/${id}/claim`)).status, 200);
+  assert.deepEqual((await detail()).claims, []);
+});
+
+test("an anonymous request detail shows a new build at once", async () => {
+  const id = await ask();
+  const detail = () => call(null, "GET", `/api/requests/${id}`);
+  assert.deepEqual((await detail()).builds, []);
+  assert.equal((await call(BOB, "POST", `/api/requests/${id}/builds`, link)).status, 201);
+  assert.deepEqual(
+    (await detail()).builds.map(({ name }) => name),
+    ["Alt Cooldowns"],
+  );
 });
 
 test("everyone shares a copy of the board, with their own name and votes put on it", async () => {
@@ -1384,33 +1419,7 @@ test("the finder runs when its route is called, and not when the board is read",
       return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ reason: "", idea: null }) } }] };
     },
   };
-  const forums = [
-    "wow:35",
-    "wow:347",
-    "wow:171",
-    "wow:254",
-    "wow:335",
-    "wow:172",
-    "sc2:5",
-    "sc2:12",
-    "terraria:119",
-    "terraria:41",
-    "sdv:27",
-    "sdv:22",
-    "reddit:wowaddons",
-    "reddit:feedthebeast",
-    "reddit:fabricmc",
-    "reddit:MinecraftMod",
-    "reddit:BedrockAddons",
-    "reddit:thesims4mods",
-    "reddit:tModLoader",
-    "reddit:StardewValleyMods",
-    "reddit:HytaleModding",
-    "reddit:inZOImods",
-    "reddit:PalworldMods",
-    "reddit:KerbalAcademy",
-    "reddit:civ6",
-  ];
+  const forums = [...FORUMS.keys()];
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(seconds(), JSON.stringify(forums));
@@ -1451,33 +1460,7 @@ test("the finder posts an idea from a XenForo forum onto its game's board", asyn
       return { choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] };
     },
   };
-  const forums = [
-    "wow:35",
-    "wow:347",
-    "wow:171",
-    "wow:254",
-    "wow:335",
-    "wow:172",
-    "sc2:5",
-    "sc2:12",
-    "terraria:119",
-    "terraria:41",
-    "sdv:27",
-    "sdv:22",
-    "reddit:wowaddons",
-    "reddit:feedthebeast",
-    "reddit:fabricmc",
-    "reddit:MinecraftMod",
-    "reddit:BedrockAddons",
-    "reddit:thesims4mods",
-    "reddit:tModLoader",
-    "reddit:StardewValleyMods",
-    "reddit:HytaleModding",
-    "reddit:inZOImods",
-    "reddit:PalworldMods",
-    "reddit:KerbalAcademy",
-    "reddit:civ6",
-  ];
+  const forums = [...FORUMS.keys()];
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(seconds(), JSON.stringify(forums.filter((id) => id !== "sdv:27")));

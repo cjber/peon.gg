@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
-import { findIdeas } from "../lib/finder.js";
+import { FORUMS as COVERED_FORUMS, findIdeas } from "../lib/finder.js";
 import { D1 } from "./d1.js";
 
 const realFetch = globalThis.fetch;
@@ -27,6 +27,8 @@ const REDDIT_FORUMS = [
   "reddit:PalworldMods",
   "reddit:KerbalAcademy",
   "reddit:civ6",
+  "reddit:FinalFantasyVI",
+  "reddit:TennisElbow4",
 ];
 const FORUMS = [
   "wow:35",
@@ -240,6 +242,7 @@ test("a StarCraft II icon falls back to Miscellaneous", async () => {
 });
 
 test("each forum is looked at every six hours, and only its new threads", async () => {
+  assert.deepEqual(FORUMS.toSorted(), [...COVERED_FORUMS.keys()].toSorted());
   const networked = FORUMS.filter((id) => !id.startsWith("reddit:"));
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, 0, 1, NULL FROM json_each(?)")
@@ -296,6 +299,31 @@ test("a Reddit forum scans unscanned rows, stores their posts on the queued thre
     { game: 1, title: IDEA.title, body: IDEA.details, icon: 133217, versions: '["era"]', source_url: "https://www.reddit.com/comments/new/", user_id: null },
   ]);
 });
+
+for (const { name, forum, id, game, icon } of [
+  { name: "Final Fantasy VI", forum: "reddit:FinalFantasyVI", id: "ff6wish", game: 4773, icon: 5787 },
+  { name: "Tennis Elbow 4", forum: "reddit:TennisElbow4", id: "te4wish", game: 84137, icon: 6546 },
+]) {
+  test(`${name} staged post reaches its board without a version and uses its fallback icon`, async () => {
+    lookedAt(forum);
+    const second = Math.floor(clock / 1000);
+    env.DB.sqlite
+      .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES (?, ?, ?, ?, ?, 0)")
+      .run(`reddit:${id}`, forum, second - 500, "Staged post", JSON.stringify(["Staged post\n\nMake the game do something."]));
+    answers = [{ threads: [1] }, { reason: "", idea: { ...IDEA, version: "era", icon: "No Such Icon", searches: ["quality of life"] } }, { addons: [] }];
+    assert.deepEqual(await step(), { did: "scan", id: forum, posted: false });
+    if (game === 4773) {
+      assert.match(asked[0][0].content, /PC Pixel Remaster/);
+      assert.match(asked[0][0].content, /SNES/);
+    }
+    assert.deepEqual(await step(), { did: "thread", id: `reddit:${id}`, posted: true });
+    assert.equal(searches[0].get("gameId"), String(game));
+    assert.equal(searches[0].get("gameVersionTypeId"), null);
+    assert.deepEqual(requests(), [
+      { game, title: IDEA.title, body: IDEA.details, icon, versions: "[]", source_url: `https://www.reddit.com/comments/${id}/`, user_id: null },
+    ]);
+  });
+}
 
 test("a Reddit scan marks only the rows it read, so a concurrent insert is not lost", async () => {
   lookedAt();
