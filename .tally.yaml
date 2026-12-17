@@ -1,6 +1,4 @@
 # Every secret this repository's workflows use: names, owners and dates, never values.
-sources:
-  - github: cjber/peon.gg
 keys:
   - id: cloudflare-pages-deploy
     service: cloudflare
