@@ -446,9 +446,10 @@ test("a player votes, claims and comments", async ({ page, baseURL }) => {
   await page.locator("#claim").click();
   await expect(page.locator("#builders")).toContainText("Ann");
   await expect(page.locator("#repo-note")).toBeHidden();
-  await page.locator("#claim-repo").fill("https://github.com/ann/mail-subject.git");
+  // A real public repository: the claim is checked against GitHub when the link is saved.
+  await page.locator("#claim-repo").fill("https://github.com/cjber/peon.gg.git");
   await page.getByRole("button", { name: "Save the link" }).click();
-  await expect(page.locator("#builders").getByRole("link", { name: "ann/mail-subject" })).toHaveAttribute("href", "https://github.com/ann/mail-subject");
+  await expect(page.locator("#builders").getByRole("link", { name: "cjber/peon.gg" })).toHaveAttribute("href", "https://github.com/cjber/peon.gg");
   await expect(page.locator("#repo-note")).toBeVisible();
   await page.locator("#comment-form [name=body]").fill("I would use this daily.");
   await page.locator("#comment-form button").click();

@@ -27,7 +27,7 @@ A change to the database goes first, because Pages does not run migrations:
 Two things report a failure:
 
 - **The private Discord channel** gets every unexpected error in peon.gg's functions, at most once in ten minutes per route and data centre, along with each new post and report.
-- **A GitHub issue, "peon.gg is down"**, opens when `uptime.yml` cannot get a page or the list of requests after three tries, and closes itself. The workflow is scheduled every 15 minutes and GitHub can start it late. GitHub also turns schedules off after 60 days without a commit: enable it again under Actions. `versions.yml` does the same weekly with "The game versions on peon.gg are out of date", and `reddit.yml` every three hours with "Reddit ideas from Arctic Shift are not being scanned".
+- **A GitHub issue, "peon.gg is down"**, opens when `uptime.yml` cannot get a page or the list of requests after three tries, and closes itself. The workflow is scheduled every 15 minutes and GitHub can start it late. GitHub also turns schedules off after 60 days without a commit: enable it again under Actions. `versions.yml` does the same weekly with "The game versions on peon.gg are out of date", and `reddit.yml` every three hours with "Reddit ideas from Arctic Shift are not being scanned", and `claims.yml` daily with "Claim repositories are not being checked".
 
 Then:
 
@@ -51,9 +51,13 @@ For a copy that outlives those days, or the Cloudflare account, `backup.yml` exp
 
 When the owner's keys change, update `.github/backup-recipients` from https://github.com/cjber.keys, or the next copies are encrypted to keys nobody holds.
 
+## Claim repositories
+
+A claim's GitHub link must be a public repository: `setClaim` asks GitHub when the link is saved and refuses one that answers 404. A repository can be deleted afterwards, so `claims.yml` runs `scripts/claim-repos.js` daily. It reads every distinct `claims.repo` from D1 with `CLOUDFLARE_D1_TOKEN`, asks the GitHub REST API (with the run's `GITHUB_TOKEN`) and sets `repo = NULL` on every claim whose repository returns 404. The claim stays, without a link. Any other answer from GitHub leaves the link for the next run and fails the job, which opens the issue. Pages show the change within the cache's two minutes.
+
 ## Secrets
 
-`CLOUDFLARE_API_TOKEN`, which `deploy` uses, and `CLOUDFLARE_D1_TOKEN`, which `backup` uses to export and `reddit` uses to read staged post ids and stage Reddit posts in D1, are Actions secrets of this repository. `.tally.yaml` says what each may do, and `tally.yml` opens an issue before it expires.
+`CLOUDFLARE_API_TOKEN`, which `deploy` uses, and `CLOUDFLARE_D1_TOKEN`, which `backup` uses to export, `reddit` uses to read staged post ids and stage Reddit posts in D1, and `claims` uses to clear dead claim links, are Actions secrets of this repository. `.tally.yaml` says what each may do, and `tally.yml` opens an issue before it expires.
 
 The rest are encrypted variables on the Pages project, set only by the owner. To replace one, make the new value at its source, set it under the project's Settings, Variables and Secrets, and deploy again.
 
