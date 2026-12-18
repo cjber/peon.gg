@@ -3,8 +3,9 @@
 
 const peon = new URL(process.argv[2] ?? "https://peon.gg").origin;
 const commit = process.argv[3];
-const TRIES = 3;
 const WAIT_MS = 20_000;
+// A deployment's own address can answer its static files minutes before its functions (404 on /api/*), so a deploy gets about four minutes; the live site, about forty seconds.
+const TRIES = commit ? 13 : 3;
 
 const ok = (value, message) => {
   if (!value) throw new Error(message);
