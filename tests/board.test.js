@@ -92,6 +92,7 @@ beforeEach(() => {
     if (url.startsWith("https://api.curseforge.com/")) return Response.json({ data: mods });
     if (url === APP) return Response.json({ client_id: APP, client_name: "App", redirect_uris: [BACK], token_endpoint_auth_method: "none" });
     if (url === env.DISCORD_WEBHOOK_URL) return new Response(null, { status: 204 });
+    if (url.startsWith("https://api.github.com/repos/")) return new Response(null, { status: url.endsWith("/deleted-repo") ? 404 : 200 });
     if (url.endsWith("/oauth2/token")) return Response.json({ access_token: "access" });
     if (url.endsWith("/users/@me")) return Response.json({ id: ANN.id, username: "ann", global_name: "Ann" });
     throw new Error(`unexpected request to ${url}`);
@@ -1125,6 +1126,7 @@ test("a claim can link the GitHub repository it is being built in", async () => 
     "https://github.com/-bob/carts",
   ])
     assert.equal((await call(BOB, "PUT", `${path}/claim`, { repo })).status, 400, repo);
+  assert.equal((await call(BOB, "PUT", `${path}/claim`, { repo: "https://github.com/bob/deleted-repo" })).status, 400, "GitHub has no such repository");
   assert.equal((await call(BOB, "PUT", `${path}/claim`, { repo: "https://github.com/bob/better-carts.git" })).status, 200);
   await call(ANN, "PUT", `${path}/claim`);
   await call(BOB, "PUT", `${path}/claim`, undefined, { "Content-Length": "0" });

@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- A claim's GitHub link must be a public repository, and the link is removed from the claim once GitHub no longer has the repository, so a request's page and markdown stop pointing at a dead address.
+
 ## [0.4.13] - 2026-12-16
 
 - A request with an addon on CurseForge no longer lists who is building it or their GitHub links, on its page, in its markdown or in the counts. If the addon is taken down, the claims show again.
