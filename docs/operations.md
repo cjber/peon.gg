@@ -57,7 +57,7 @@ A claim's GitHub link must be a public repository: `setClaim` asks GitHub when t
 
 ## Secrets
 
-`CLOUDFLARE_API_TOKEN`, which `deploy` uses, and `CLOUDFLARE_D1_TOKEN`, which `backup` uses to export `reddit` uses to read staged post ids and stage Reddit posts in D1, and `claims` uses to clear dead claim links, are Actions secrets of this repository. `.tally.yaml` says what each may do, and `tally.yml` opens an issue before it expires.
+`CLOUDFLARE_API_TOKEN`, which `deploy` uses, and `CLOUDFLARE_D1_TOKEN`, which `backup` uses to export, `reddit` uses to read staged post ids and stage Reddit posts in D1, and `claims` uses to clear dead claim links, are Actions secrets of this repository. `.tally.yaml` says what each may do, and `tally.yml` opens an issue before it expires.
 
 The rest are encrypted variables on the Pages project, set only by the owner. To replace one, make the new value at its source, set it under the project's Settings, Variables and Secrets, and deploy again.
 
