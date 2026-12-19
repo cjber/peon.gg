@@ -233,7 +233,7 @@ function turnOff(buttons) {
 }
 
 // A player has one pick for a request, so `picks` holds the pick button of every build. They cannot
-// pick a build and call it slop.
+// both pick and downvote one build.
 function buildCard(build, picks, line) {
   const { me } = page;
   const { id, name, author, image, downloads, released, versions, problems, gone } = build;
@@ -256,7 +256,7 @@ function buildCard(build, picks, line) {
     me,
     path: `/api/builds/${id}/slop`,
     action: "downvote it",
-    words: ["Slop", "Slop"],
+    words: ["Downvote", "Downvote"],
     name,
     on: build.slopped,
     count: build.slops,

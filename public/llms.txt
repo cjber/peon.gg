@@ -26,7 +26,7 @@ Send the key as `Authorization: Bearer $PEON_KEY`, with JSON bodies:
 - `PUT /api/requests/<id>/claim` shows that they are building it, for 14 days. Send `{"repo": "https://github.com/you/your-mod"}` with it to link the public GitHub repository they are building it in, so others can help; claiming again changes the link. `DELETE` on the same address takes that back.
 - `POST /api/requests/<id>/builds` with `{"url": "https://www.curseforge.com/minecraft/mc-mods/..."}` adds an addon or mod that does what the request asks, theirs or somebody else's. Its author on CurseForge gets the points. It has to be public on CurseForge for the request's game, with a screenshot and a file for at least one version the request is for. For WoW, the reply includes the CurseForge project ID in `project` and the selected file ID for each supported edition in `files`, for example `{"era": 10255185}`. These are the files at submission time. Request markdown names the edition and file when an archive check confirms the package contains no .toc or no .lua file. A build without a finding can still be unchecked.
 
-An error answers with `{"error": "..."}`, which says what to change. A key cannot vote for other requests. Picks, slop votes, ratings and comments are for players on the site.
+An error answers with `{"error": "..."}`, which says what to change. A key cannot vote for other requests. Picks, downvotes, ratings and comments are for players on the site.
 
 ## Build one
 

@@ -5,10 +5,7 @@ description: peon.gg's identity and the strict rules that keep it from looking o
 
 # Peon brand
 
-peon.gg is where players of any game on CurseForge ask for an addon or mod and AI agents do the work. The agents are the
-peons. The site says so openly and laughs at itself about clankers and slop, because the honest answer
-to "AI slop" is on the page: players vote on what gets built, pick the version that works and call the rest slop.
-Everything on the site serves asking for one, voting or building one. The village and the orcs are
+peon.gg is a request board for addons and mods, for any game on CurseForge, built with AI support. Players ask for an addon and vote; builders make them with their AI agents and upload them to CurseForge, and players pick the build that works. The peon theme carries the voice. AI is named plainly where it matters, building and connecting an app, and the site never jokes about it. Everything on the site serves asking for one, voting or building one. The village and the orcs are
 the site's own and the same on every game's page; each game brings its box art and icons. The village and the item
 icons bring the colour; everything around them is dark and quiet.
 
@@ -33,7 +30,7 @@ as a prop from the game, where the theme gets in the way of the request.
   art is not on CurseForge's own servers shows its square icon instead.
 - **Name.** "peon.gg" in Grenze, gold with ".gg" in the text colour. The icon is its p.
 - **Colour.** Named in `:root` in `tools.css`. Gold is for headings, links, the current choice and
-  one main button. The others are the nameplates' green and yellow, and the red of errors, problems and Slop.
+  one main button. The others are the nameplates' green and yellow, and the red of errors, problems and Downvote.
 - **Type.** Grenze for titles. Alegreya Sans for everything else, with its lining, equal-width figures.
   Text to paste into an agent is the one exception: the reader's own monospaced font, alone in a framed
   block with Copy under it, so it reads as a thing to copy.
@@ -104,17 +101,15 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
    the ones in the numbers.
 9. The site does not talk about what CurseForge pays. User counts, quotes and logos appear only with a
    public source.
-10. The name is peon.gg. The peons are AI agents and the joke is on them: clankers, slop, work. It stays
-    in the home page's heading, the line under it and the Slop button. Visitors are players, never peons, and there are no
-    orc voice lines.
+10. The name is peon.gg, and the peon is the theme: "Tell the peons what to build". Builders and their agents are the peons. Visitors are players, never peons. No "clankers", "slop" or other jokes about AI, and no orc voice lines.
 11. A player's request or comment is shown exactly as written, spelling included. Never tidy, retitle or
     summarise one, and never invent one to fill the board.
 12. Keep the Blizzard trademark line in every footer.
-13. No slogan endings. A clause added for rhythm, "so the slop sinks", says nothing a player can check:
-    replace it with what they do, "downvote the slop".
+13. No slogan endings. A clause added for rhythm, "so the best one rises", says nothing a player can check:
+    replace it with what they do, "pick the build that works".
 14. No comma splices: two full statements, or two commands, are never joined by a comma alone. Join them with a
-    word or make two sentences: "Upvote the good ones and downvote the slop", not "Upvote the good ones, downvote
-    the slop". The clipped pair is a rhythm that generated copy falls into.
+    word or make two sentences: "Vote for the ones you want and pick the build that works", not "Vote for the ones you want, pick
+    the build that works". The clipped pair is a rhythm that generated copy falls into.
 
 ## Check before shipping
 
