@@ -153,7 +153,7 @@ function appRow({ id, name, domain }) {
 }
 
 function verdict({ picks, slops }) {
-  return [plural(picks, "pick"), slops && plural(slops, "slop vote")].filter(Boolean).join(", ");
+  return [plural(picks, "pick"), slops && plural(slops, "downvote")].filter(Boolean).join(", ");
 }
 
 function pointsRow(name, points) {

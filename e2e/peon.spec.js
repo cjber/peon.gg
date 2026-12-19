@@ -479,11 +479,11 @@ test("only a signed-in player gets the form for adding an addon, so a pasted lin
   await expect(page.locator("#build-sign-in")).toBeHidden();
 });
 
-test("a player calls a build slop, which takes back their pick", async ({ page, baseURL }) => {
+test("a player downvotes a build, which takes back their pick", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.ann, baseURL);
   await page.goto("/requests/1");
   const pick = page.getByRole("button", { name: "Pick: Example Mail" });
-  const slop = page.getByRole("button", { name: "Slop: Example Mail" });
+  const slop = page.getByRole("button", { name: "Downvote: Example Mail" });
   await expect(pick).toHaveAttribute("aria-pressed", "true");
   const saved = page.waitForResponse((response) => response.url().endsWith("/slop"));
   await slop.click();
@@ -495,11 +495,11 @@ test("a player calls a build slop, which takes back their pick", async ({ page, 
   await expect(pick).toHaveText(/^0/);
 });
 
-test("a press on Slop waits until the pick is saved", async ({ page, baseURL }) => {
+test("a press on Downvote waits until the pick is saved", async ({ page, baseURL }) => {
   await signIn(page, PLAYERS.bob, baseURL);
   await page.goto("/requests/1");
   const pick = page.getByRole("button", { name: "Pick: Example Mail" });
-  const slop = page.getByRole("button", { name: "Slop: Example Mail" });
+  const slop = page.getByRole("button", { name: "Downvote: Example Mail" });
   let answer;
   const held = new Promise((resolve) => {
     answer = resolve;
