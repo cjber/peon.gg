@@ -6,7 +6,8 @@ keys:
     owner: cjber
     locations:
       - github: CLOUDFLARE_API_TOKEN
-    expires: unknown
+    expires: none
+    expiresNote: "No expiry date is set on this account API token; rotate it manually if it is exposed."
     limit: none
     note: "An account token limited to Cloudflare Pages: Edit. Make a new one at dash.cloudflare.com under My Profile, API Tokens, then set the secret again."
   - id: cloudflare-d1-backup
@@ -15,7 +16,8 @@ keys:
     owner: cjber
     locations:
       - github: CLOUDFLARE_D1_TOKEN
-    expires: unknown
+    expires: none
+    expiresNote: "No expiry date is set on this account API token; rotate it manually if it is exposed."
     limit: none
     note: "An account token limited to D1: Edit, which the export and queries need. backup.yml exports with it weekly, reddit.yml reads staged ids and stages Reddit posts with it, and claims.yml clears dead claim links with it. Make a new one at dash.cloudflare.com under My Profile, API Tokens, then set the secret again."
   - id: curseforge-api-key
@@ -24,6 +26,7 @@ keys:
     owner: cjber
     locations:
       - github: CURSEFORGE_API_KEY
-    expires: unknown
+    expires: none
+    expiresNote: "CurseForge API keys carry no expiry date; rotate the key in the console if it is exposed."
     limit: none
     note: "A CurseForge API key from console.curseforge.com, which versions.yml uses weekly to read games and versions. Make a new one in the console under API keys, then set the secret again; the Pages project's own CURSEFORGE_API_KEY is replaced the same way."
