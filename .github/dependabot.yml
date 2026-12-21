@@ -15,6 +15,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+    # Chromium 161 in 1.66.1 makes the ui gate's full-page capture drop the village picture (agent-labs-dev/bugpatrol#276).
+    ignore:
+      - dependency-name: "@playwright/test"
+        versions: ["1.66.1"]
     groups:
       tools:
         patterns: ["*"]
