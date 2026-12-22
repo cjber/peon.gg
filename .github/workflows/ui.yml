@@ -2,7 +2,7 @@ name: UI
 
 # Compares every page of a pull request with the same page on its base branch, pixel for pixel, and fails on any
 # change or layout fault (scripts/ui). A pull request that changes the look on purpose carries the ui-change label:
-# the job still runs and uploads the report, and passes.
+# the job then passes a changed page, and still fails on any other fault that Bugpatrol blocks on.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
@@ -62,6 +62,14 @@ jobs:
           status=0
           scripts/ui || status=$?
           if [ "$status" = 1 ] && [ "$INTENDED" = true ]; then
+            # A finding routed to "check" blocks. The label waives only the pixel comparison, not a covered link, a broken
+            # image or a console error.
+            faults=$(jq -r '.findings[] | select(.route == "check" and .ruleId != "visual/pixel-diff")
+              | "::error::\(.ruleId) (\(.viewport)): \(.summary)"' .bugpatrol/runs/gate/*/run.json)
+            if [ -n "$faults" ]; then
+              echo "$faults"
+              exit 1
+            fi
             echo "::notice::The pages changed, and the ui-change label says that is intended. The report is in the ui-report artifact."
             exit 0
           fi
