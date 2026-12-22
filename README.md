@@ -4,7 +4,7 @@
 
 The source of https://peon.gg, where players request addons and mods for any game on CurseForge and vote on them. Anyone can build one and upload it to CurseForge. Players then pick the build that works.
 
-![The home page with a form to request an addon beside a village where a house is being built](docs/screenshots/home.webp)
+![The home page with a search for your game beside a village where a house is being built](docs/screenshots/home.webp)
 
 ![The request form, with the versions of the game and optional questions about what happens now and what the player wants instead](docs/screenshots/request.webp)
 

@@ -198,6 +198,8 @@ test("a game's page has its own address, its requests and a form for its mods", 
   await expect(page).toHaveURL("/minecraft");
   await expect(page).toHaveTitle("peon.gg: request a Minecraft mod");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/minecraft$/);
+  for (const meta of ['meta[name="description"]', 'meta[property="og:description"]'])
+    await expect(page.locator(meta)).toHaveAttribute("content", /^Ask for a Minecraft mod, .* and download what gets built\.$/);
   await expect(page.getByRole("heading", { name: "Minecraft requests" })).toBeVisible();
   await expect(page.locator("#requests tr")).toHaveCount(1);
   await expect(requestRow(page, "Sort my chests")).toContainText("1.21");
