@@ -396,6 +396,7 @@ textarea {
 .consent .build-how > div { display: grid; justify-items: start; gap: 12px; overflow-wrap: anywhere; }
 .consent ul { padding-left: 20px; list-style: disc; }
 .panel-note { padding: 14px 16px; overflow-wrap: anywhere; }
+.panel-note a { white-space: nowrap; }
 .request-list li { border-bottom: 1px solid var(--row); }
 .request-list li:last-child { border-bottom: 0; }
 .request-list a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 58px; padding: 7px 16px; text-decoration: none; }
