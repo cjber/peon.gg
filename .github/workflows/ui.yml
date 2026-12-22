@@ -41,7 +41,7 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: head
       # The base branch's pages, captured on this machine, are the baselines. A base without scripts/ui has none, and
-      # the head's run then only records its own. The base installs its own Chromium, since its lockfile may pin another
+      # the head's run then records its own and compares nothing. The base installs its own Chromium, since its lockfile may pin another
       # Playwright.
       - name: Capture the base branch
         working-directory: base
