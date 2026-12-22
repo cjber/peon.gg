@@ -158,3 +158,9 @@ test("each line in _headers sets one header", () => {
     assert.equal(line.match(/(?:^|\s)[A-Z][A-Za-z-]+: /g)?.length, 1, line);
   }
 });
+
+test("pages for players say nothing about AI", () => {
+  for (const page of ["index.html", "game/index.html"]) {
+    assert.doesNotMatch(read(page), /\bAI\b|\bagents?\b|clanker|slop|Claude|Codex/i, page);
+  }
+});

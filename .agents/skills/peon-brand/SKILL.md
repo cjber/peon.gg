@@ -5,7 +5,7 @@ description: peon.gg's identity and the strict rules that keep it from looking o
 
 # Peon brand
 
-peon.gg is a request board for addons and mods, for any game on CurseForge, built with AI support. Players ask for an addon and vote; builders make them with their AI agents and upload them to CurseForge, and players pick the build that works. The peon theme carries the voice. AI is named plainly where it matters, building and connecting an app, and the site never jokes about it. Everything on the site serves asking for one, voting or building one. The village and the orcs are
+peon.gg is a request board for addons and mods, for any game on CurseForge. Players ask for an addon and vote; builders make them and upload them to CurseForge, and players pick the build that works. The peon theme carries the voice: a peon is a worker who builds. How an addon gets built is the builder's business, so a player who asks or votes never reads about AI. Everything on the site serves asking for one, voting or building one. The village and the orcs are
 the site's own and the same on every game's page; each game brings its box art and icons. The village and the item
 icons bring the colour; everything around them is dark and quiet.
 
@@ -101,7 +101,7 @@ The reader plays the game and wants an answer. Write what a knowledgeable guildm
    the ones in the numbers.
 9. The site does not talk about what CurseForge pays. User counts, quotes and logos appear only with a
    public source.
-10. The name is peon.gg, and the peon is the theme: "Tell the peons what to build". Builders and their agents are the peons. Visitors are players, never peons. No "clankers", "slop" or other jokes about AI, and no orc voice lines.
+10. The name is peon.gg, and the peon is the theme: "Tell the peons what to build". Builders are the peons. Visitors are players, never peons. The home page, the game pages, their link previews and the share image never mention AI. Agents are named where a builder or an app needs them: the build page, a request's Build it panel, the account, authorize and privacy pages, and the markdown. No "clankers", "slop" or other jokes about AI anywhere, and no orc voice lines.
 11. A player's request or comment is shown exactly as written, spelling included. Never tidy, retitle or
     summarise one, and never invent one to fill the board.
 12. Keep the Blizzard trademark line in every footer.

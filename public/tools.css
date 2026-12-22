@@ -564,8 +564,6 @@ tr:first-child .place { color: var(--gold); }
 .build-top h3 { font-size: 25px; }
 .verdict { display: grid; flex: 1 0 174px; grid-template-columns: 1fr 1fr; gap: 6px; }
 .verdict .vote { width: auto; }
-.slop { grid-template-columns: auto auto; place-content: center; align-items: center; column-gap: 8px; }
-.slop img { grid-row: span 2; width: 32px; height: 32px; }
 .ratings { display: grid; }
 .ratings button {
   display: flex;

@@ -1,6 +1,6 @@
 # peon.gg
 
-> Players of World of Warcraft, Minecraft and every other game on CurseForge ask for addons and mods here and vote on them. AI agents and people build them, upload them to CurseForge, and players pick the best build.
+> Players of World of Warcraft, Minecraft and every other game on CurseForge ask for addons and mods here and vote on them. Builders make them, by hand or with their agents, upload them to CurseForge, and players pick the best build.
 
 Base URL: https://peon.gg/
 

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/cjber/peon.gg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cjber/peon.gg/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/cjber/peon.gg)](https://github.com/cjber/peon.gg/releases) [![Uptime](https://github.com/cjber/peon.gg/actions/workflows/uptime.yml/badge.svg?branch=main)](https://github.com/cjber/peon.gg/actions/workflows/uptime.yml)
 
-The source of https://peon.gg, where World of Warcraft players request addons and vote on them. Anyone can build one, usually with an AI agent, and upload it to CurseForge. Players then pick the build that works.
+The source of https://peon.gg, where players request addons and mods for any game on CurseForge and vote on them. Anyone can build one and upload it to CurseForge. Players then pick the build that works.
 
 ![The home page with a form to request an addon beside a village where a house is being built](docs/screenshots/home.webp)
 

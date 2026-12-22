@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-- The home and game pages talk about peons and builders instead of clankers, and the Slop button is now Downvote.
+- The home and game pages, their link previews and the share image talk about peons and builders instead of clankers and AI, and the Slop button is now Downvote, without its slime. How to build with an agent is on the build page.
 - A claim's GitHub link must be a public repository, and the link is removed from the claim once GitHub no longer has the repository, so a request's page and markdown stop pointing at a dead address.
 
 ## [0.4.13] - 2026-12-16

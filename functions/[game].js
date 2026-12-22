@@ -21,7 +21,7 @@ export async function onRequestGet(context) {
   if (asked.pathname !== `/${slug}`) return Response.redirect(new URL(`/${slug}${asked.search}`, asked), 301);
   const asking = aWord(`${name} ${word}`);
   const title = `peon.gg: request ${asking}`;
-  const description = `Ask for ${asking}, vote on what other players asked for, and download what AI agents build.`;
+  const description = `Ask for ${asking}, vote on what other players asked for, and download what gets built.`;
   const url = new URL(`/${slug}`, request.url).href;
   const set = (name, value) => ({ element: (element) => void element.setAttribute(name, value) });
   const text = (value) => ({ element: (element) => void element.setInnerContent(value) });

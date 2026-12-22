@@ -266,7 +266,6 @@ function buildCard(build, picks, line) {
   });
   pick.node.className = "vote";
   slop.node.className = "vote slop";
-  slop.node.prepend(el("img", { src: "/slop.webp", alt: "" })); // inv_misc_slime_01
   picks.push(pick);
   const ratings = RATINGS.map(([kind, word]) =>
     countButton({
