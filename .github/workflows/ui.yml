@@ -41,7 +41,7 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: head
       # The base branch's pages, captured on this machine, are the baselines. A base without scripts/ui has none, and
-      # the head's run then only records its own. The base installs its own Chromium, since its lockfile may pin another
+      # the head's run then records its own and compares nothing. The base installs its own Chromium, since its lockfile may pin another
       # Playwright.
       - name: Capture the base branch
         working-directory: base
@@ -61,15 +61,17 @@ jobs:
         run: |
           status=0
           scripts/ui || status=$?
+          [ "$status" -le 1 ] || exit "$status"
+          # A finding routed to "check" blocks. The report is read on a pass too, since Bugpatrol exits 0 on a run
+          # without baselines. The label waives only the pixel comparison, not a covered link, a broken image or a
+          # console error.
+          faults=$(jq -r '.findings[] | select(.route == "check" and .ruleId != "visual/pixel-diff")
+            | "::error::\(.ruleId) (\(.viewport)): \(.summary)"' .bugpatrol/runs/gate/*/run.json)
+          if [ -n "$faults" ]; then
+            echo "$faults"
+            exit 1
+          fi
           if [ "$status" = 1 ] && [ "$INTENDED" = true ]; then
-            # A finding routed to "check" blocks. The label waives only the pixel comparison, not a covered link, a broken
-            # image or a console error.
-            faults=$(jq -r '.findings[] | select(.route == "check" and .ruleId != "visual/pixel-diff")
-              | "::error::\(.ruleId) (\(.viewport)): \(.summary)"' .bugpatrol/runs/gate/*/run.json)
-            if [ -n "$faults" ]; then
-              echo "$faults"
-              exit 1
-            fi
             echo "::notice::The pages changed, and the ui-change label says that is intended. The report is in the ui-report artifact."
             exit 0
           fi
