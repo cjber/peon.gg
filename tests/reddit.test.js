@@ -141,7 +141,11 @@ test("a forum's recent posts, text and comments are staged in D1 with bound para
   const db = new D1();
   db.sqlite
     .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts, scanned) VALUES (?, ?, ?, 'Old', '[]', 1)")
-    .run("reddit:ancient", "reddit:civ6", second - 4 * 86_400 - 1);
+    .run("reddit:ancient", "reddit:civ6", second - 14 * 86_400 - 1);
+  // Last week's batch, waiting for the finder's weekly scan, outlives this run.
+  db.sqlite
+    .prepare("INSERT INTO finder_reddit (id, forum, created, title, posts) VALUES (?, ?, ?, 'Last week', '[]')")
+    .run("reddit:lastweek", "reddit:civ6", second - 9 * 86_400);
   const requests = [];
   const d1 = [];
   const archive = async (url) => {
@@ -193,12 +197,15 @@ test("a forum's recent posts, text and comments are staged in D1 with bound para
     JSON.stringify(["A bag searcher'; DROP TABLE finder_reddit; --\n\nI want to search my bags.", "An addon already does that.", "Try the built in search."]),
   ]);
   assert.equal(d1[2].sql, "DELETE FROM finder_reddit WHERE created < ?");
-  assert.deepEqual(d1[2].params, [second - 4 * 86_400]);
+  assert.deepEqual(d1[2].params, [second - 14 * 86_400]);
   const rows = db.sqlite
     .prepare("SELECT id, scanned FROM finder_reddit ORDER BY id")
     .all()
     .map((row) => ({ ...row }));
-  assert.deepEqual(rows, [{ id: "reddit:wish1", scanned: 0 }]);
+  assert.deepEqual(rows, [
+    { id: "reddit:lastweek", scanned: 0 },
+    { id: "reddit:wish1", scanned: 0 },
+  ]);
 });
 
 test("a failing post is skipped and the others staged", async () => {
