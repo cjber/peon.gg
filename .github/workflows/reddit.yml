@@ -4,7 +4,7 @@ name: Reddit
 # them in D1 for the finder on peon.gg. docs/operations.md explains how it fits with the Worker.
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 5 * * 1"
   workflow_dispatch:
 
 permissions: {}

@@ -1,7 +1,7 @@
 // Lists recent Reddit posts through the Arctic Shift archive from a GitHub Actions runner, off Cloudflare Workers' shared
 // egress, and stages each subreddit's posts and comments in D1 for the finder on peon.gg. The Worker keeps choosing
-// titles, judging threads and posting ideas on its normal six-hour schedule. The workflow runs this job every three
-// hours with CLOUDFLARE_D1_TOKEN.
+// titles, judging threads and posting ideas on its weekly schedule. The workflow runs this job weekly with
+// CLOUDFLARE_D1_TOKEN, and staged rows stay until the next run, so each weekly scan finds them.
 
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
