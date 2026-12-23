@@ -319,7 +319,7 @@ test("a StarCraft II icon falls back to Miscellaneous", async () => {
   );
 });
 
-test("each forum is looked at every six hours, and only its new threads", async () => {
+test("each forum is looked at once a week, and only its new threads", async () => {
   assert.deepEqual(FORUMS.toSorted(), [...COVERED_FORUMS.keys()].toSorted());
   const networked = FORUMS.filter((id) => !id.startsWith("reddit:"));
   env.DB.sqlite
@@ -333,7 +333,9 @@ test("each forum is looked at every six hours, and only its new threads", async 
   }
   assert.deepEqual(scanned.toSorted(), FORUMS.toSorted());
   assert.deepEqual(reads.map(forumKey), networked);
-  clock += 7 * 3_600_000;
+  clock += 6 * 86_400_000;
+  assert.deepEqual(await step(), { did: "nothing" });
+  clock += 2 * 86_400_000;
   assert.equal((await step()).did, "scan");
   assert.equal(reads.length, networked.length + 1);
   assert.equal(asked.length, 8);
@@ -449,7 +451,7 @@ test("a Reddit scan marks only the rows it read, so a concurrent insert is not l
   );
   assert.equal(thread("reddit:later"), undefined);
 
-  clock += 7 * 3_600_000;
+  clock += 8 * 86_400_000;
   lookedAt("reddit:wowaddons");
   answers = [{ threads: [1] }];
   assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
@@ -474,7 +476,7 @@ test("re-listing an already scanned post does not requeue it", async () => {
 
 test("a due Reddit forum with no staged rows is scanned on its normal schedule", async () => {
   lookedAt();
-  env.DB.sqlite.prepare("UPDATE finder_forums SET checked = ?, newest = 1 WHERE id = 'reddit:civ6'").run(Math.floor(clock / 1000) - 7 * 3600);
+  env.DB.sqlite.prepare("UPDATE finder_forums SET checked = ?, newest = 1 WHERE id = 'reddit:civ6'").run(Math.floor(clock / 1000) - 8 * 86_400);
   assert.deepEqual(await step(), { did: "scan", id: "reddit:civ6", posted: false });
   assert.equal(reads.length, 0);
   assert.deepEqual(await step(), { did: "nothing" });
@@ -509,11 +511,11 @@ test("a forum with no newest reads back a page per request until its days have p
   assert.equal(asked[2][1].content, "1. Inside the year");
   assert.equal(forumRow("wow:35").backfill, null);
   assert.equal(forumRow("wow:35").newest, 102);
-  // Caught up and looked at just now, so it waits its six hours.
+  // Caught up and looked at just now, so it waits its week.
   assert.deepEqual(await step(), { did: "nothing" });
   topicPages = null;
   topics = [{ id: 103, title: "Fresh now", created_at: "2027-01-15T07:00:00Z" }];
-  clock += 7 * 3_600_000;
+  clock += 8 * 86_400_000;
   await step();
   assert.equal(reads[3], `${WOW}/c/35.json?order=created`);
   assert.equal(asked[3][1].content, "1. Fresh now");
@@ -527,7 +529,7 @@ test("an empty first Discourse page leaves the forum caught up", async () => {
   assert.equal(reads[0], `${WOW}/c/35.json?order=created&page=0`);
   assert.equal(forumRow("wow:35").backfill, null);
   assert.equal(forumRow("wow:35").newest, 1);
-  // Caught up and looked at just now, so it waits its six hours rather than being picked again.
+  // Caught up and looked at just now, so it waits its week rather than being picked again.
   assert.deepEqual(await step(), { did: "nothing" });
 });
 
@@ -810,7 +812,7 @@ test("a failing back-fill page ends the back-fill and reports once", async () =>
   assert.deepEqual({ ...forumRow("wow:35") }, { id: "wow:35", newest: 102, checked: Math.floor(clock / 1000), backfill: null });
   assert.deepEqual(await step(), { did: "nothing" });
   assert.equal(alerts.length, 1);
-  clock += 7 * 3_600_000;
+  clock += 8 * 86_400_000;
   forumStatus = 200;
   topics = [];
   assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });

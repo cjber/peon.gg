@@ -1,7 +1,7 @@
 // Lists recent Reddit posts through the Arctic Shift archive from a GitHub Actions runner, off Cloudflare Workers' shared
 // egress, and stages each subreddit's posts and comments in D1 for the finder on peon.gg. The Worker keeps choosing
-// titles, judging threads and posting ideas on its normal six-hour schedule. The workflow runs this job every three
-// hours with CLOUDFLARE_D1_TOKEN.
+// titles, judging threads and posting ideas on its weekly schedule. The workflow runs this job weekly with
+// CLOUDFLARE_D1_TOKEN, and staged rows stay for two weeks, so a weekly scan finds them even after another run.
 
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -129,7 +129,7 @@ export async function d1Query({ account, token, database, fetch: fetchImpl = glo
 }
 
 // Lists one Reddit forum's posts from the last two days, fetches text and comments only for ids not already staged,
-// stages them in D1 with bound parameters, and deletes rows older than four days. Returns how many posts were staged
+// stages them in D1 with bound parameters, and deletes rows older than two weeks. Returns how many posts were staged
 // and whether the forum's listing succeeded.
 export async function scanForum(
   forum,
@@ -181,7 +181,7 @@ export async function scanForum(
     staged += 1;
   }
   try {
-    await d1Query(d1, "DELETE FROM finder_reddit WHERE created < ?", [nowSeconds - 4 * 86_400]);
+    await d1Query(d1, "DELETE FROM finder_reddit WHERE created < ?", [nowSeconds - 14 * 86_400]);
   } catch (err) {
     error(`${forumId}: could not delete old posts: ${err.message}`);
   }
@@ -189,7 +189,7 @@ export async function scanForum(
 }
 
 // Scans each Reddit forum and returns the process exit code. Exit 1 only when no forum's listing succeeded in the run,
-// since that is when Reddit is really not being scanned; a skipped post is retried on the next run.
+// since that is when Reddit is really not being scanned; a skipped post is retried only by a run within two days of it.
 export async function runReddit(forums, { log = console.log, error = console.error, ...config } = {}) {
   let listedAny = false;
   for (const [forumId, forum] of forums) {

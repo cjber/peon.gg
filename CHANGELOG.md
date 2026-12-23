@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.15] - 2026-12-23
+
+- The finder looks for new ideas on the forums and Reddit once a week, so players' own requests are easier to spot.
+
 ## [0.4.14] - 2026-12-22
 
 - The home page and the game pages say plainly what you can do there: ask for an addon or mod, vote, and pick the build that works. How to build one, by hand or with an agent, is on the build page.
