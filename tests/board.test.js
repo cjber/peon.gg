@@ -1575,6 +1575,7 @@ test("the finder runs when its route is called, and not when the board is read",
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(seconds(), JSON.stringify(forums));
+  env.DB.sqlite.prepare("INSERT INTO finder_forums (id, checked) VALUES ('digest', ?)").run(seconds());
   env.DB.sqlite.prepare("INSERT INTO finder_threads (id, forum, title) VALUES ('wow:1', 'wow:35', 'A wish')").run();
   const baseFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -1616,6 +1617,7 @@ test("the finder posts an idea from a XenForo forum onto its game's board", asyn
   env.DB.sqlite
     .prepare("INSERT OR REPLACE INTO finder_forums (id, checked, newest, backfill) SELECT value, ?, 1, NULL FROM json_each(?)")
     .run(seconds(), JSON.stringify(forums.filter((id) => id !== "sdv:27")));
+  env.DB.sqlite.prepare("INSERT INTO finder_forums (id, checked) VALUES ('digest', ?)").run(seconds());
   const baseFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     if (String(url) === feed) {
