@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.16] - 2026-12-25
+
+- The site's private Discord channel gets one weekly summary of the ideas the finder puts on the boards, instead of a message for each idea.
+
 ## [0.4.15] - 2026-12-23
 
 - The finder looks for new ideas on the forums and Reddit once a week, so players' own requests are easier to spot.

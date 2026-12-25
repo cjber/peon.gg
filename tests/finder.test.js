@@ -66,17 +66,21 @@ const EMPTY_FEED = '<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><ch
 const feedItem = ({ id, title, rawTitle, date = "Thu, 14 Jan 2027 10:00:00 +0000" }) =>
   `<item><title>${rawTitle ?? title}</title><pubDate>${date}</pubDate><link>https://forums.example/threads/${id}/</link><guid isPermaLink="false">urn:xenforo:thread:${id}</guid></item>`;
 const feedXml = (...items) => `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>${items.join("")}</channel></rss>`;
-let env, answers, asked, alerts, topics, topicPages, posts, clock, waits, forumStatus, forumHeaders, reads, searches, feeds, threadPages;
+let env, answers, asked, alerts, hooks, topics, topicPages, posts, clock, waits, forumStatus, forumHeaders, reads, searches, feeds, threadPages;
+let webhookStatus, nextRequest;
 
 beforeEach(() => {
   asked = [];
   alerts = [];
+  hooks = [];
   waits = [];
   reads = [];
   searches = [];
   answers = [];
   forumStatus = 200;
   forumHeaders = {};
+  webhookStatus = 204;
+  nextRequest = 1;
   topicPages = null;
   feeds = new Map();
   threadPages = new Map();
@@ -106,9 +110,13 @@ beforeEach(() => {
       },
     },
   };
+  // The weekly digest went out just now, so a test that is not about it starts with the search.
+  env.DB.sqlite.prepare("INSERT INTO finder_forums (id, checked) VALUES ('digest', ?)").run(Math.floor(clock / 1000));
   globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
   globalThis.fetch = async (url, init) => {
     if (url === env.DISCORD_WEBHOOK_URL) {
+      hooks.push(JSON.parse(init.body).content);
+      if (webhookStatus !== 204) return new Response(null, { status: webhookStatus });
       alerts.push(JSON.parse(init.body).content);
       return new Response(null, { status: 204 });
     }
@@ -143,6 +151,18 @@ afterEach(() => {
 const step = () => findIdeas({ env, url: new URL("https://peon.gg/api/finder") });
 const thread = (id) => env.DB.sqlite.prepare("SELECT * FROM finder_threads WHERE id = ?").get(id);
 const forumRow = (id) => env.DB.sqlite.prepare("SELECT * FROM finder_forums WHERE id = ?").get(id);
+const digestRow = () => forumRow("digest");
+const digestDue = (seconds = 8 * 86_400) =>
+  env.DB.sqlite.prepare("UPDATE finder_forums SET checked = ? WHERE id = 'digest'").run(Math.floor(clock / 1000) - seconds);
+const digestSent = () => env.DB.sqlite.prepare("UPDATE finder_forums SET checked = ? WHERE id = 'digest'").run(Math.floor(clock / 1000));
+const addRequest = ({ game = 1, created, hidden = 0, source } = {}) => {
+  const at = created ?? Math.floor(clock / 1000) - 60;
+  const url = source ?? `https://thread/${nextRequest}`;
+  nextRequest += 1;
+  return env.DB.sqlite
+    .prepare("INSERT INTO requests (game, source_url, title, body, icon, versions, created, hidden) VALUES (?, ?, 'An idea', 'Do it.', 1, '[]', ?, ?)")
+    .run(game, url, at, hidden);
+};
 const requests = () =>
   env.DB.sqlite
     .prepare("SELECT game, title, body, icon, versions, source_url, user_id FROM requests")
@@ -184,13 +204,67 @@ test("a wish no addon answers goes on its game's board, and one an addon answers
     { game: 1, title: IDEA.title, body: IDEA.details, icon: 133217, versions: '["era"]', source_url: `${WOW}/t/12`, user_id: null },
   ]);
   assert.equal(thread("wow:12").state, "posted");
-  assert.equal(alerts.length, 1);
-  assert.match(alerts[0], /World of Warcraft board: Show who rolled need[\s\S]*\/requests\/1>[\s\S]*\/t\/12>/);
+  // An idea goes on the board without a message of its own; the weekly digest gathers them.
+  assert.deepEqual(alerts, []);
 
   assert.deepEqual(await step(), { did: "thread", id: "wow:11", posted: false });
   assert.match(asked[3][1].content, /# Requests already on the board\n\n- Show who rolled need$/);
   assert.equal(thread("wow:11").state, "nothing");
   assert.equal(requests().length, 1);
+});
+
+test("the weekly digest counts the finder's ideas per game, most first, and leaves out removed ones", async () => {
+  lookedAt();
+  digestDue();
+  addRequest({ game: 1 });
+  addRequest({ game: 1 });
+  addRequest({ game: 431 });
+  addRequest({ game: 1, hidden: 1 });
+  env.DB.sqlite
+    .prepare("INSERT INTO requests (game, source_url, title, body, icon, versions, created) VALUES (669, NULL, 'A player idea', 'Do it.', 1, '[]', ?)")
+    .run(Math.floor(clock / 1000) - 60);
+  assert.deepEqual(await step(), { did: "digest", sent: true, ideas: 3 });
+  assert.deepEqual(alerts, ["Ideas from the forums: 3\nWorld of Warcraft: 2 <https://peon.gg/wow>\nTerraria: 1 <https://peon.gg/terraria>"]);
+});
+
+test("the digest goes once a week, and sends nothing for an empty week", async () => {
+  lookedAt();
+  digestDue();
+  assert.deepEqual(await step(), { did: "digest", sent: false, ideas: 0 });
+  assert.deepEqual(alerts, []);
+  assert.equal(digestRow().checked, Math.floor(clock / 1000));
+  clock += 6 * 86_400_000;
+  addRequest({ game: 1 });
+  assert.deepEqual(await step(), { did: "nothing" });
+  clock += 2 * 86_400_000;
+  assert.deepEqual(await step(), { did: "digest", sent: true, ideas: 1 });
+  assert.equal(alerts.length, 1);
+});
+
+test("a refused digest is tried again and does not hold up the scan", async () => {
+  lookedAt("terraria:119");
+  digestDue();
+  addRequest({ game: 1 });
+  webhookStatus = 500;
+  assert.deepEqual(await step(), { did: "scan", id: "terraria:119", posted: false });
+  assert.match(hooks[0], /^Ideas from the forums: 1/);
+  assert.equal(digestRow().checked, Math.floor(clock / 1000) - 8 * 86_400);
+  webhookStatus = 204;
+  assert.deepEqual(await step(), { did: "digest", sent: true, ideas: 1 });
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /^Ideas from the forums: 1/);
+});
+
+test("a first digest that is refused still covers only the last week when it is tried again", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("DELETE FROM finder_forums WHERE id = 'digest'").run();
+  addRequest({ game: 1 });
+  addRequest({ game: 1, created: Math.floor(clock / 1000) - 30 * 86_400 });
+  webhookStatus = 500;
+  await step();
+  webhookStatus = 204;
+  assert.deepEqual(await step(), { did: "digest", sent: true, ideas: 1 });
+  assert.match(alerts[0], /^Ideas from the forums: 1\n/);
 });
 
 test("a complaint cannot become an invented request even when CurseForge has no results", async () => {
@@ -336,6 +410,7 @@ test("each forum is looked at once a week, and only its new threads", async () =
   clock += 6 * 86_400_000;
   assert.deepEqual(await step(), { did: "nothing" });
   clock += 2 * 86_400_000;
+  digestSent();
   assert.equal((await step()).did, "scan");
   assert.equal(reads.length, networked.length + 1);
   assert.equal(asked.length, 8);
@@ -452,6 +527,7 @@ test("a Reddit scan marks only the rows it read, so a concurrent insert is not l
   assert.equal(thread("reddit:later"), undefined);
 
   clock += 8 * 86_400_000;
+  digestSent();
   lookedAt("reddit:wowaddons");
   answers = [{ threads: [1] }];
   assert.deepEqual(await step(), { did: "scan", id: "reddit:wowaddons", posted: false });
@@ -516,6 +592,7 @@ test("a forum with no newest reads back a page per request until its days have p
   topicPages = null;
   topics = [{ id: 103, title: "Fresh now", created_at: "2027-01-15T07:00:00Z" }];
   clock += 8 * 86_400_000;
+  digestSent();
   await step();
   assert.equal(reads[3], `${WOW}/c/35.json?order=created`);
   assert.equal(asked[3][1].content, "1. Fresh now");
@@ -660,7 +737,7 @@ test("a Terraria feed's threads are read from their pages and posted with the ga
   assert.equal(searches[0].get("gameVersionTypeId"), null);
   assert.deepEqual(requests(), [{ game: 431, title: IDEA.title, body: IDEA.details, icon: 4745, versions: "[]", source_url: pageUrl, user_id: null }]);
   assert.equal(thread("terraria:62570").state, "posted");
-  assert.match(alerts[0], /Terraria board: Show who rolled need[\s\S]*threads\/62570\//);
+  assert.deepEqual(alerts, []);
 });
 
 test("a Stardew Valley feed reads CDATA titles and falls back to its Misc icon", async () => {
@@ -813,6 +890,7 @@ test("a failing back-fill page ends the back-fill and reports once", async () =>
   assert.deepEqual(await step(), { did: "nothing" });
   assert.equal(alerts.length, 1);
   clock += 8 * 86_400_000;
+  digestSent();
   forumStatus = 200;
   topics = [];
   assert.deepEqual(await step(), { did: "scan", id: "wow:35", posted: false });
