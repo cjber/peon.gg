@@ -255,6 +255,18 @@ test("a refused digest is tried again and does not hold up the scan", async () =
   assert.match(alerts[0], /^Ideas from the forums: 1/);
 });
 
+test("a first digest that is refused still covers only the last week when it is tried again", async () => {
+  lookedAt();
+  env.DB.sqlite.prepare("DELETE FROM finder_forums WHERE id = 'digest'").run();
+  addRequest({ game: 1 });
+  addRequest({ game: 1, created: Math.floor(clock / 1000) - 30 * 86_400 });
+  webhookStatus = 500;
+  await step();
+  webhookStatus = 204;
+  assert.deepEqual(await step(), { did: "digest", sent: true, ideas: 1 });
+  assert.match(alerts[0], /^Ideas from the forums: 1\n/);
+});
+
 test("a complaint cannot become an invented request even when CurseForge has no results", async () => {
   lookedAt();
   topics[0].title = "A warning about gold";

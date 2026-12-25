@@ -96,7 +96,7 @@ Admin is stored on the account (`users.admin`). `ADMIN_DISCORD_ID` names the own
 
 A request that is solved or pointless stays with its votes: as the admin, choose "Not needed any more" on its page and give the reason. Remove is for a single bad post, and Ban is for a player who spams or cheats.
 
-Every post and report arrives in the private channel with its link. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`.
+Every post by a player and every report arrives in the private channel with its link; ideas from the finder are counted there once a week, with a link to each game's board. Signed in as the admin, Remove appears on every request, build and comment; it hides the item. To bring one back: `UPDATE requests SET hidden = 0 WHERE id = <id>` (or `builds`, `comments`) with `wrangler d1 execute`.
 
 Ban beside a post or a claim removes everything that player posted and voted for and stops them signing in again. It cannot be undone. The channel gets their Discord ID: to let them sign in again, with an empty account, run `DELETE FROM bans WHERE user_id = '<Discord ID>'`. A player who deletes their account first takes every request and build that nobody else used with them. Remove reaches the rest. Ban them if they come back and post: their daily limits carry on from before.
 
