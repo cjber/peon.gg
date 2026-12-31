@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- A build is no longer refused when CurseForge has its file for a version but leaves it out of the project's latest files.
+
 ## [0.4.16] - 2026-12-25
 
 - The site's private Discord channel gets one weekly summary of the ideas the finder puts on the boards, instead of a message for each idea.
