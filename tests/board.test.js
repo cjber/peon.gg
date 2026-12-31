@@ -1437,6 +1437,24 @@ test("a build has to work in a version its request is for, and shows every one i
   assert.deepEqual([build.versions, build.released], [["forever", "era"], Date.parse("2026-12-02T00:00:00Z") / 1000]);
 });
 
+test("a build counts a file that only latestFilesIndexes lists", async () => {
+  mods = [
+    addon({
+      latestFilesIndexes: [
+        { fileId: 2, gameVersionTypeId: 517 },
+        { fileId: 1, gameVersionTypeId: 88568 },
+      ],
+    }),
+  ];
+  const older = { ...file(517, "2026-11-01T00:00:00Z", 2), modId: 77 };
+  const base = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (url.endsWith("/v1/mods/files") ? Response.json({ data: [older] }) : base(url, init));
+  const request = await ask(ANN, "retail one", ["retail"]);
+  assert.equal((await call(BOB, "POST", `/api/requests/${request}/builds`, link)).status, 201);
+  const [build] = (await call(ANN, "GET", `/api/requests/${request}`)).builds;
+  assert.deepEqual(build.versions, ["forever", "retail"]);
+});
+
 // Trimmed metadata from https://api.curse.tools/v1/mods/334372 and /65387.
 test("a build receipt identifies each supported edition's CurseForge file", async () => {
   const projects = JSON.parse(fs.readFileSync(new URL("./fixtures/wow-files.json", import.meta.url), "utf8"));
